@@ -199,9 +199,9 @@ Two GitHub Actions workflows run on pushes to `main` and `gamarr/**` and on pull
 `main` is the release branch. Releases are made only from tags on it:
 
 - **Versions**: push a `vX.Y.Z` tag on a commit of `main` (`git tag v1.2.0 && git push origin v1.2.0`). The Release
-  workflow checks the tag is on `main`, builds and tests the commit as version `X.Y.Z.0`, packages every runtime
-  (archives, the macOS app, Windows installers), creates the GitHub release with notes generated from the merged
-  changes and a `SHA256SUMS.txt`, and publishes the image as `X.Y.Z`, `X.Y`, `X` and `latest`.
+  workflow checks the tag is on `main`, builds and tests the commit on Linux as version `X.Y.Z.0`, publishes the
+  image as `X.Y.Z`, `X.Y`, `X` and `latest`, then creates the GitHub release with notes generated from the merged
+  changes and the image's pull command.
 - **Nightlies**: the Nightly workflow runs at 05:00 UTC. When `main` has changed since the last nightly it tags it
   `nightly-YYYYMMDD` and runs the same release as a pre-release (version: the latest release's `X.Y.Z` plus the
   run number, `10.0.0.N` before the first release), published as the `nightly` and `nightly-YYYYMMDD` images. The
@@ -210,5 +210,6 @@ Two GitHub Actions workflows run on pushes to `main` and `gamarr/**` and on pull
 Pushes to `main` also publish the `main` image; other branches and pull requests build without publishing. The
 Dockerfile and its design are described in [ADR 0009](adr/0009-deployment.md); deployment examples are in `deploy/`.
 
-The release builds aren't code-signed, and the Windows installer and macOS app have not been tried on Windows or a
-Mac.
+CI runs on GitHub's Linux runners only: the Build workflow builds `linux-x64` and runs the unit tests (SQLite and
+PostgreSQL) and integration tests there. Releases are the Docker image; the Windows, macOS and archive packaging in
+`distribution/` and `.github/actions/package` is not run.

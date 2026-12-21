@@ -2,8 +2,8 @@ name: Release
 
 # A release is a tag on main. Pushing a vX.Y.Z tag makes a release; the nightly workflow calls this one with its own
 # nightly-YYYYMMDD tag (a tag pushed with the workflow token would not start a workflow by itself).
-# Each release builds and tests the tagged commit, packages every runtime, publishes the GitHub release with the
-# archives and Windows installers, and publishes the Docker image.
+# Each release builds and tests the tagged commit on Linux, publishes the Docker image (linux/amd64, linux/arm64) and
+# then the GitHub release. The image is the release: no archives or installers are built (no Windows or macOS runners).
 
 on:
   push:
@@ -31,10 +31,6 @@ concurrency:
 permissions:
   contents: write
   packages: write
-
-env:
-  FRAMEWORK: net8.0
-  MAJOR_VERSION: 10
 
 jobs:
   prepare:
@@ -110,56 +106,8 @@ jobs:
       version: ${{ needs.prepare.outputs.version }}
       branch: ${{ needs.prepare.outputs.branch }}
 
-  package:
-    needs: [prepare, build]
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - runtime: freebsd-x64
-            os: ubuntu-latest
-          - runtime: linux-arm
-            os: ubuntu-latest
-          - runtime: linux-arm64
-            os: ubuntu-latest
-          - runtime: linux-musl-arm64
-            os: ubuntu-latest
-          - runtime: linux-musl-x64
-            os: ubuntu-latest
-          - runtime: linux-x64
-            os: ubuntu-latest
-          - runtime: osx-arm64
-            os: ubuntu-latest
-          - runtime: osx-x64
-            os: ubuntu-latest
-          - runtime: win-x64
-            os: windows-latest
-          - runtime: win-x86
-            os: windows-latest
-    runs-on: ${{ matrix.os }}
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.prepare.outputs.tag }}
-
-      - name: Install Inno Setup
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: choco install innosetup --no-progress -y
-
-      - name: Package
-        uses: ./.github/actions/package
-        with:
-          runtime: ${{ matrix.runtime }}
-          framework: ${{ env.FRAMEWORK }}
-          artifact: build-${{ matrix.runtime }}
-          branch: ${{ needs.prepare.outputs.branch }}
-          major_version: ${{ env.MAJOR_VERSION }}
-          version: ${{ needs.prepare.outputs.version }}
-
   github_release:
-    needs: [prepare, package]
+    needs: [prepare, docker]
     runs-on: ubuntu-latest
     steps:
       - name: Check out
@@ -167,18 +115,6 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.tag }}
           fetch-depth: 0
-
-      - name: Download packages
-        uses: actions/download-artifact@v4
-        with:
-          pattern: release-*
-          path: release
-          merge-multiple: true
-
-      - name: Checksums
-        working-directory: release
-        shell: bash
-        run: sha256sum -- * > SHA256SUMS.txt
 
       - name: Create release
         shell: bash
@@ -189,7 +125,25 @@ jobs:
           NIGHTLY: ${{ needs.prepare.outputs.nightly }}
         run: |
           set -euo pipefail
-          args=(--verify-tag --generate-notes)
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/gamarr"
+
+          if [ "$NIGHTLY" = "true" ]; then
+            image_tag="$TAG"
+          else
+            image_tag="${TAG#v}"
+          fi
+
+          cat > notes.md <<NOTES
+          Docker image (linux/amd64, linux/arm64):
+
+          \`\`\`sh
+          docker pull ${image}:${image_tag}
+          \`\`\`
+
+          See the [Docker guide](https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/docker.md) to run it.
+          NOTES
+
+          args=(--verify-tag --generate-notes --notes-file notes.md)
 
           if [ "$NIGHTLY" = "true" ]; then
             # Notes cover the changes since the previous nightly.
@@ -202,7 +156,7 @@ jobs:
             args+=(--latest --title "Gamarr ${TAG#v}")
           fi
 
-          gh release create "$TAG" release/* "${args[@]}"
+          gh release create "$TAG" "${args[@]}"
 
   docker:
     needs: [prepare, build]

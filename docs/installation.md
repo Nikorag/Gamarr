@@ -26,14 +26,15 @@ acquiring content you have the right to.
 |--------|----------|-------|
 | Docker / Docker Compose | Most home servers and NAS boxes | [docker.md](docker.md) |
 | Kubernetes | Clusters, with ROMs on NFS | [kubernetes.md](kubernetes.md) |
-| Linux install script | A Debian or Ubuntu machine without containers | [below](#linux-tarball-and-systemd) |
-| Windows installer | A Windows PC or server | [below](#windows-installer) |
-| macOS app | A Mac | [below](#macos-app) |
+| Linux install script | A Debian or Ubuntu machine without containers (build from source) | [below](#linux-tarball-and-systemd) |
+| Windows installer | A Windows PC or server (build from source) | [below](#windows-installer) |
+| macOS app | A Mac (build from source) | [below](#macos-app) |
 
-Release archives, the macOS app and Windows installers are on the
-[releases page](https://github.com/Nikorag/gamarr/releases), with a `SHA256SUMS.txt` to check them against. Releases
-are named after their version; `nightly-YYYYMMDD` pre-releases are built every morning from `main` when it has
-changed. Container images are published to `ghcr.io/nikorag/gamarr` (see [image tags](docker.md#image-tags)).
+Releases publish the Docker image only, for linux/amd64 and linux/arm64. The
+[releases page](https://github.com/Nikorag/gamarr/releases) lists each release with its notes and image tag:
+versions, and `nightly-YYYYMMDD` pre-releases built every morning from `main` when it has changed. See
+[image tags](docker.md#image-tags). No archives or installers are published at the moment; to run Gamarr outside a
+container, build it from source ([Development](development.md)) and use the steps below.
 
 ## Docker
 

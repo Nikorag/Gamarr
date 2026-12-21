@@ -194,8 +194,8 @@ dashboard are dropped; only functional gaps are filled, using Sonarr's own compo
         stops/deletes the nzbdrone service or deletes ProgramData\NzbDrone\bin
       - browser errors went to Sonarr's Sentry by default; now only to a DSN set with GAMARR_SENTRY_DSN. The unused
         Piwik script is removed
-- [ ] Not verified: the Windows installer, macOS bundle and Debian script have not been run on Windows, a Mac or
-      Debian. The Release workflow builds the installer and bundle (1E-3)
+- [ ] Not built or verified: the Windows installer, macOS bundle, release archives and Debian script. CI has only
+      Linux runners, so releases are the Docker image (1E-3)
 
 ### 1E-3: Documentation and phase 2 design
 - [x] Documentation set under docs/: installation, Docker, Kubernetes, configuration, getting started, settings,
@@ -209,8 +209,8 @@ dashboard are dropped; only functional gaps are filled, using Sonarr's own compo
       direct downloads, optional browser worker, candidate assessment. Nothing of phase 2 is built
 - [x] Root files: Sonarr's CLA removed, SECURITY.md uses GitHub private vulnerability reporting, package.json points
       at Nikorag/gamarr; build and Docker workflows use the same 10.0.0.N version
-- [x] Releases: main is the default and release branch. A `vX.Y.Z` tag on main builds, tests and packages every
-      runtime, creates the GitHub release and publishes the image (`X.Y.Z`, `X.Y`, `X`, `latest`); a nightly workflow
+- [x] Releases: main is the default and release branch. A `vX.Y.Z` tag on main builds and tests on Linux, publishes
+      the image (`X.Y.Z`, `X.Y`, `X`, `latest`) and creates the GitHub release; a nightly workflow
       tags main as `nightly-YYYYMMDD` each morning when it has changed and releases it as a pre-release (`nightly`
       image), keeping the newest seven
 - [x] Bugs found while writing the docs and screenshots, each with tests:
