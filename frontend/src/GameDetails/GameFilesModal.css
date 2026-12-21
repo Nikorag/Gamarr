@@ -1,0 +1,17 @@
+.path {
+  word-break: break-all;
+}
+
+.detail {
+  margin-top: 3px;
+  color: var(--helpTextColor);
+  font-size: 12px;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+
+  margin-top: 15px;
+}

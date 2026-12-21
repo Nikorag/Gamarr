@@ -11,6 +11,7 @@ import GameIndex from 'GameIndex/GameIndex';
 import { GameCutoffUnmet, GameMissing } from 'GameWanted/GameWanted';
 import LibraryScan from 'LibraryScan/LibraryScan';
 import CustomFormatSettingsPage from 'Settings/CustomFormats/CustomFormatSettingsPage';
+import DatSettings from 'Settings/Dats/DatSettings';
 import DownloadClientSettings from 'Settings/DownloadClients/DownloadClientSettings';
 import GeneralSettings from 'Settings/General/GeneralSettings';
 import IndexerSettings from 'Settings/Indexers/IndexerSettings';
@@ -85,6 +86,8 @@ function AppRoutes() {
       <Route exact={true} path="/settings" component={Settings} />
 
       <Route path="/settings/mediamanagement" component={MediaManagement} />
+
+      <Route path="/settings/dats" component={DatSettings} />
 
       <Route
         path="/settings/metadatasources"

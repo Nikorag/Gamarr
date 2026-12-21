@@ -10,6 +10,22 @@ using Sonarr.Http.REST;
 
 namespace Gamarr.Api.V1.Games
 {
+    // A copy of a platform release in the library.
+    public class GameFileResource : RestResource
+    {
+        public string RelativePath { get; set; }
+        public long Size { get; set; }
+        public int FileCount { get; set; }
+        public int DiscCount { get; set; }
+        public NzbDrone.Core.Qualities.QualityModel Quality { get; set; }
+        public List<Region> Regions { get; set; }
+        public string Revision { get; set; }
+        public string ReleaseName { get; set; }
+        public VerificationStatus Verification { get; set; }
+        public string VerifiedAgainst { get; set; }
+        public DateTime DateAdded { get; set; }
+    }
+
     public class GameResource : RestResource
     {
         public string Title { get; set; }
@@ -82,6 +98,7 @@ namespace Gamarr.Api.V1.Games
         public DateTime? LastSearchTime { get; set; }
         public int FileCount { get; set; }
         public long SizeOnDisk { get; set; }
+        public List<GameFileResource> Files { get; set; }
     }
 
     public class PlatformReleaseMonitorResource
@@ -230,7 +247,27 @@ namespace Gamarr.Api.V1.Games
                 Added = release.Added,
                 LastSearchTime = release.LastSearchTime,
                 FileCount = files.Count,
-                SizeOnDisk = files.Sum(f => f.Size)
+                SizeOnDisk = files.Sum(f => f.Size),
+                Files = files.Select(f => f.ToResource()).ToList()
+            };
+        }
+
+        public static GameFileResource ToResource(this GameFile file)
+        {
+            return new GameFileResource
+            {
+                Id = file.Id,
+                RelativePath = file.RelativePath,
+                Size = file.Size,
+                FileCount = file.Parts.Count,
+                DiscCount = file.DiscCount,
+                Quality = file.Quality,
+                Regions = file.Regions,
+                Revision = file.Revision,
+                ReleaseName = file.ReleaseName,
+                Verification = file.Verification,
+                VerifiedAgainst = file.VerifiedAgainst,
+                DateAdded = file.DateAdded
             };
         }
 

@@ -131,8 +131,21 @@ Notes:
 - Verified with synthetic files only (no ROM content).
 
 ### 1D-2: Verification and RomM
-- [ ] DAT verification (No-Intro, Redump, TOSEC) against the stored checksums
-- [ ] RomM integration (heartbeat, scan trigger, platform/ROM lookup)
+- [x] DATs supplied by the user only (Settings > DAT Files): upload .dat/.xml or zipped packs, or a watched DAT folder
+      read daily and on demand; Gamarr ships and downloads no DATs
+- [x] Logiqx XML and ClrMamePro parsers; DTDs ignored and external entities never resolved; size and entry limits
+- [x] Platform recognised from the DAT name (No-Intro, Redump, TOSEC naming), changeable by hand; a newer copy of a DAT
+      replaces the older one and keeps a hand-picked platform
+- [x] Files checked on import, when DATs change, and with "Check against DATs" on the game page: SHA-1, then MD5, then
+      CRC32 + size; kept archives by the CRC of the ROM inside; playlists ignored and cue sheets optional
+- [x] Labels only (Verified / Bad dump / Not in DAT / Not checked), shown in a Files view per platform release; nothing is
+      blocked or removed. Compressed disc images (CHD, RVZ, CSO...) are reported as not comparable
+- [ ] Not done: DAT status in quality or custom-format scoring. Releases can't be checked before they are downloaded,
+      so this would only rank files already in the library; left for review
+- [x] RomM under Settings > Connect (RomM 5.4+): URL and client API token, Test (heartbeat version, token, tasks.run
+      scope, platforms), one quick scan per download cycle limited to the changed platform folders, a full scan after
+      a game's files are deleted; several servers supported
+- [x] "Open in RomM" links on the Files view, found by platform folder and file name
 
 ## Phase 1E: Production readiness
 - [ ] Full UI redesign, dashboard

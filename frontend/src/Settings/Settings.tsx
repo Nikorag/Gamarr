@@ -20,6 +20,14 @@ function Settings() {
           {translate('MediaManagementSettingsSummary')}
         </div>
 
+        <Link className={styles.link} to="/settings/dats">
+          {translate('DatFiles')}
+        </Link>
+
+        <div className={styles.summary}>
+          {translate('DatFilesSettingsSummary')}
+        </div>
+
         <Link className={styles.link} to="/settings/metadatasources">
           {translate('MetadataSources')}
         </Link>

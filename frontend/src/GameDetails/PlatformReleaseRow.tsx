@@ -20,6 +20,7 @@ import createCommandsSelector from 'Store/Selectors/createCommandsSelector';
 import { findCommand, isCommandExecuting } from 'Utilities/Command';
 import formatBytes from 'Utilities/Number/formatBytes';
 import translate from 'Utilities/String/translate';
+import GameFilesModal from './GameFilesModal';
 import GameInteractiveSearchModal from './Search/GameInteractiveSearchModal';
 import styles from './GameDetails.css';
 
@@ -95,6 +96,12 @@ function PlatformReleaseRow({
     []
   );
 
+  const [isFilesOpen, setIsFilesOpen] = useState(false);
+
+  const handleFilesPress = useCallback(() => setIsFilesOpen(true), []);
+
+  const handleFilesClose = useCallback(() => setIsFilesOpen(false), []);
+
   return (
     <TableRow>
       <TableRowCell>
@@ -149,6 +156,11 @@ function PlatformReleaseRow({
           onPress={handleInteractiveSearchPress}
         />
         <IconButton
+          name={icons.FILE}
+          title={translate('Files')}
+          onPress={handleFilesPress}
+        />
+        <IconButton
           name={icons.EDIT}
           title={translate('Edit')}
           onPress={handleEditPress}
@@ -165,6 +177,13 @@ function PlatformReleaseRow({
         gameTitle={gameTitle}
         platformRelease={release}
         onModalClose={handleInteractiveSearchClose}
+      />
+
+      <GameFilesModal
+        isOpen={isFilesOpen}
+        gameTitle={gameTitle}
+        release={release}
+        onModalClose={handleFilesClose}
       />
     </TableRow>
   );

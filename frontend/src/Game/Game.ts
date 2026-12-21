@@ -1,5 +1,6 @@
 import ModelBase from 'App/ModelBase';
 import Language from 'Language/Language';
+import { QualityModel } from 'Quality/Quality';
 import { Image } from 'Series/Series';
 
 export type GameType =
@@ -51,6 +52,27 @@ export interface RegionalRelease {
   title?: string;
 }
 
+export type VerificationStatus =
+  | 'notChecked'
+  | 'matched'
+  | 'mismatch'
+  | 'noReference';
+
+// A copy of a platform release in the library.
+export interface GameFile extends ModelBase {
+  relativePath: string;
+  size: number;
+  fileCount: number;
+  discCount: number;
+  quality: QualityModel;
+  regions: Region[];
+  revision?: string;
+  releaseName?: string;
+  verification: VerificationStatus;
+  verifiedAgainst?: string;
+  dateAdded: string;
+}
+
 export interface PlatformRelease extends ModelBase {
   gameId: number;
   platformId: string;
@@ -73,6 +95,7 @@ export interface PlatformRelease extends ModelBase {
   lastSearchTime?: string;
   fileCount: number;
   sizeOnDisk: number;
+  files: GameFile[];
 }
 
 export interface GameStatistics {

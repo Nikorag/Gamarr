@@ -108,6 +108,10 @@ const LINKS: SidebarItem[] = [
         to: '/settings/mediamanagement',
       },
       {
+        title: () => translate('DatFiles'),
+        to: '/settings/dats',
+      },
+      {
         title: () => translate('MetadataSources'),
         to: '/settings/metadatasources',
       },

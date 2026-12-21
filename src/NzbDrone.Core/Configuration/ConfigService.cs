@@ -91,6 +91,13 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("Retention", value); }
         }
 
+        // Folder of DAT files (No-Intro, Redump, TOSEC) that Gamarr reads; empty when DATs are only uploaded.
+        public string DatFolder
+        {
+            get { return GetValue("DatFolder", string.Empty); }
+            set { SetValue("DatFolder", value); }
+        }
+
         public string RecycleBin
         {
             get { return GetValue("RecycleBin", string.Empty); }

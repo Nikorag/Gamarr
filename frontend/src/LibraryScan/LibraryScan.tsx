@@ -1,14 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import AppState from 'App/State/AppState';
 import * as commandNames from 'Commands/commandNames';
+import useOnCommandFinished from 'Commands/useOnCommandFinished';
 import Alert from 'Components/Alert';
 import Form from 'Components/Form/Form';
 import FormGroup from 'Components/Form/FormGroup';
@@ -62,18 +57,6 @@ const columns: Column[] = [
 ];
 
 // Runs a command and calls onDone when it stops running.
-function useOnCommandFinished(isExecuting: boolean, onDone: () => void) {
-  const wasExecuting = useRef(isExecuting);
-
-  useEffect(() => {
-    if (wasExecuting.current && !isExecuting) {
-      onDone();
-    }
-
-    wasExecuting.current = isExecuting;
-  }, [isExecuting, onDone]);
-}
-
 function LibraryScan() {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();

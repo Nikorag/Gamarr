@@ -1,0 +1,24 @@
+.detail {
+  color: var(--helpTextColor);
+  font-size: 13px;
+}
+
+.platform {
+  min-width: 260px;
+}
+
+.actions {
+  width: 50px;
+  text-align: right;
+}
+
+.buttons {
+  display: flex;
+  gap: 10px;
+
+  margin-bottom: 15px;
+}
+
+.fileInput {
+  display: none;
+}
