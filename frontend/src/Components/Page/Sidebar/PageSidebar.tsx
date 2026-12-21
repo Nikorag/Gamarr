@@ -26,6 +26,9 @@ import styles from './PageSidebar.css';
 const HEADER_HEIGHT = parseInt(dimensions.headerHeight);
 const SIDEBAR_WIDTH = parseInt(dimensions.sidebarWidth);
 
+// How far a touch must travel to count as a swipe that opens or closes the sidebar.
+const SWIPE_THRESHOLD = 40;
+
 interface SidebarItem {
   iconName?: IconName;
   title: string | (() => string);
@@ -337,7 +340,7 @@ function PageSidebar({ isSidebarVisible, isSmallScreen }: PageSidebarProps) {
       return;
     }
 
-    if (Math.abs(touchStartX.current - currentTouchX) < 40) {
+    if (Math.abs(touchStartX.current - currentTouchX) < SWIPE_THRESHOLD) {
       return;
     }
 
@@ -354,6 +357,16 @@ function PageSidebar({ isSidebarVisible, isSmallScreen }: PageSidebarProps) {
     const currentTouch = touches[0].pageX;
 
     if (!touchStartX.current) {
+      return;
+    }
+
+    // A touch that didn't travel as far as a swipe is a tap, such as on the header logo near the left edge. Leave
+    // the sidebar as it is: opening it here made the tap's click land outside it, which closes it and cancels the
+    // click, so the logo never went home.
+    if (Math.abs(currentTouch - touchStartX.current) < SWIPE_THRESHOLD) {
+      touchStartX.current = null;
+      touchStartY.current = null;
+
       return;
     }
 
