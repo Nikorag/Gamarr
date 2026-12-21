@@ -106,7 +106,7 @@ namespace NzbDrone.Host
                 c.SwaggerDoc("v3", new OpenApiInfo
                 {
                     Version = "3.0.0",
-                    Title = "Sonarr",
+                    Title = "Gamarr",
                     Description = "Sonarr API docs - The v3 API docs apply to both v3 and v4 versions of Sonarr. Some functionality may only be available in v4 of the Sonarr application.",
                     License = new OpenApiLicense
                     {
@@ -118,7 +118,7 @@ namespace NzbDrone.Host
                 c.SwaggerDoc("v5", new OpenApiInfo
                 {
                     Version = "5.0.0",
-                    Title = "Sonarr",
+                    Title = "Gamarr",
                     Description = "Sonarr API docs - The v5 API docs apply to Sonarr v5 only.",
                     License = new OpenApiLicense
                     {
@@ -168,7 +168,7 @@ namespace NzbDrone.Host
                     Variables = new Dictionary<string, OpenApiServerVariable>
                     {
                         { "protocol", new OpenApiServerVariable { Default = "http", Enum = new List<string> { "http", "https" } } },
-                        { "hostpath", new OpenApiServerVariable { Default = "localhost:8989" } }
+                        { "hostpath", new OpenApiServerVariable { Default = "localhost:6464" } }
                     }
                 });
 

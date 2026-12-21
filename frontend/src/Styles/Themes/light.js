@@ -1,246 +1,238 @@
-const sonarrBlue = '#35c5f4';
-const sonarrAlternateBlue = '#2193b5';
-const darkGray = '#888';
-const mediumGray = '#999';
-const gray = '#adadad';
-const black = '#000';
+const { palette: p, brand } = require('./tokens');
+
 const white = '#fff';
-const offWhite = '#f5f7fa';
-const purple = '#7a43b6';
-const pink = '#ff69b4';
-const lightGray = '#ddd';
-const defaultColor = '#333';
+const black = '#000';
 
 module.exports = {
-  textColor: '#515253',
-  defaultColor,
-  disabledColor: '#999',
-  dimColor: '#555',
+  textColor: p.ink900,
+  defaultColor: p.ink900,
+  disabledColor: p.ink400,
+  dimColor: p.ink500,
   black,
   white,
-  offWhite,
-  primaryColor: '#5d9cec',
-  selectedColor: '#f9be03',
-  successColor: '#27c24c',
-  dangerColor: '#f05050',
-  warningColor: '#ffa500',
-  infoColor: sonarrBlue,
-  purple,
-  pink,
-  sonarrBlue,
-  helpTextColor: '#909293',
-  darkGray,
-  gray,
-  lightGray,
-  mediumGray,
+  offWhite: p.paper50,
+  primaryColor: p.violet600,
+  selectedColor: p.cyan600,
+  successColor: p.green700,
+  dangerColor: p.red700,
+  warningColor: p.amber700,
+  infoColor: p.cyan700,
+  purple: brand.primary,
+  pink: '#F472B6',
+  sonarrBlue: brand.primary,
+  gamarrPrimary: brand.primary,
+  gamarrSecondary: brand.secondary,
+  gamarrGradient: brand.gradient,
+  helpTextColor: p.ink500,
+  darkGray: p.ink400,
+  gray: p.ink300,
+  lightGray: p.paper200,
+  mediumGray: p.ink300,
 
   // Theme Colors
 
-  themeBlue: sonarrBlue,
-  themeAlternateBlue: sonarrAlternateBlue,
-  themeRed: '#c4273c',
-  themeDarkColor: '#3a3f51',
-  themeLightColor: '#4f566f',
-  pageBackground: '#f5f7fa',
-  pageFooterBackground: '#f1f1f1',
+  themeBlue: brand.primary,
+  themeAlternateBlue: brand.primaryHover,
+  themeRed: p.red500,
+  themeDarkColor: p.ink900,
+  themeLightColor: p.ink800,
+  pageBackground: p.paper50,
+  pageFooterBackground: p.paper100,
 
-  torrentColor: '#00853d',
-  usenetColor: '#17b1d9',
+  torrentColor: p.green500,
+  usenetColor: p.cyan400,
 
   // Labels
-  inverseLabelColor: '#ddd',
-  inverseLabelTextColor: defaultColor,
-  disabledLabelColor: '#999',
+  inverseLabelColor: p.paper200,
+  inverseLabelTextColor: p.ink900,
+  disabledLabelColor: p.ink300,
   infoTextColor: white,
 
   // Links
-  defaultLinkHoverColor: '#fff',
-  linkColor: '#5d9cec',
-  linkHoverColor: '#1b72e2',
+  defaultLinkHoverColor: p.violet700,
+  linkColor: p.violet600,
+  linkHoverColor: p.violet700,
 
   // Header
-  pageHeaderBackgroundColor: sonarrAlternateBlue,
+  pageHeaderBackgroundColor: p.ink950,
 
   // Sidebar
 
-  sidebarColor: '#e1e2e3',
-  sidebarBackgroundColor: '#3a3f51',
-  sidebarActiveBackgroundColor: '#252833',
+  sidebarColor: p.ink100,
+  sidebarBackgroundColor: p.ink950,
+  sidebarActiveBackgroundColor: p.ink800,
 
   // Toolbar
-  toolbarColor: '#e1e2e3',
-  toolbarBackgroundColor: '#4f566f',
-  toolbarMenuItemBackgroundColor: '#454b60',
-  toolbarMenuItemHoverBackgroundColor: '#3a3f51',
-  toolbarLabelColor: '#8895aa',
+  toolbarColor: p.ink900,
+  toolbarBackgroundColor: p.paper,
+  toolbarMenuItemBackgroundColor: p.paper100,
+  toolbarMenuItemHoverBackgroundColor: p.paper200,
+  toolbarLabelColor: p.ink900,
 
   // Accents
-  borderColor: '#e5e5e5',
-  inputBorderColor: '#dde6e9',
-  inputBoxShadowColor: 'rgba(0, 0, 0, 0.075)',
-  inputFocusBorderColor: '#66afe9',
-  inputFocusBoxShadowColor: 'rgba(102, 175, 233, 0.6)',
-  inputErrorBorderColor: '#f05050',
-  inputErrorBoxShadowColor: 'rgba(240, 80, 80, 0.6)',
-  inputWarningBorderColor: '#ffa500',
-  inputWarningBoxShadowColor: 'rgba(255, 165, 0, 0.6)',
-  colorImpairedGradient: '#ffffff',
-  colorImpairedGradientDark: '#f4f5f6',
-  colorImpairedDangerGradient: '#d84848',
-  colorImpairedWarningGradient: '#e59400',
-  colorImpairedPrimaryGradient: '#538cd4',
-  colorImpairedGrayGradient: '#9b9b9b  ',
+  borderColor: p.paper200,
+  inputBorderColor: p.paper200,
+  inputBoxShadowColor: 'rgba(16, 18, 28, 0.06)',
+  inputFocusBorderColor: brand.primary,
+  inputFocusBoxShadowColor: 'rgba(139, 92, 246, 0.45)',
+  inputErrorBorderColor: p.red500,
+  inputErrorBoxShadowColor: 'rgba(239, 68, 68, 0.5)',
+  inputWarningBorderColor: p.amber500,
+  inputWarningBoxShadowColor: 'rgba(245, 158, 11, 0.5)',
+  colorImpairedGradient: p.paper200,
+  colorImpairedGradientDark: p.ink300,
+  colorImpairedDangerGradient: p.red700,
+  colorImpairedWarningGradient: p.amber700,
+  colorImpairedPrimaryGradient: p.violet700,
+  colorImpairedGrayGradient: p.ink400,
 
   //
   // Buttons
 
-  defaultButtonTextColor: '#eee',
-  defaultBackgroundColor: '#fff',
-  defaultBorderColor: '#eaeaea',
-  defaultHoverBackgroundColor: '#f5f5f5',
-  defaultHoverBorderColor: '#d6d6d6',
+  defaultButtonTextColor: p.ink900,
+  defaultBackgroundColor: p.paper,
+  defaultBorderColor: p.paper200,
+  defaultHoverBackgroundColor: p.paper100,
+  defaultHoverBorderColor: p.ink300,
 
-  primaryBackgroundColor: '#5d9cec',
-  primaryBorderColor: '#5899eb',
-  primaryHoverBackgroundColor: '#4b91ea',
-  primaryHoverBorderColor: '#3483e7',
+  primaryBackgroundColor: p.violet600,
+  primaryBorderColor: p.violet600,
+  primaryHoverBackgroundColor: p.violet700,
+  primaryHoverBorderColor: p.violet700,
 
-  successBackgroundColor: '#27c24c',
-  successBorderColor: '#26be4a',
-  successHoverBackgroundColor: '#24b145',
-  successHoverBorderColor: '#1f9c3d',
+  successBackgroundColor: p.green700,
+  successBorderColor: p.green700,
+  successHoverBackgroundColor: '#166534',
+  successHoverBorderColor: '#166534',
 
-  warningBackgroundColor: '#ff902b',
-  warningBorderColor: '#ff8d26',
-  warningHoverBackgroundColor: '#ff8517',
-  warningHoverBorderColor: '#fc7800',
+  warningBackgroundColor: p.amber700,
+  warningBorderColor: p.amber700,
+  warningHoverBackgroundColor: '#92400E',
+  warningHoverBorderColor: '#92400E',
 
-  dangerBackgroundColor: '#f05050',
-  dangerBorderColor: '#f04b4b',
-  dangerHoverBackgroundColor: '#ee3d3d',
-  dangerHoverBorderColor: '#ec2626',
+  dangerBackgroundColor: p.red700,
+  dangerBorderColor: p.red700,
+  dangerHoverBackgroundColor: '#991B1B',
+  dangerHoverBorderColor: '#991B1B',
 
-  iconButtonDisabledColor: '#7a7a7a',
-  iconButtonHoverColor: '#666',
-  iconButtonHoverLightColor: '#ccc',
+  iconButtonDisabledColor: p.ink300,
+  iconButtonHoverColor: p.violet600,
+  iconButtonHoverLightColor: p.ink500,
 
   //
   // Modal
 
-  modalBackdropBackgroundColor: 'rgba(0, 0, 0, 0.6)',
-  modalBackgroundColor: '#fff',
-  modalCloseButtonHoverColor: '#888',
+  modalBackdropBackgroundColor: 'rgba(16, 18, 28, 0.45)',
+  modalBackgroundColor: p.paper,
+  modalCloseButtonHoverColor: p.ink500,
 
   //
   // Menu
-  menuItemColor: '#e1e2e3',
-  menuItemHoverColor: '#fbfcfc',
-  menuItemHoverBackgroundColor: '#f5f7fa',
+  menuItemColor: p.ink900,
+  menuItemHoverColor: p.violet600,
+  menuItemHoverBackgroundColor: p.paper100,
 
   //
   // Toolbar
 
-  toobarButtonHoverColor: '#35c5f4',
-  toobarButtonSelectedColor: '#35c5f4',
+  toobarButtonHoverColor: p.violet600,
+  toobarButtonSelectedColor: p.violet600,
 
   //
   // Scroller
 
-  scrollbarBackgroundColor: '#9ea4b9',
-  scrollbarHoverBackgroundColor: '#656d8c',
+  scrollbarBackgroundColor: p.ink300,
+  scrollbarHoverBackgroundColor: p.ink400,
 
   //
   // Card
 
-  cardBackgroundColor: '#fff',
-  cardShadowColor: '#e1e1e1',
-  cardAlternateBackgroundColor: '#f5f5f5',
-  cardCenterBackgroundColor: '#fff',
+  cardBackgroundColor: p.paper,
+  cardShadowColor: 'rgba(16, 18, 28, 0.12)',
+  cardAlternateBackgroundColor: p.paper50,
+  cardCenterBackgroundColor: p.paper100,
 
   //
   // Alert
 
-  alertDangerBorderColor: '#ebccd1',
-  alertDangerBackgroundColor: '#f2dede',
-  alertDangerColor: '#a94442',
+  alertDangerBorderColor: p.red500,
+  alertDangerBackgroundColor: 'rgba(239, 68, 68, 0.12)',
+  alertDangerColor: p.red700,
 
-  alertInfoBorderColor: '#bce8f1',
-  alertInfoBackgroundColor: '#d9edf7',
-  alertInfoColor: '#31708f',
+  alertInfoBorderColor: p.cyan600,
+  alertInfoBackgroundColor: 'rgba(34, 211, 238, 0.10)',
+  alertInfoColor: p.cyan700,
 
-  alertSuccessBorderColor: '#d6e9c6',
-  alertSuccessBackgroundColor: '#dff0d8',
-  alertSuccessColor: '#3c763d',
+  alertSuccessBorderColor: p.green500,
+  alertSuccessBackgroundColor: 'rgba(34, 197, 94, 0.12)',
+  alertSuccessColor: p.green700,
 
-  alertWarningBorderColor: '#faebcc',
-  alertWarningBackgroundColor: '#fcf8e3',
-  alertWarningColor: '#8a6d3b',
+  alertWarningBorderColor: p.amber500,
+  alertWarningBackgroundColor: 'rgba(245, 158, 11, 0.12)',
+  alertWarningColor: p.amber700,
 
   //
   // Slider
 
-  sliderAccentColor: '#5d9cec',
+  sliderAccentColor: p.violet600,
 
   //
   // Form
 
-  inputBackgroundColor: '#fff',
-  inputReadOnlyBackgroundColor: '#eee',
-  inputHoverBackgroundColor: '#f8f8f8',
-  inputSelectedBackgroundColor: '#e2e2e2',
-  advancedFormLabelColor: '#ff902b',
-  disabledCheckInputColor: '#ddd',
-  disabledInputColor: '#808080',
+  inputBackgroundColor: p.paper,
+  inputReadOnlyBackgroundColor: p.paper100,
+  inputHoverBackgroundColor: 'rgba(139, 92, 246, 0.12)',
+  inputSelectedBackgroundColor: 'rgba(139, 92, 246, 0.08)',
+  advancedFormLabelColor: p.amber700,
+  disabledCheckInputColor: p.paper200,
+  disabledInputColor: p.ink400,
 
   //
   // Popover
 
-  popoverTitleBackgroundColor: '#f7f7f7',
-  popoverTitleBorderColor: '#ebebeb',
-  popoverBodyBackgroundColor: '#e9e9e9',
-  popoverShadowColor: 'rgba(0, 0, 0, 0.2)',
-  popoverArrowBorderColor: '#fff',
+  popoverTitleBackgroundColor: p.paper100,
+  popoverTitleBorderColor: p.paper200,
+  popoverBodyBackgroundColor: p.paper,
+  popoverShadowColor: 'rgba(16, 18, 28, 0.15)',
+  popoverArrowBorderColor: p.paper,
 
-  popoverTitleBackgroundInverseColor: '#3a3f51',
-  popoverTitleBorderInverseColor: '#4f566f',
-  popoverShadowInverseColor: 'rgba(0, 0, 0, 0.2)',
-  popoverArrowBorderInverseColor: 'rgba(58, 63, 81, 0.75)',
+  popoverTitleBackgroundInverseColor: p.ink600,
+  popoverTitleBorderInverseColor: p.ink500,
+  popoverShadowInverseColor: 'rgba(0, 0, 0, 0.4)',
+  popoverArrowBorderInverseColor: 'rgba(37, 42, 61, 0.75)',
 
   //
   // Calendar
 
-  calendarTodayBackgroundColor: '#c5c5c5',
-  calendarBackgroundColor: '#e4eaec',
-  calendarBorderColor: '#cecece',
-  calendarTextDim: '#666',
-  calendarTextDimAlternate: '#242424',
+  calendarTodayBackgroundColor: p.violet100,
+  calendarBackgroundColor: p.paper,
+  calendarBorderColor: p.paper200,
+  calendarTextDim: p.ink900,
+  calendarTextDimAlternate: black,
 
-  calendarFullColorFilter: 'brightness(30%)',
+  calendarFullColorFilter: 'grayscale(90%) contrast(200%) saturate(50%)',
 
   //
   // Table
 
-  tableRowHoverBackgroundColor: '#fafbfc',
+  tableRowHoverBackgroundColor: 'rgba(139, 92, 246, 0.08)',
 
   //
-  // Series
+  // Library (legacy series keys kept until the TV views are replaced)
 
-  addSeriesBackgroundColor: '#ededed',
-  seriesBackgroundColor: '#ededed',
-  searchIconContainerBackgroundColor: offWhite,
-  collapseButtonBackgroundColor: offWhite,
+  addSeriesBackgroundColor: p.paper,
+  seriesBackgroundColor: p.paper,
+  searchIconContainerBackgroundColor: p.paper100,
+  collapseButtonBackgroundColor: p.paper,
 
-  //
-  // Season
-
-  seasonBackgroundColor: white,
-  episodesBackgroundColor: offWhite,
+  seasonBackgroundColor: p.paper,
+  episodesBackgroundColor: p.paper50,
 
   //
   // misc
 
   progressBarFrontTextColor: white,
-  progressBarBackTextColor: darkGray,
-  progressBarBackgroundColor: white,
-  logEventsBackgroundColor: white
+  progressBarBackTextColor: white,
+  progressBarBackgroundColor: p.ink300,
+  logEventsBackgroundColor: p.paper
 };

@@ -107,12 +107,12 @@ namespace NzbDrone.Host
                             })
                             .ConfigureServices(services =>
                             {
-                                services.Configure<PostgresOptions>(config.GetSection("Sonarr:Postgres"));
-                                services.Configure<AppOptions>(config.GetSection("Sonarr:App"));
-                                services.Configure<AuthOptions>(config.GetSection("Sonarr:Auth"));
-                                services.Configure<ServerOptions>(config.GetSection("Sonarr:Server"));
-                                services.Configure<LogOptions>(config.GetSection("Sonarr:Log"));
-                                services.Configure<UpdateOptions>(config.GetSection("Sonarr:Update"));
+                                services.Configure<PostgresOptions>(config.GetSection("Gamarr:Postgres"));
+                                services.Configure<AppOptions>(config.GetSection("Gamarr:App"));
+                                services.Configure<AuthOptions>(config.GetSection("Gamarr:Auth"));
+                                services.Configure<ServerOptions>(config.GetSection("Gamarr:Server"));
+                                services.Configure<LogOptions>(config.GetSection("Gamarr:Log"));
+                                services.Configure<UpdateOptions>(config.GetSection("Gamarr:Update"));
                             }).Build();
 
                         break;
@@ -134,13 +134,13 @@ namespace NzbDrone.Host
         {
             var config = GetConfiguration(context);
 
-            var bindAddress = config.GetValue<string>($"Sonarr:Server:{nameof(ServerOptions.BindAddress)}") ?? config.GetValue(nameof(ConfigFileProvider.BindAddress), "*");
-            var port = config.GetValue<int?>($"Sonarr:Server:{nameof(ServerOptions.Port)}") ?? config.GetValue(nameof(ConfigFileProvider.Port), 8989);
-            var sslPort = config.GetValue<int?>($"Sonarr:Server:{nameof(ServerOptions.SslPort)}") ?? config.GetValue(nameof(ConfigFileProvider.SslPort), 9898);
-            var enableSsl = config.GetValue<bool?>($"Sonarr:Server:{nameof(ServerOptions.EnableSsl)}") ?? config.GetValue(nameof(ConfigFileProvider.EnableSsl), false);
-            var sslCertPath = config.GetValue<string>($"Sonarr:Server:{nameof(ServerOptions.SslCertPath)}") ?? config.GetValue<string>(nameof(ConfigFileProvider.SslCertPath));
-            var sslCertPassword = config.GetValue<string>($"Sonarr:Server:{nameof(ServerOptions.SslCertPassword)}") ?? config.GetValue<string>(nameof(ConfigFileProvider.SslCertPassword));
-            var logDbEnabled = config.GetValue<bool?>($"Sonarr:Log:{nameof(LogOptions.DbEnabled)}") ?? config.GetValue(nameof(ConfigFileProvider.LogDbEnabled), true);
+            var bindAddress = config.GetValue<string>($"Gamarr:Server:{nameof(ServerOptions.BindAddress)}") ?? config.GetValue(nameof(ConfigFileProvider.BindAddress), "*");
+            var port = config.GetValue<int?>($"Gamarr:Server:{nameof(ServerOptions.Port)}") ?? config.GetValue(nameof(ConfigFileProvider.Port), 6464);
+            var sslPort = config.GetValue<int?>($"Gamarr:Server:{nameof(ServerOptions.SslPort)}") ?? config.GetValue(nameof(ConfigFileProvider.SslPort), 6465);
+            var enableSsl = config.GetValue<bool?>($"Gamarr:Server:{nameof(ServerOptions.EnableSsl)}") ?? config.GetValue(nameof(ConfigFileProvider.EnableSsl), false);
+            var sslCertPath = config.GetValue<string>($"Gamarr:Server:{nameof(ServerOptions.SslCertPath)}") ?? config.GetValue<string>(nameof(ConfigFileProvider.SslCertPath));
+            var sslCertPassword = config.GetValue<string>($"Gamarr:Server:{nameof(ServerOptions.SslCertPassword)}") ?? config.GetValue<string>(nameof(ConfigFileProvider.SslCertPassword));
+            var logDbEnabled = config.GetValue<bool?>($"Gamarr:Log:{nameof(LogOptions.DbEnabled)}") ?? config.GetValue(nameof(ConfigFileProvider.LogDbEnabled), true);
 
             var urls = new List<string> { BuildUrl("http", bindAddress, port) };
 
@@ -174,12 +174,12 @@ namespace NzbDrone.Host
                 })
                 .ConfigureServices(services =>
                 {
-                    services.Configure<PostgresOptions>(config.GetSection("Sonarr:Postgres"));
-                    services.Configure<AppOptions>(config.GetSection("Sonarr:App"));
-                    services.Configure<AuthOptions>(config.GetSection("Sonarr:Auth"));
-                    services.Configure<ServerOptions>(config.GetSection("Sonarr:Server"));
-                    services.Configure<LogOptions>(config.GetSection("Sonarr:Log"));
-                    services.Configure<UpdateOptions>(config.GetSection("Sonarr:Update"));
+                    services.Configure<PostgresOptions>(config.GetSection("Gamarr:Postgres"));
+                    services.Configure<AppOptions>(config.GetSection("Gamarr:App"));
+                    services.Configure<AuthOptions>(config.GetSection("Gamarr:Auth"));
+                    services.Configure<ServerOptions>(config.GetSection("Gamarr:Server"));
+                    services.Configure<LogOptions>(config.GetSection("Gamarr:Log"));
+                    services.Configure<UpdateOptions>(config.GetSection("Gamarr:Update"));
                 })
                 .ConfigureWebHost(builder =>
                 {

@@ -68,19 +68,13 @@ namespace NzbDrone.Common.Instrumentation
 
         private static void RegisterSentry(bool updateClient, IAppFolderInfo appFolderInfo)
         {
-            string dsn;
+            // Gamarr has no hosted error reporting. Errors are only sent to Sentry when the operator
+            // points Gamarr at their own project; never to Sonarr's.
+            var dsn = Environment.GetEnvironmentVariable(updateClient ? "GAMARR_UPDATER_SENTRY_DSN" : "GAMARR_SENTRY_DSN");
 
-            if (updateClient)
+            if (string.IsNullOrWhiteSpace(dsn))
             {
-                dsn = RuntimeInfo.IsProduction
-                    ? "https://80777986b95f44a1a90d1eb2f3af1e36@sentry.sonarr.tv/11"
-                    : "https://6168f0946aba4e60ac23e469ac08eac5@sentry.sonarr.tv/9";
-            }
-            else
-            {
-                dsn = RuntimeInfo.IsProduction
-                    ? "https://e2adcbe52caf46aeaebb6b1dcdfe10a1@sentry.sonarr.tv/8"
-                    : "https://4ee3580e01d8407c96a7430fbc953512@sentry.sonarr.tv/10";
+                return;
             }
 
             Target target;

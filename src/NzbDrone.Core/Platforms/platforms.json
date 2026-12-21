@@ -1,0 +1,1847 @@
+[
+  {
+    "id": "nes",
+    "name": "Nintendo Entertainment System",
+    "shortName": "NES",
+    "manufacturer": "Nintendo",
+    "category": "console",
+    "releaseYear": 1983,
+    "alternativeNames": [
+      "Famicom",
+      "Family Computer",
+      "Nintendo NES"
+    ],
+    "providerIds": {
+      "igdb": [
+        "18"
+      ],
+      "thegamesdb": [
+        "7"
+      ],
+      "screenscraper": [
+        "3"
+      ]
+    },
+    "emuDeckFolder": "nes",
+    "romMSlug": "nes",
+    "fileExtensions": [
+      ".nes",
+      ".fds",
+      ".unf",
+      ".unif"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "snes",
+    "name": "Super Nintendo Entertainment System",
+    "shortName": "SNES",
+    "manufacturer": "Nintendo",
+    "category": "console",
+    "releaseYear": 1990,
+    "alternativeNames": [
+      "Super Famicom",
+      "Super Nintendo",
+      "SFC"
+    ],
+    "providerIds": {
+      "igdb": [
+        "19"
+      ],
+      "thegamesdb": [
+        "6"
+      ],
+      "screenscraper": [
+        "4"
+      ]
+    },
+    "emuDeckFolder": "snes",
+    "romMSlug": "snes",
+    "fileExtensions": [
+      ".sfc",
+      ".smc",
+      ".fig",
+      ".swc",
+      ".bs",
+      ".st"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "n64",
+    "name": "Nintendo 64",
+    "shortName": "N64",
+    "manufacturer": "Nintendo",
+    "category": "console",
+    "releaseYear": 1996,
+    "alternativeNames": [
+      "Nintendo64",
+      "Ultra 64"
+    ],
+    "providerIds": {
+      "igdb": [
+        "4"
+      ],
+      "thegamesdb": [
+        "3"
+      ],
+      "screenscraper": [
+        "14"
+      ]
+    },
+    "emuDeckFolder": "n64",
+    "romMSlug": "n64",
+    "fileExtensions": [
+      ".z64",
+      ".n64",
+      ".v64",
+      ".ndd"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "gb",
+    "name": "Game Boy",
+    "shortName": "GB",
+    "manufacturer": "Nintendo",
+    "category": "handheld",
+    "releaseYear": 1989,
+    "alternativeNames": [
+      "Gameboy",
+      "Nintendo Game Boy",
+      "DMG"
+    ],
+    "providerIds": {
+      "igdb": [
+        "33"
+      ],
+      "thegamesdb": [
+        "4"
+      ],
+      "screenscraper": [
+        "9"
+      ]
+    },
+    "emuDeckFolder": "gb",
+    "romMSlug": "gb",
+    "fileExtensions": [
+      ".gb",
+      ".dmg",
+      ".sgb"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [
+      {
+        "fileName": "gb_bios.bin",
+        "md5": "32fbbd84168d3482956eb3c5051637f5",
+        "required": false,
+        "description": "Game Boy boot ROM"
+      }
+    ],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "gbc",
+    "name": "Game Boy Color",
+    "shortName": "GBC",
+    "manufacturer": "Nintendo",
+    "category": "handheld",
+    "releaseYear": 1998,
+    "alternativeNames": [
+      "Gameboy Color",
+      "Game Boy Colour",
+      "CGB"
+    ],
+    "providerIds": {
+      "igdb": [
+        "22"
+      ],
+      "thegamesdb": [
+        "41"
+      ],
+      "screenscraper": [
+        "10"
+      ]
+    },
+    "emuDeckFolder": "gbc",
+    "romMSlug": "gbc",
+    "fileExtensions": [
+      ".gbc",
+      ".cgb"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [
+      {
+        "fileName": "gbc_bios.bin",
+        "md5": "dbfce9db9deaa2567f6a84fde55f9680",
+        "required": false,
+        "description": "Game Boy Color boot ROM"
+      }
+    ],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "gba",
+    "name": "Game Boy Advance",
+    "shortName": "GBA",
+    "manufacturer": "Nintendo",
+    "category": "handheld",
+    "releaseYear": 2001,
+    "alternativeNames": [
+      "Gameboy Advance",
+      "AGB"
+    ],
+    "providerIds": {
+      "igdb": [
+        "24"
+      ],
+      "thegamesdb": [
+        "5"
+      ],
+      "screenscraper": [
+        "12"
+      ]
+    },
+    "emuDeckFolder": "gba",
+    "romMSlug": "gba",
+    "fileExtensions": [
+      ".gba",
+      ".agb"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [
+      {
+        "fileName": "gba_bios.bin",
+        "md5": "a860e8c0b6d573d191e4ec7db1b1e4f6",
+        "required": false,
+        "description": "Game Boy Advance BIOS"
+      }
+    ],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "nds",
+    "name": "Nintendo DS",
+    "shortName": "NDS",
+    "manufacturer": "Nintendo",
+    "category": "handheld",
+    "releaseYear": 2004,
+    "alternativeNames": [
+      "DS",
+      "Nintendo DS Lite"
+    ],
+    "providerIds": {
+      "igdb": [
+        "20"
+      ],
+      "thegamesdb": [
+        "8"
+      ],
+      "screenscraper": [
+        "15"
+      ]
+    },
+    "emuDeckFolder": "nds",
+    "romMSlug": "nds",
+    "fileExtensions": [
+      ".nds",
+      ".dsi"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [
+      {
+        "fileName": "bios7.bin",
+        "md5": "df692a80a5b1bc90728bc3dfc76cd948",
+        "required": false,
+        "description": "ARM7 BIOS"
+      },
+      {
+        "fileName": "bios9.bin",
+        "md5": "a392174eb3e572fed6447e956bde4b25",
+        "required": false,
+        "description": "ARM9 BIOS"
+      },
+      {
+        "fileName": "firmware.bin",
+        "md5": null,
+        "required": false,
+        "description": "DS firmware"
+      }
+    ],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "3ds",
+    "name": "Nintendo 3DS",
+    "shortName": "3DS",
+    "manufacturer": "Nintendo",
+    "category": "handheld",
+    "releaseYear": 2011,
+    "alternativeNames": [
+      "N3DS",
+      "Nintendo 3 DS"
+    ],
+    "providerIds": {
+      "igdb": [
+        "37"
+      ],
+      "thegamesdb": [
+        "4912"
+      ],
+      "screenscraper": [
+        "17"
+      ]
+    },
+    "emuDeckFolder": "n3ds",
+    "romMSlug": "3ds",
+    "fileExtensions": [
+      ".3ds",
+      ".cci",
+      ".cxi",
+      ".cia",
+      ".3dsx",
+      ".zcci",
+      ".zcxi",
+      ".z3dsx"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "gc",
+    "name": "Nintendo GameCube",
+    "shortName": "GameCube",
+    "manufacturer": "Nintendo",
+    "category": "console",
+    "releaseYear": 2001,
+    "alternativeNames": [
+      "GC",
+      "NGC",
+      "Gamecube",
+      "Dolphin"
+    ],
+    "providerIds": {
+      "igdb": [
+        "21"
+      ],
+      "thegamesdb": [
+        "2"
+      ],
+      "screenscraper": [
+        "13"
+      ]
+    },
+    "emuDeckFolder": "gc",
+    "romMSlug": "ngc",
+    "fileExtensions": [
+      ".rvz",
+      ".iso",
+      ".gcm",
+      ".gcz",
+      ".ciso",
+      ".wia",
+      ".m3u"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "m3uPlaylist",
+    "bios": [],
+    "namingConventions": [
+      "redump"
+    ]
+  },
+  {
+    "id": "wii",
+    "name": "Nintendo Wii",
+    "shortName": "Wii",
+    "manufacturer": "Nintendo",
+    "category": "console",
+    "releaseYear": 2006,
+    "alternativeNames": [
+      "Revolution"
+    ],
+    "providerIds": {
+      "igdb": [
+        "5"
+      ],
+      "thegamesdb": [
+        "9"
+      ],
+      "screenscraper": [
+        "16"
+      ]
+    },
+    "emuDeckFolder": "wii",
+    "romMSlug": "wii",
+    "fileExtensions": [
+      ".rvz",
+      ".wbfs",
+      ".iso",
+      ".wia",
+      ".gcz",
+      ".ciso",
+      ".wad"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "redump"
+    ]
+  },
+  {
+    "id": "wiiu",
+    "name": "Nintendo Wii U",
+    "shortName": "Wii U",
+    "manufacturer": "Nintendo",
+    "category": "console",
+    "releaseYear": 2012,
+    "alternativeNames": [
+      "WiiU"
+    ],
+    "providerIds": {
+      "igdb": [
+        "41"
+      ],
+      "thegamesdb": [
+        "38"
+      ],
+      "screenscraper": [
+        "18"
+      ]
+    },
+    "emuDeckFolder": "wiiu",
+    "romMSlug": "wiiu",
+    "fileExtensions": [
+      ".wua",
+      ".wud",
+      ".wux",
+      ".rpx",
+      ".wuhb"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "redump"
+    ]
+  },
+  {
+    "id": "switch",
+    "name": "Nintendo Switch",
+    "shortName": "Switch",
+    "manufacturer": "Nintendo",
+    "category": "console",
+    "releaseYear": 2017,
+    "alternativeNames": [
+      "NX",
+      "NS",
+      "Nintendo Switch OLED"
+    ],
+    "providerIds": {
+      "igdb": [
+        "130"
+      ],
+      "thegamesdb": [
+        "4971"
+      ],
+      "screenscraper": [
+        "225"
+      ]
+    },
+    "emuDeckFolder": "switch",
+    "romMSlug": "switch",
+    "fileExtensions": [
+      ".nsp",
+      ".xci",
+      ".nsz",
+      ".xcz"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "scene"
+    ]
+  },
+  {
+    "id": "psx",
+    "name": "Sony PlayStation",
+    "shortName": "PS1",
+    "manufacturer": "Sony",
+    "category": "console",
+    "releaseYear": 1994,
+    "alternativeNames": [
+      "PlayStation",
+      "PS",
+      "PSX",
+      "PSOne",
+      "PS One",
+      "Playstation 1"
+    ],
+    "providerIds": {
+      "igdb": [
+        "7"
+      ],
+      "thegamesdb": [
+        "10"
+      ],
+      "screenscraper": [
+        "57"
+      ]
+    },
+    "emuDeckFolder": "psx",
+    "romMSlug": "psx",
+    "fileExtensions": [
+      ".chd",
+      ".cue",
+      ".bin",
+      ".iso",
+      ".m3u",
+      ".pbp",
+      ".img",
+      ".ccd",
+      ".mds",
+      ".mdf",
+      ".ecm"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "m3uPlaylist",
+    "bios": [
+      {
+        "fileName": "scph5501.bin",
+        "md5": "490f666e1afb15b7362b406ed1cea246",
+        "required": true,
+        "description": "PlayStation BIOS (USA)"
+      },
+      {
+        "fileName": "scph5500.bin",
+        "md5": "8dd7d5296a650fac7319bce665a6a53c",
+        "required": false,
+        "description": "PlayStation BIOS (Japan)"
+      },
+      {
+        "fileName": "scph5502.bin",
+        "md5": "32736f17079d0b2b7024407c39bd3050",
+        "required": false,
+        "description": "PlayStation BIOS (Europe)"
+      }
+    ],
+    "namingConventions": [
+      "redump"
+    ]
+  },
+  {
+    "id": "ps2",
+    "name": "Sony PlayStation 2",
+    "shortName": "PS2",
+    "manufacturer": "Sony",
+    "category": "console",
+    "releaseYear": 2000,
+    "alternativeNames": [
+      "PlayStation 2",
+      "Playstation2"
+    ],
+    "providerIds": {
+      "igdb": [
+        "8"
+      ],
+      "thegamesdb": [
+        "11"
+      ],
+      "screenscraper": [
+        "58"
+      ]
+    },
+    "emuDeckFolder": "ps2",
+    "romMSlug": "ps2",
+    "fileExtensions": [
+      ".chd",
+      ".iso",
+      ".cso",
+      ".zso",
+      ".bin",
+      ".cue",
+      ".gz",
+      ".m3u"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "m3uPlaylist",
+    "bios": [
+      {
+        "fileName": "ps2-bios.bin",
+        "md5": null,
+        "required": true,
+        "description": "Any PlayStation 2 BIOS dump (PCSX2 accepts several revisions)"
+      }
+    ],
+    "namingConventions": [
+      "redump"
+    ]
+  },
+  {
+    "id": "ps3",
+    "name": "Sony PlayStation 3",
+    "shortName": "PS3",
+    "manufacturer": "Sony",
+    "category": "console",
+    "releaseYear": 2006,
+    "alternativeNames": [
+      "PlayStation 3",
+      "Playstation3"
+    ],
+    "providerIds": {
+      "igdb": [
+        "9"
+      ],
+      "thegamesdb": [
+        "12"
+      ],
+      "screenscraper": [
+        "59"
+      ]
+    },
+    "emuDeckFolder": "ps3",
+    "romMSlug": "ps3",
+    "fileExtensions": [
+      ".iso",
+      ".pkg",
+      ".ps3"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "folder",
+    "bios": [
+      {
+        "fileName": "PS3UPDAT.PUP",
+        "md5": null,
+        "required": true,
+        "description": "PlayStation 3 system firmware, installed into RPCS3"
+      }
+    ],
+    "namingConventions": [
+      "redump"
+    ]
+  },
+  {
+    "id": "psp",
+    "name": "Sony PlayStation Portable",
+    "shortName": "PSP",
+    "manufacturer": "Sony",
+    "category": "handheld",
+    "releaseYear": 2004,
+    "alternativeNames": [
+      "PlayStation Portable"
+    ],
+    "providerIds": {
+      "igdb": [
+        "38"
+      ],
+      "thegamesdb": [
+        "13"
+      ],
+      "screenscraper": [
+        "61"
+      ]
+    },
+    "emuDeckFolder": "psp",
+    "romMSlug": "psp",
+    "fileExtensions": [
+      ".iso",
+      ".cso",
+      ".pbp",
+      ".chd"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "noIntro",
+      "redump"
+    ]
+  },
+  {
+    "id": "psvita",
+    "name": "Sony PlayStation Vita",
+    "shortName": "PS Vita",
+    "manufacturer": "Sony",
+    "category": "handheld",
+    "releaseYear": 2011,
+    "alternativeNames": [
+      "Vita",
+      "PSV",
+      "PlayStation Vita"
+    ],
+    "providerIds": {
+      "igdb": [
+        "46"
+      ],
+      "thegamesdb": [
+        "39"
+      ],
+      "screenscraper": [
+        "62"
+      ]
+    },
+    "emuDeckFolder": "psvita",
+    "romMSlug": "psvita",
+    "fileExtensions": [
+      ".vpk",
+      ".psvita"
+    ],
+    "archiveExtensions": [
+      ".zip"
+    ],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "noIntro",
+      "scene"
+    ]
+  },
+  {
+    "id": "sms",
+    "name": "Sega Master System",
+    "shortName": "Master System",
+    "manufacturer": "Sega",
+    "category": "console",
+    "releaseYear": 1985,
+    "alternativeNames": [
+      "SMS",
+      "Mark III",
+      "Sega Mark III"
+    ],
+    "providerIds": {
+      "igdb": [
+        "64"
+      ],
+      "thegamesdb": [
+        "35"
+      ],
+      "screenscraper": [
+        "2"
+      ]
+    },
+    "emuDeckFolder": "mastersystem",
+    "romMSlug": "sms",
+    "fileExtensions": [
+      ".sms",
+      ".sg"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "genesis",
+    "name": "Sega Mega Drive / Genesis",
+    "shortName": "Mega Drive",
+    "manufacturer": "Sega",
+    "category": "console",
+    "releaseYear": 1988,
+    "alternativeNames": [
+      "Genesis",
+      "Sega Genesis",
+      "Mega Drive",
+      "Megadrive",
+      "Sega Mega Drive",
+      "MD"
+    ],
+    "providerIds": {
+      "igdb": [
+        "29"
+      ],
+      "thegamesdb": [
+        "18",
+        "36"
+      ],
+      "screenscraper": [
+        "1"
+      ]
+    },
+    "emuDeckFolder": "genesis",
+    "romMSlug": "genesis",
+    "fileExtensions": [
+      ".md",
+      ".gen",
+      ".smd",
+      ".bin",
+      ".68k",
+      ".sgd"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "segacd",
+    "name": "Sega Mega CD / Sega CD",
+    "shortName": "Mega CD",
+    "manufacturer": "Sega",
+    "category": "console",
+    "releaseYear": 1991,
+    "alternativeNames": [
+      "Sega CD",
+      "Mega-CD",
+      "MegaCD"
+    ],
+    "providerIds": {
+      "igdb": [
+        "78"
+      ],
+      "thegamesdb": [
+        "21"
+      ],
+      "screenscraper": [
+        "20"
+      ]
+    },
+    "emuDeckFolder": "segacd",
+    "romMSlug": "segacd",
+    "fileExtensions": [
+      ".chd",
+      ".cue",
+      ".bin",
+      ".iso",
+      ".m3u"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "m3uPlaylist",
+    "bios": [
+      {
+        "fileName": "bios_CD_U.bin",
+        "md5": "2efd74e3232ff260e371b99f84024f7f",
+        "required": true,
+        "description": "Sega CD BIOS (USA)"
+      },
+      {
+        "fileName": "bios_CD_E.bin",
+        "md5": "e66fa1dc5820d254611fdcdba0662372",
+        "required": false,
+        "description": "Mega-CD BIOS (Europe)"
+      },
+      {
+        "fileName": "bios_CD_J.bin",
+        "md5": "278a9397d192149e84e820ac621a8edd",
+        "required": false,
+        "description": "Mega-CD BIOS (Japan)"
+      }
+    ],
+    "namingConventions": [
+      "redump"
+    ]
+  },
+  {
+    "id": "sega32x",
+    "name": "Sega 32X",
+    "shortName": "32X",
+    "manufacturer": "Sega",
+    "category": "console",
+    "releaseYear": 1994,
+    "alternativeNames": [
+      "32X",
+      "Sega 32X",
+      "Mega 32X",
+      "Genesis 32X"
+    ],
+    "providerIds": {
+      "igdb": [
+        "30"
+      ],
+      "thegamesdb": [
+        "33"
+      ],
+      "screenscraper": [
+        "19"
+      ]
+    },
+    "emuDeckFolder": "sega32x",
+    "romMSlug": "sega32",
+    "fileExtensions": [
+      ".32x",
+      ".bin",
+      ".md"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "saturn",
+    "name": "Sega Saturn",
+    "shortName": "Saturn",
+    "manufacturer": "Sega",
+    "category": "console",
+    "releaseYear": 1994,
+    "alternativeNames": [
+      "Sega Saturn"
+    ],
+    "providerIds": {
+      "igdb": [
+        "32"
+      ],
+      "thegamesdb": [
+        "17"
+      ],
+      "screenscraper": [
+        "22"
+      ]
+    },
+    "emuDeckFolder": "saturn",
+    "romMSlug": "saturn",
+    "fileExtensions": [
+      ".chd",
+      ".cue",
+      ".bin",
+      ".iso",
+      ".m3u",
+      ".ccd",
+      ".mds",
+      ".toc"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "m3uPlaylist",
+    "bios": [
+      {
+        "fileName": "sega_101.bin",
+        "md5": "85ec9ca47d8f6807718151cbcca8b964",
+        "required": false,
+        "description": "Saturn BIOS (Japan)"
+      },
+      {
+        "fileName": "mpr-17933.bin",
+        "md5": "3240872c70984b6cbfda1586cab68dbe",
+        "required": true,
+        "description": "Saturn BIOS (USA/Europe)"
+      }
+    ],
+    "namingConventions": [
+      "redump"
+    ]
+  },
+  {
+    "id": "dreamcast",
+    "name": "Sega Dreamcast",
+    "shortName": "Dreamcast",
+    "manufacturer": "Sega",
+    "category": "console",
+    "releaseYear": 1998,
+    "alternativeNames": [
+      "DC",
+      "Sega Dreamcast"
+    ],
+    "providerIds": {
+      "igdb": [
+        "23"
+      ],
+      "thegamesdb": [
+        "16"
+      ],
+      "screenscraper": [
+        "23"
+      ]
+    },
+    "emuDeckFolder": "dreamcast",
+    "romMSlug": "dc",
+    "fileExtensions": [
+      ".chd",
+      ".gdi",
+      ".cdi",
+      ".cue",
+      ".bin",
+      ".iso",
+      ".m3u"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "m3uPlaylist",
+    "bios": [
+      {
+        "fileName": "dc_boot.bin",
+        "md5": "e10c53c2f8b90bab96ead2d368858623",
+        "required": false,
+        "description": "Dreamcast BIOS"
+      },
+      {
+        "fileName": "dc_flash.bin",
+        "md5": "0a93f7940c455905bea6e392dfde92a4",
+        "required": false,
+        "description": "Dreamcast flash ROM"
+      }
+    ],
+    "namingConventions": [
+      "redump"
+    ]
+  },
+  {
+    "id": "gamegear",
+    "name": "Sega Game Gear",
+    "shortName": "Game Gear",
+    "manufacturer": "Sega",
+    "category": "handheld",
+    "releaseYear": 1990,
+    "alternativeNames": [
+      "GG",
+      "Sega Game Gear",
+      "Gamegear"
+    ],
+    "providerIds": {
+      "igdb": [
+        "35"
+      ],
+      "thegamesdb": [
+        "20"
+      ],
+      "screenscraper": [
+        "21"
+      ]
+    },
+    "emuDeckFolder": "gamegear",
+    "romMSlug": "gamegear",
+    "fileExtensions": [
+      ".gg"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "atari2600",
+    "name": "Atari 2600",
+    "shortName": "2600",
+    "manufacturer": "Atari",
+    "category": "console",
+    "releaseYear": 1977,
+    "alternativeNames": [
+      "Atari VCS",
+      "VCS",
+      "Atari 2600 VCS"
+    ],
+    "providerIds": {
+      "igdb": [
+        "59"
+      ],
+      "thegamesdb": [
+        "22"
+      ],
+      "screenscraper": [
+        "26"
+      ]
+    },
+    "emuDeckFolder": "atari2600",
+    "romMSlug": "atari2600",
+    "fileExtensions": [
+      ".a26",
+      ".bin"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "atari5200",
+    "name": "Atari 5200",
+    "shortName": "5200",
+    "manufacturer": "Atari",
+    "category": "console",
+    "releaseYear": 1982,
+    "alternativeNames": [
+      "Atari 5200 SuperSystem"
+    ],
+    "providerIds": {
+      "igdb": [
+        "66"
+      ],
+      "thegamesdb": [
+        "26"
+      ],
+      "screenscraper": [
+        "40"
+      ]
+    },
+    "emuDeckFolder": "atari5200",
+    "romMSlug": "atari5200",
+    "fileExtensions": [
+      ".a52",
+      ".bin",
+      ".car",
+      ".xfd",
+      ".atr"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [
+      {
+        "fileName": "5200.rom",
+        "md5": "281f20ea4320404ec820fb7ec0693b38",
+        "required": true,
+        "description": "Atari 5200 BIOS"
+      }
+    ],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "atari7800",
+    "name": "Atari 7800",
+    "shortName": "7800",
+    "manufacturer": "Atari",
+    "category": "console",
+    "releaseYear": 1986,
+    "alternativeNames": [
+      "Atari 7800 ProSystem",
+      "ProSystem"
+    ],
+    "providerIds": {
+      "igdb": [
+        "60"
+      ],
+      "thegamesdb": [
+        "27"
+      ],
+      "screenscraper": [
+        "41"
+      ]
+    },
+    "emuDeckFolder": "atari7800",
+    "romMSlug": "atari7800",
+    "fileExtensions": [
+      ".a78",
+      ".bin"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [
+      {
+        "fileName": "7800 BIOS (U).rom",
+        "md5": "0763f1ffb006ddbe32e52d497ee848ae",
+        "required": false,
+        "description": "Atari 7800 BIOS"
+      }
+    ],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "lynx",
+    "name": "Atari Lynx",
+    "shortName": "Lynx",
+    "manufacturer": "Atari",
+    "category": "handheld",
+    "releaseYear": 1989,
+    "alternativeNames": [
+      "Lynx",
+      "Atari Lynx II"
+    ],
+    "providerIds": {
+      "igdb": [
+        "61"
+      ],
+      "thegamesdb": [
+        "4924"
+      ],
+      "screenscraper": [
+        "28"
+      ]
+    },
+    "emuDeckFolder": "atarilynx",
+    "romMSlug": "lynx",
+    "fileExtensions": [
+      ".lnx",
+      ".lyx",
+      ".o"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [
+      {
+        "fileName": "lynxboot.img",
+        "md5": "fcd403db69f54290b51035d82f835e7b",
+        "required": true,
+        "description": "Atari Lynx boot ROM"
+      }
+    ],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "jaguar",
+    "name": "Atari Jaguar",
+    "shortName": "Jaguar",
+    "manufacturer": "Atari",
+    "category": "console",
+    "releaseYear": 1993,
+    "alternativeNames": [
+      "Jaguar",
+      "Atari Jag"
+    ],
+    "providerIds": {
+      "igdb": [
+        "62"
+      ],
+      "thegamesdb": [
+        "28"
+      ],
+      "screenscraper": [
+        "27"
+      ]
+    },
+    "emuDeckFolder": "atarijaguar",
+    "romMSlug": "jaguar",
+    "fileExtensions": [
+      ".j64",
+      ".jag",
+      ".rom",
+      ".abs",
+      ".cof",
+      ".prg"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "neogeo",
+    "name": "SNK Neo Geo",
+    "shortName": "Neo Geo",
+    "manufacturer": "SNK",
+    "category": "console",
+    "releaseYear": 1990,
+    "alternativeNames": [
+      "Neo-Geo",
+      "NeoGeo",
+      "Neo Geo AES",
+      "Neo Geo MVS",
+      "AES",
+      "MVS"
+    ],
+    "providerIds": {
+      "igdb": [
+        "80",
+        "79"
+      ],
+      "thegamesdb": [
+        "24"
+      ],
+      "screenscraper": [
+        "142",
+        "68"
+      ]
+    },
+    "emuDeckFolder": "neogeo",
+    "romMSlug": "neogeoaes",
+    "fileExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [
+      {
+        "fileName": "neogeo.zip",
+        "md5": null,
+        "required": true,
+        "description": "Neo Geo BIOS set"
+      }
+    ],
+    "namingConventions": [
+      "mame"
+    ]
+  },
+  {
+    "id": "arcade",
+    "name": "Arcade",
+    "shortName": "Arcade",
+    "manufacturer": "Various",
+    "category": "arcade",
+    "releaseYear": 1971,
+    "alternativeNames": [
+      "Coin-op",
+      "FinalBurn Neo",
+      "FBNeo",
+      "CPS1",
+      "CPS2",
+      "CPS3"
+    ],
+    "providerIds": {
+      "igdb": [
+        "52"
+      ],
+      "thegamesdb": [
+        "23"
+      ],
+      "screenscraper": [
+        "75"
+      ]
+    },
+    "emuDeckFolder": "arcade",
+    "romMSlug": "arcade",
+    "fileExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "mame"
+    ]
+  },
+  {
+    "id": "mame",
+    "name": "MAME",
+    "shortName": "MAME",
+    "manufacturer": "Various",
+    "category": "arcade",
+    "releaseYear": 1997,
+    "alternativeNames": [
+      "Multiple Arcade Machine Emulator"
+    ],
+    "providerIds": {
+      "igdb": [
+        "52"
+      ],
+      "thegamesdb": [
+        "23"
+      ],
+      "screenscraper": [
+        "75"
+      ]
+    },
+    "emuDeckFolder": "mame",
+    "romMSlug": "mame",
+    "fileExtensions": [
+      ".zip",
+      ".7z",
+      ".chd"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "mame"
+    ]
+  },
+  {
+    "id": "c64",
+    "name": "Commodore 64",
+    "shortName": "C64",
+    "manufacturer": "Commodore",
+    "category": "computer",
+    "releaseYear": 1982,
+    "alternativeNames": [
+      "Commodore C64",
+      "CBM 64",
+      "C-64"
+    ],
+    "providerIds": {
+      "igdb": [
+        "15"
+      ],
+      "thegamesdb": [
+        "40"
+      ],
+      "screenscraper": [
+        "66"
+      ]
+    },
+    "emuDeckFolder": "c64",
+    "romMSlug": "c64",
+    "fileExtensions": [
+      ".d64",
+      ".t64",
+      ".prg",
+      ".crt",
+      ".tap",
+      ".g64",
+      ".d71",
+      ".d81",
+      ".nib",
+      ".m3u"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "m3uPlaylist",
+    "bios": [],
+    "namingConventions": [
+      "tosec",
+      "noIntro"
+    ]
+  },
+  {
+    "id": "amiga",
+    "name": "Commodore Amiga",
+    "shortName": "Amiga",
+    "manufacturer": "Commodore",
+    "category": "computer",
+    "releaseYear": 1985,
+    "alternativeNames": [
+      "Amiga 500",
+      "Amiga 1200",
+      "Amiga 600",
+      "Commodore Amiga 500"
+    ],
+    "providerIds": {
+      "igdb": [
+        "16"
+      ],
+      "thegamesdb": [
+        "4911"
+      ],
+      "screenscraper": [
+        "64"
+      ]
+    },
+    "emuDeckFolder": "amiga",
+    "romMSlug": "amiga",
+    "fileExtensions": [
+      ".adf",
+      ".adz",
+      ".dms",
+      ".ipf",
+      ".hdf",
+      ".hdz",
+      ".lha",
+      ".uae",
+      ".m3u"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "m3uPlaylist",
+    "bios": [
+      {
+        "fileName": "kick34005.A500",
+        "md5": null,
+        "required": true,
+        "description": "Kickstart 1.3 ROM (A500)"
+      },
+      {
+        "fileName": "kick40068.A1200",
+        "md5": null,
+        "required": false,
+        "description": "Kickstart 3.1 ROM (A1200)"
+      }
+    ],
+    "namingConventions": [
+      "tosec"
+    ]
+  },
+  {
+    "id": "dos",
+    "name": "MS-DOS",
+    "shortName": "DOS",
+    "manufacturer": "Microsoft",
+    "category": "computer",
+    "releaseYear": 1981,
+    "alternativeNames": [
+      "MS DOS",
+      "PC DOS",
+      "IBM PC",
+      "DOSBox"
+    ],
+    "providerIds": {
+      "igdb": [
+        "13"
+      ],
+      "thegamesdb": [
+        "1"
+      ],
+      "screenscraper": [
+        "135"
+      ]
+    },
+    "emuDeckFolder": "dos",
+    "romMSlug": "dos",
+    "fileExtensions": [
+      ".dosz",
+      ".exe",
+      ".com",
+      ".bat",
+      ".iso",
+      ".cue",
+      ".conf"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "folder",
+    "bios": [],
+    "namingConventions": [
+      "tosec"
+    ]
+  },
+  {
+    "id": "pcengine",
+    "name": "NEC PC Engine / TurboGrafx-16",
+    "shortName": "PC Engine",
+    "manufacturer": "NEC",
+    "category": "console",
+    "releaseYear": 1987,
+    "alternativeNames": [
+      "TurboGrafx-16",
+      "TurboGrafx 16",
+      "TG16",
+      "TG-16",
+      "PCE",
+      "PC-Engine",
+      "SuperGrafx"
+    ],
+    "providerIds": {
+      "igdb": [
+        "86"
+      ],
+      "thegamesdb": [
+        "34"
+      ],
+      "screenscraper": [
+        "31"
+      ]
+    },
+    "emuDeckFolder": "pcengine",
+    "romMSlug": "tg16",
+    "fileExtensions": [
+      ".pce",
+      ".sgx"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "pcenginecd",
+    "name": "NEC PC Engine CD / TurboGrafx-CD",
+    "shortName": "PC Engine CD",
+    "manufacturer": "NEC",
+    "category": "console",
+    "releaseYear": 1988,
+    "alternativeNames": [
+      "TurboGrafx-CD",
+      "TurboGrafx CD",
+      "TG-CD",
+      "PCE-CD",
+      "CD-ROM2",
+      "Turbo Duo"
+    ],
+    "providerIds": {
+      "igdb": [
+        "150"
+      ],
+      "thegamesdb": [
+        "4955"
+      ],
+      "screenscraper": [
+        "114"
+      ]
+    },
+    "emuDeckFolder": "pcenginecd",
+    "romMSlug": "turbografx-cd",
+    "fileExtensions": [
+      ".chd",
+      ".cue",
+      ".bin",
+      ".iso",
+      ".m3u",
+      ".ccd",
+      ".img",
+      ".toc"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "m3uPlaylist",
+    "bios": [
+      {
+        "fileName": "syscard3.pce",
+        "md5": "38179df8f4ac870017db21ebcbf53114",
+        "required": true,
+        "description": "Super CD-ROM2 System Card 3.0"
+      }
+    ],
+    "namingConventions": [
+      "redump"
+    ]
+  },
+  {
+    "id": "wonderswan",
+    "name": "Bandai WonderSwan",
+    "shortName": "WonderSwan",
+    "manufacturer": "Bandai",
+    "category": "handheld",
+    "releaseYear": 1999,
+    "alternativeNames": [
+      "WonderSwan",
+      "WS"
+    ],
+    "providerIds": {
+      "igdb": [
+        "57"
+      ],
+      "thegamesdb": [
+        "4925"
+      ],
+      "screenscraper": [
+        "45"
+      ]
+    },
+    "emuDeckFolder": "wonderswan",
+    "romMSlug": "wonderswan",
+    "fileExtensions": [
+      ".ws",
+      ".pc2"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "wonderswancolor",
+    "name": "Bandai WonderSwan Color",
+    "shortName": "WonderSwan Color",
+    "manufacturer": "Bandai",
+    "category": "handheld",
+    "releaseYear": 2000,
+    "alternativeNames": [
+      "WonderSwan Color",
+      "WSC",
+      "SwanCrystal"
+    ],
+    "providerIds": {
+      "igdb": [
+        "123"
+      ],
+      "thegamesdb": [
+        "4926"
+      ],
+      "screenscraper": [
+        "46"
+      ]
+    },
+    "emuDeckFolder": "wonderswancolor",
+    "romMSlug": "wonderswan-color",
+    "fileExtensions": [
+      ".wsc",
+      ".ws"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "noIntro"
+    ]
+  },
+  {
+    "id": "msx",
+    "name": "MSX",
+    "shortName": "MSX",
+    "manufacturer": "Microsoft",
+    "category": "computer",
+    "releaseYear": 1983,
+    "alternativeNames": [
+      "MSX1",
+      "MSX 1"
+    ],
+    "providerIds": {
+      "igdb": [
+        "27"
+      ],
+      "thegamesdb": [
+        "4929"
+      ],
+      "screenscraper": [
+        "113"
+      ]
+    },
+    "emuDeckFolder": "msx",
+    "romMSlug": "msx",
+    "fileExtensions": [
+      ".rom",
+      ".mx1",
+      ".dsk",
+      ".cas",
+      ".ri",
+      ".m3u"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "m3uPlaylist",
+    "bios": [],
+    "namingConventions": [
+      "tosec",
+      "noIntro"
+    ]
+  },
+  {
+    "id": "msx2",
+    "name": "MSX2",
+    "shortName": "MSX2",
+    "manufacturer": "Microsoft",
+    "category": "computer",
+    "releaseYear": 1985,
+    "alternativeNames": [
+      "MSX 2",
+      "MSX2+"
+    ],
+    "providerIds": {
+      "igdb": [
+        "53"
+      ],
+      "thegamesdb": [
+        "4929"
+      ],
+      "screenscraper": [
+        "116"
+      ]
+    },
+    "emuDeckFolder": "msx2",
+    "romMSlug": "msx2",
+    "fileExtensions": [
+      ".rom",
+      ".mx2",
+      ".dsk",
+      ".cas",
+      ".m3u"
+    ],
+    "archiveExtensions": [
+      ".zip",
+      ".7z"
+    ],
+    "multiDisc": "m3uPlaylist",
+    "bios": [],
+    "namingConventions": [
+      "tosec",
+      "noIntro"
+    ]
+  }
+]

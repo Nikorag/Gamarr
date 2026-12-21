@@ -2,9 +2,7 @@ using System;
 using System.Text;
 using Moq;
 using NUnit.Framework;
-using NzbDrone.Common.Cloud;
 using NzbDrone.Common.Http;
-using NzbDrone.Common.Serializer;
 using NzbDrone.Core.HealthCheck.Checks;
 using NzbDrone.Core.Localization;
 using NzbDrone.Core.Test.Framework;
@@ -18,8 +16,6 @@ namespace NzbDrone.Core.Test.HealthCheck.Checks
         [SetUp]
         public void Setup()
         {
-            Mocker.SetConstant<ISonarrCloudRequestBuilder>(new SonarrCloudRequestBuilder());
-
             Mocker.GetMock<ILocalizationService>()
                 .Setup(s => s.GetLocalizedString(It.IsAny<string>()))
                 .Returns("Some Warning Message");
@@ -27,11 +23,11 @@ namespace NzbDrone.Core.Test.HealthCheck.Checks
 
         private void GivenServerTime(DateTime dateTime)
         {
-            var json = new ServiceTimeResponse { DateTimeUtc = dateTime }.ToJson();
+            var headers = new HttpHeader { { "Date", dateTime.ToString("R") } };
 
             Mocker.GetMock<IHttpClient>()
                   .Setup(s => s.Execute(It.IsAny<HttpRequest>()))
-                  .Returns<HttpRequest>(r => new HttpResponse(r, new HttpHeader(), Encoding.ASCII.GetBytes(json)));
+                  .Returns<HttpRequest>(r => new HttpResponse(r, headers, Encoding.ASCII.GetBytes("{}"), System.Net.HttpStatusCode.Unauthorized));
         }
 
         [Test]
@@ -40,6 +36,26 @@ namespace NzbDrone.Core.Test.HealthCheck.Checks
             GivenServerTime(DateTime.UtcNow);
 
             Subject.Check().ShouldBeOk();
+        }
+
+        [Test]
+        public void should_be_ok_when_server_sends_no_date()
+        {
+            Mocker.GetMock<IHttpClient>()
+                  .Setup(s => s.Execute(It.IsAny<HttpRequest>()))
+                  .Returns<HttpRequest>(r => new HttpResponse(r, new HttpHeader(), Encoding.ASCII.GetBytes("{}")));
+
+            Subject.Check().ShouldBeOk();
+        }
+
+        [Test]
+        public void should_never_contact_sonarr_services()
+        {
+            GivenServerTime(DateTime.UtcNow);
+
+            Subject.Check();
+
+            Mocker.GetMock<IHttpClient>().Verify(s => s.Execute(It.Is<HttpRequest>(r => r.Url.Host.Contains("sonarr"))), Times.Never());
         }
 
         [Test]

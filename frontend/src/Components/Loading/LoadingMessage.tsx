@@ -2,24 +2,19 @@ import React from 'react';
 import styles from './LoadingMessage.css';
 
 const messages = [
-  'Downloading more RAM',
-  'Now in Technicolor',
-  'Previously on Sonarr...',
-  'Bleep Bloop.',
-  'Locating the required gigapixels to render...',
-  'Spinning up the hamster wheel...',
-  "At least you're not on hold",
-  'Hum something loud while others stare',
-  'Loading humorous message... Please Wait',
-  "I could've been faster in Python",
-  "Don't forget to rewind your episodes",
-  'Congratulations! You are the 1000th visitor.',
-  "HELP! I'm being held hostage and forced to write these stupid lines!",
-  'RE-calibrating the internet...',
-  "I'll be here all week",
-  "Don't forget to tip your waitress",
-  'Apply directly to the forehead',
-  'Loading Battlestation',
+  'Blowing on the cartridge...',
+  'Inserting disc 2 of 4...',
+  'Rewinding the save state...',
+  'Calibrating the D-pad...',
+  'Waiting for the memory card...',
+  'Now loading. Please do not switch off the console.',
+  'Collecting all the coins...',
+  'Checking for verified dumps...',
+  'Sorting the shelf by release year...',
+  'Press Start to continue',
+  'Mapping platforms to folders...',
+  'Polishing the cover art...',
+  'Defragmenting the library...',
 ];
 
 let message: string | null = null;

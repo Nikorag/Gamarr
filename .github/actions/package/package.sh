@@ -26,7 +26,7 @@ do
   
   echo "Setting permissions"
   find $sonarrFolder -name "ffprobe" -exec chmod a+x {} \;
-  find $sonarrFolder -name "Sonarr" -exec chmod a+x {} \;
+  find $sonarrFolder -name "Gamarr" -exec chmod a+x {} \;
   find $sonarrFolder -name "Sonarr.Update" -exec chmod a+x {} \;
   
   if [[ "$name" == *"osx"* ]]; then

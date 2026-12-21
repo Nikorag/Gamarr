@@ -40,6 +40,7 @@
     <EmbeddedResource Include="..\..\Logo\64.png">
       <Link>Resources\Logo\64.png</Link>
     </EmbeddedResource>
+    <EmbeddedResource Include="Platforms\platforms.json" LogicalName="NzbDrone.Core.Platforms.platforms.json" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Localization\Core\**">

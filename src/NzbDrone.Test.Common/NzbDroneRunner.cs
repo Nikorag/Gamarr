@@ -46,11 +46,11 @@ namespace NzbDrone.Test.Common
             string consoleExe;
             if (OsInfo.IsWindows)
             {
-                consoleExe = "Sonarr.Console.exe";
+                consoleExe = "Gamarr.Console.exe";
             }
             else
             {
-                consoleExe = "Sonarr";
+                consoleExe = "Gamarr";
             }
 
             if (BuildInfo.IsDebug)
@@ -139,12 +139,12 @@ namespace NzbDrone.Test.Common
             StringDictionary envVars = new();
             if (PostgresOptions?.Host != null)
             {
-                envVars.Add("Sonarr__Postgres__Host", PostgresOptions.Host);
-                envVars.Add("Sonarr__Postgres__Port", PostgresOptions.Port.ToString());
-                envVars.Add("Sonarr__Postgres__User", PostgresOptions.User);
-                envVars.Add("Sonarr__Postgres__Password", PostgresOptions.Password);
-                envVars.Add("Sonarr__Postgres__MainDb", PostgresOptions.MainDb);
-                envVars.Add("Sonarr__Postgres__LogDb", PostgresOptions.LogDb);
+                envVars.Add("Gamarr__Postgres__Host", PostgresOptions.Host);
+                envVars.Add("Gamarr__Postgres__Port", PostgresOptions.Port.ToString());
+                envVars.Add("Gamarr__Postgres__User", PostgresOptions.User);
+                envVars.Add("Gamarr__Postgres__Password", PostgresOptions.Password);
+                envVars.Add("Gamarr__Postgres__MainDb", PostgresOptions.MainDb);
+                envVars.Add("Gamarr__Postgres__LogDb", PostgresOptions.LogDb);
 
                 TestContext.Progress.WriteLine("Using env vars:\n{0}", envVars.ToJson());
             }

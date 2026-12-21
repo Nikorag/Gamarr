@@ -10,10 +10,16 @@
       "src": "__URL_BASE__/Content/Images/Icons/android-chrome-512x512.png",
       "sizes": "512x512",
       "type": "image/png"
+    },
+    {
+      "src": "__URL_BASE__/Content/Images/Icons/maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "start_url": "__URL_BASE__/",
-  "theme_color": "#3a3f51",
-  "background_color": "#3a3f51",
+  "theme_color": "#10121C",
+  "background_color": "#10121C",
   "display": "standalone"
 }

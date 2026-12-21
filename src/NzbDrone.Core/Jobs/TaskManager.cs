@@ -6,7 +6,6 @@ using NzbDrone.Common.Cache;
 using NzbDrone.Core.Backup;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Configuration.Events;
-using NzbDrone.Core.DataAugmentation.Scene;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.HealthCheck;
 using NzbDrone.Core.Housekeeping;
@@ -85,11 +84,8 @@ namespace NzbDrone.Core.Jobs
                         TypeName = typeof(ApplicationUpdateCheckCommand).FullName
                     },
 
-                    new ScheduledTask
-                    {
-                        Interval = 3 * 60,
-                        TypeName = typeof(UpdateSceneMappingCommand).FullName
-                    },
+                    // UpdateSceneMappingCommand is not scheduled: scene mappings come from Sonarr's services
+                    // and only apply to TV.
 
                     new ScheduledTask
                     {

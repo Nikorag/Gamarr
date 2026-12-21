@@ -18,6 +18,8 @@ using NzbDrone.Core.Extras.Metadata;
 using NzbDrone.Core.Extras.Metadata.Files;
 using NzbDrone.Core.Extras.Others;
 using NzbDrone.Core.Extras.Subtitles;
+using NzbDrone.Core.GameMetadata;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.History;
 using NzbDrone.Core.ImportLists;
 using NzbDrone.Core.ImportLists.Exclusions;
@@ -30,6 +32,7 @@ using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Notifications;
 using NzbDrone.Core.Organizer;
 using NzbDrone.Core.Parser.Model;
+using NzbDrone.Core.Platforms;
 using NzbDrone.Core.Profiles;
 using NzbDrone.Core.Profiles.Delay;
 using NzbDrone.Core.Profiles.Qualities;
@@ -173,6 +176,20 @@ namespace NzbDrone.Core.Datastore
             Mapper.Entity<ImportListExclusion>("ImportListExclusions").RegisterModel();
 
             Mapper.Entity<AutoTagging.AutoTag>("AutoTagging").RegisterModel();
+
+            Mapper.Entity<Game>("Games").RegisterModel();
+            Mapper.Entity<GameExternalId>("GameExternalIds").RegisterModel();
+            Mapper.Entity<PlatformRelease>("PlatformReleases").RegisterModel()
+                  .HasOne(r => r.Game, r => r.GameId)
+                  .HasOne(r => r.QualityProfile, r => r.QualityProfileId);
+            Mapper.Entity<GameFile>("GameFiles").RegisterModel();
+            Mapper.Entity<PlatformMapping>("PlatformMappings").RegisterModel();
+
+            Mapper.Entity<GameMetadataSourceDefinition>("GameMetadataSources").RegisterModel()
+                  .Ignore(x => x.ImplementationName)
+                  .Ignore(x => x.Enable)
+                  .Ignore(x => x.SupportsSearch);
+            Mapper.Entity<GameMetadataSourceStatus>("GameMetadataSourceStatus").RegisterModel();
         }
 
         private static void RegisterMappers()
@@ -200,6 +217,7 @@ namespace NzbDrone.Core.Datastore
             SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<ReleaseInfo>());
             SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<PendingReleaseAdditionalInfo>());
             SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<HashSet<int>>());
+            SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<List<Region>>());
             SqlMapper.AddTypeHandler(new OsPathConverter());
             SqlMapper.RemoveTypeMap(typeof(Guid));
             SqlMapper.RemoveTypeMap(typeof(Guid?));
