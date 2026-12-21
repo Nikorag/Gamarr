@@ -1,0 +1,101 @@
+name: Nightly
+
+# Every morning, tag main as nightly-YYYYMMDD and release it as a pre-release, unless main hasn't changed since the
+# last nightly. The newest few nightly releases are kept.
+
+on:
+  schedule:
+    # 05:00 UTC every day.
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+env:
+  KEEP_NIGHTLIES: 7
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Tag main
+        id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          head=$(git rev-parse HEAD)
+          previous=$(git tag -l 'nightly-*' --sort=-creatordate | head -n 1)
+
+          if [ -n "$previous" ] && [ "$(git rev-list -n 1 "$previous")" = "$head" ]; then
+            echo "main hasn't changed since $previous; no nightly today"
+            exit 0
+          fi
+
+          tag="nightly-$(date -u +%Y%m%d)"
+
+          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            echo "$tag already exists; no second nightly today"
+            exit 0
+          fi
+
+          # The version continues from the latest release: v1.2.0 then 1.2.0.<run>, which sorts after 1.2.0.0 and
+          # before the next release. Before the first release it is 10.0.0.<run>, as untagged builds are.
+          latest=$(git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --abbrev=0 2> /dev/null || true)
+          base=${latest#v}
+          version="${base:-10.0.0}.${{ github.run_number }}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "Nightly $version" "$head"
+          git push origin "$tag"
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Tagged $head as $tag ($version)"
+
+  release:
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+      version: ${{ needs.tag.outputs.version }}
+      nightly: true
+
+  prune:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Remove old nightlies
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release list --limit 200 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("nightly-"))] | sort_by(.createdAt) | reverse | .[].tagName' \
+            | tail -n +$((KEEP_NIGHTLIES + 1)) \
+            | while read -r tag; do
+                echo "Removing $tag"
+                gh release delete "$tag" --cleanup-tag --yes
+              done

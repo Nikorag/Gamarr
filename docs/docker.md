@@ -17,13 +17,17 @@ repository for `linux/amd64` and `linux/arm64`. The design is described in
 
 ## Image tags
 
-Images are pushed from the `main` branch and from version tags only:
+Images are published by releases and from the `main` branch:
 
 | Tag | What it is |
 |-----|------------|
-| `latest` | The newest build of `main` |
-| `main` | The same build, named after the branch |
-| `X.Y.Z`, `X.Y` | A tagged release (`vX.Y.Z`) |
+| `latest` | The newest release. Use this (or a version) unless you want to test changes |
+| `X.Y.Z`, `X.Y`, `X` | A release (`vX.Y.Z`) |
+| `nightly` | The newest nightly pre-release: `main` as it was that morning |
+| `nightly-YYYYMMDD` | A particular nightly |
+| `main` | Every push to `main`, untested beyond CI. For development |
+
+`latest` appears with the first release; until then use `nightly`.
 
 ## Quick start
 

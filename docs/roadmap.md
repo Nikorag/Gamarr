@@ -37,9 +37,9 @@ These are not available in the current version:
 - **DAT status in scoring.** Verification labels (Verified, Bad dump, Not in DAT) are not used in quality or custom
   format scores. A release can only be checked after it has been downloaded, so this could only rank files already
   in the library. It is left for review.
-- **Installers not verified.** The Windows installer, the macOS app bundle and the Debian install script have not
-  been tested, because that needs Windows, a Mac release build and Debian. No CI workflow builds them at the
-  moment, so the Docker image is the supported way to run Gamarr.
+- **Installers not verified.** Releases build the Windows installer and the macOS app bundle, but neither they nor
+  the Debian install script have been tried on Windows, a Mac or Debian. The Docker image is the best-tested way to
+  run Gamarr.
 - **No code signing.** Release builds are not signed, so Windows SmartScreen and macOS Gatekeeper warn on first run.
 
 Other limitations recorded during phase 1:

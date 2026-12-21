@@ -4,4 +4,10 @@
 @REM SET FRAMEWORK=net8.0
 @REM SET RUNTIME=win-x64
 
-inno\ISCC.exe gamarr.iss
+@REM A local inno folder, else Inno Setup 6 installed normally (CI installs it with Chocolatey).
+IF EXIST inno\ISCC.exe (
+  inno\ISCC.exe gamarr.iss
+) ELSE (
+  "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" gamarr.iss
+)
+IF ERRORLEVEL 1 EXIT /B 1

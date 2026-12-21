@@ -17,10 +17,25 @@ on:
       - "deploy/**"
       - "src/NzbDrone.Core/Localization/Core/**"
       - "src/Sonarr.Api.*/openapi.json"
+  # The release workflow builds and tests a tagged commit with its release version.
+  workflow_call:
+    inputs:
+      ref:
+        description: "Commit or tag to build"
+        type: string
+        required: true
+      version:
+        description: "Four-part version, e.g. 1.2.0.0"
+        type: string
+        required: true
+      branch:
+        description: "Name used in archive file names, e.g. main or nightly"
+        type: string
+        required: true
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: build-${{ inputs.ref || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ !inputs.ref }}
 
 env:
   FRAMEWORK: net8.0
@@ -43,8 +58,13 @@ jobs:
         run: |
           echo "framework=${{ env.FRAMEWORK }}" >> "$GITHUB_OUTPUT"
           echo "major_version=${{ env.SONARR_MAJOR_VERSION }}" >> "$GITHUB_OUTPUT"
-          echo "version=${{ env.VERSION }}.$((${{ github.run_number }}))" >> "$GITHUB_OUTPUT"
-          echo "branch=${RAW_BRANCH_NAME//\//-}" >> "$GITHUB_OUTPUT"
+          if [ -n "${{ inputs.version }}" ]; then
+            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "branch=${{ inputs.branch }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${{ env.VERSION }}.$((${{ github.run_number }}))" >> "$GITHUB_OUTPUT"
+            echo "branch=${RAW_BRANCH_NAME//\//-}" >> "$GITHUB_OUTPUT"
+          fi
 
   backend:
     needs: prepare
@@ -87,6 +107,8 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Build
         uses: ./.github/actions/build
@@ -102,6 +124,8 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Volta
         uses: volta-cli/action@v4
@@ -144,6 +168,8 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Test
         uses: ./.github/actions/test
@@ -159,6 +185,8 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Test
         uses: ./.github/actions/test
@@ -195,6 +223,8 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Test
         uses: ./.github/actions/test

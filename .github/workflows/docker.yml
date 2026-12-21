@@ -5,16 +5,29 @@ on:
     branches:
       - main
       - "gamarr/**"
-    tags:
-      - "v*"
   pull_request:
     branches:
       - main
   workflow_dispatch:
+  # Releases (tags and nightlies) publish through the release workflow, after the build and tests pass.
+  workflow_call:
+    inputs:
+      ref:
+        description: "Commit or tag to build"
+        type: string
+        required: true
+      version:
+        description: "Four-part version, e.g. 1.2.0.0"
+        type: string
+        required: true
+      tags:
+        description: "Image tags, one per line, e.g. 1.2.0, 1.2, latest"
+        type: string
+        required: true
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: docker-${{ inputs.ref || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ !inputs.ref }}
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/gamarr
@@ -28,6 +41,8 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Image name
         id: image
@@ -39,10 +54,32 @@ jobs:
         id: version
         shell: bash
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          if [ -n "${{ inputs.version }}" ]; then
+            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
           else
             echo "version=10.0.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Releases name their own tags; main publishes "main"; other branches and pull requests only build.
+      - name: Push and tags
+        id: publish
+        shell: bash
+        run: |
+          {
+            echo "tags<<EOF"
+            if [ -n "${{ inputs.tags }}" ]; then
+              echo "${{ inputs.tags }}" | sed '/^$/d' | sed 's/^/type=raw,value=/'
+            else
+              echo "type=ref,event=branch"
+              echo "type=ref,event=pr"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+          if [ -n "${{ inputs.tags }}" ] || { [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; }; then
+            echo "push=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "push=false" >> "$GITHUB_OUTPUT"
           fi
 
       # The .NET and frontend stages cross-build natively; only the small runtime stage runs under QEMU.
@@ -57,12 +94,7 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ steps.image.outputs.name }}
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable={{is_default_branch}}
+          tags: ${{ steps.publish.outputs.tags }}
 
       - name: Build amd64 for smoke test
         uses: docker/build-push-action@v6
@@ -73,7 +105,7 @@ jobs:
           tags: gamarr:smoke
           build-args: |
             VERSION=${{ steps.version.outputs.version }}
-            BRANCH=${{ github.ref_name }}
+            BRANCH=${{ inputs.ref || github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -86,7 +118,7 @@ jobs:
             -v "$PWD/smoke/config:/config" -v "$PWD/smoke/roms:/roms" -v "$PWD/smoke/downloads:/downloads" \
             gamarr:smoke
 
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             status=$(docker inspect --format '{{.State.Health.Status}}' gamarr-smoke 2>/dev/null || echo missing)
             if [ "$status" = "healthy" ]; then break; fi
             if [ "$(docker inspect --format '{{.State.Running}}' gamarr-smoke)" != "true" ]; then break; fi
@@ -97,7 +129,7 @@ jobs:
           test "$(docker inspect --format '{{.State.Health.Status}}' gamarr-smoke)" = "healthy"
 
           curl -fsS http://127.0.0.1:6464/ping
-          curl -fsS http://127.0.0.1:6464/ | grep -q "<title>Gamarr</title>"
+          grep -q "<title>Gamarr</title>" <<< "$(curl -fsS http://127.0.0.1:6464/)"
           test -f smoke/config/config.xml
           test -f smoke/config/gamarr.db
 
@@ -110,23 +142,23 @@ jobs:
           test "$(docker inspect --format '{{.State.ExitCode}}' gamarr-smoke)" = "0"
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        if: steps.publish.outputs.push == 'true'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build multi-arch (and push from main and tags)
+      - name: Build multi-arch (and push from main and releases)
         uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
+          push: ${{ steps.publish.outputs.push == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             VERSION=${{ steps.version.outputs.version }}
-            BRANCH=${{ github.ref_name }}
+            BRANCH=${{ inputs.ref || github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

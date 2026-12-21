@@ -30,9 +30,10 @@ acquiring content you have the right to.
 | Windows installer | A Windows PC or server | [below](#windows-installer) |
 | macOS app | A Mac | [below](#macos-app) |
 
-Release archives and installers are produced by the project's CI build. Get them from the
-[releases page](https://github.com/Nikorag/gamarr/releases) when a release is published there, or from the
-`release-<runtime>` artifacts of the Build workflow. Container images are published to `ghcr.io/nikorag/gamarr`.
+Release archives, the macOS app and Windows installers are on the
+[releases page](https://github.com/Nikorag/gamarr/releases), with a `SHA256SUMS.txt` to check them against. Releases
+are named after their version; `nightly-YYYYMMDD` pre-releases are built every morning from `main` when it has
+changed. Container images are published to `ghcr.io/nikorag/gamarr` (see [image tags](docker.md#image-tags)).
 
 ## Docker
 

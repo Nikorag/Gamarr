@@ -1,0 +1,213 @@
+name: Release
+
+# A release is a tag on main. Pushing a vX.Y.Z tag makes a release; the nightly workflow calls this one with its own
+# nightly-YYYYMMDD tag (a tag pushed with the workflow token would not start a workflow by itself).
+# Each release builds and tests the tagged commit, packages every runtime, publishes the GitHub release with the
+# archives and Windows installers, and publishes the Docker image.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_call:
+    inputs:
+      tag:
+        description: "Tag to release, already pushed"
+        type: string
+        required: true
+      version:
+        description: "Four-part version"
+        type: string
+        required: true
+      nightly:
+        description: "A nightly pre-release"
+        type: boolean
+        required: true
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  FRAMEWORK: net8.0
+  MAJOR_VERSION: 10
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+      branch: ${{ steps.release.outputs.branch }}
+      nightly: ${{ steps.release.outputs.nightly }}
+      image_tags: ${{ steps.release.outputs.image_tags }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Release details
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ -n "${{ inputs.tag }}" ]; then
+            tag="${{ inputs.tag }}"
+            version="${{ inputs.version }}"
+            nightly="${{ inputs.nightly }}"
+          else
+            tag="${GITHUB_REF_NAME}"
+            nightly=false
+
+            # vX.Y.Z only: the version becomes the assemblies' X.Y.Z.0.
+            if [[ ! "$tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              echo "::error::Release tags look like v1.2.3, not '$tag'"
+              exit 1
+            fi
+            version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}.0"
+          fi
+
+          # Releases come from main only.
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$(git rev-list -n 1 "$tag")" origin/main; then
+            echo "::error::$tag is not on main; only commits on main are released"
+            exit 1
+          fi
+
+          if [ "$nightly" = "true" ]; then
+            branch=nightly
+            image_tags=$(printf '%s\n%s' "nightly" "$tag")
+          else
+            branch=main
+            semver="${tag#v}"
+            image_tags=$(printf '%s\n%s\n%s\n%s' "$semver" "${semver%.*}" "${semver%%.*}" "latest")
+          fi
+
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "branch=$branch"
+            echo "nightly=$nightly"
+            echo "image_tags<<EOF"
+            echo "$image_tags"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Releasing $tag as $version ($branch)"
+
+  build:
+    needs: prepare
+    uses: ./.github/workflows/build_v5.yml
+    with:
+      ref: ${{ needs.prepare.outputs.tag }}
+      version: ${{ needs.prepare.outputs.version }}
+      branch: ${{ needs.prepare.outputs.branch }}
+
+  package:
+    needs: [prepare, build]
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - runtime: freebsd-x64
+            os: ubuntu-latest
+          - runtime: linux-arm
+            os: ubuntu-latest
+          - runtime: linux-arm64
+            os: ubuntu-latest
+          - runtime: linux-musl-arm64
+            os: ubuntu-latest
+          - runtime: linux-musl-x64
+            os: ubuntu-latest
+          - runtime: linux-x64
+            os: ubuntu-latest
+          - runtime: osx-arm64
+            os: ubuntu-latest
+          - runtime: osx-x64
+            os: ubuntu-latest
+          - runtime: win-x64
+            os: windows-latest
+          - runtime: win-x86
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
+      - name: Install Inno Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Package
+        uses: ./.github/actions/package
+        with:
+          runtime: ${{ matrix.runtime }}
+          framework: ${{ env.FRAMEWORK }}
+          artifact: build-${{ matrix.runtime }}
+          branch: ${{ needs.prepare.outputs.branch }}
+          major_version: ${{ env.MAJOR_VERSION }}
+          version: ${{ needs.prepare.outputs.version }}
+
+  github_release:
+    needs: [prepare, package]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+          fetch-depth: 0
+
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: release
+        shell: bash
+        run: sha256sum -- * > SHA256SUMS.txt
+
+      - name: Create release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          NIGHTLY: ${{ needs.prepare.outputs.nightly }}
+        run: |
+          set -euo pipefail
+          args=(--verify-tag --generate-notes)
+
+          if [ "$NIGHTLY" = "true" ]; then
+            # Notes cover the changes since the previous nightly.
+            previous=$(git tag -l 'nightly-*' --sort=-creatordate | grep -vx "$TAG" | head -n 1 || true)
+            args+=(--prerelease --title "Nightly $TAG ($VERSION)")
+            if [ -n "$previous" ]; then
+              args+=(--notes-start-tag "$previous")
+            fi
+          else
+            args+=(--latest --title "Gamarr ${TAG#v}")
+          fi
+
+          gh release create "$TAG" release/* "${args[@]}"
+
+  docker:
+    needs: [prepare, build]
+    uses: ./.github/workflows/docker.yml
+    with:
+      ref: ${{ needs.prepare.outputs.tag }}
+      version: ${{ needs.prepare.outputs.version }}
+      tags: ${{ needs.prepare.outputs.image_tags }}

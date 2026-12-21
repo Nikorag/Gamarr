@@ -194,17 +194,21 @@ Two GitHub Actions workflows run on pushes to `main` and `gamarr/**` and on pull
 - **`.github/workflows/docker.yml`** (Docker): builds the amd64 image and smoke-tests it (health check, `/ping`, UI
   served, config and database created, clean `docker stop`), then builds amd64 and arm64.
 
-## Release images
+## Releases
 
-The Docker workflow pushes `ghcr.io/nikorag/gamarr` only from `main` and from `v*` tags; pull requests and other
-branches build without pushing. Tags:
+`main` is the release branch. Releases are made only from tags on it:
 
-- `latest` and `main` from the `main` branch;
-- `X.Y.Z` and `X.Y` from a `vX.Y.Z` tag.
+- **Versions**: push a `vX.Y.Z` tag on a commit of `main` (`git tag v1.2.0 && git push origin v1.2.0`). The Release
+  workflow checks the tag is on `main`, builds and tests the commit as version `X.Y.Z.0`, packages every runtime
+  (archives, the macOS app, Windows installers), creates the GitHub release with notes generated from the merged
+  changes and a `SHA256SUMS.txt`, and publishes the image as `X.Y.Z`, `X.Y`, `X` and `latest`.
+- **Nightlies**: the Nightly workflow runs at 05:00 UTC. When `main` has changed since the last nightly it tags it
+  `nightly-YYYYMMDD` and runs the same release as a pre-release (version: the latest release's `X.Y.Z` plus the
+  run number, `10.0.0.N` before the first release), published as the `nightly` and `nightly-YYYYMMDD` images. The
+  newest seven nightlies are kept. Run it by hand from the Actions tab (**Nightly > Run workflow**).
 
-To release, push a `v*` tag from `main`. The Dockerfile and its design are described in
-[ADR 0009](adr/0009-deployment.md); deployment examples are in `deploy/`.
+Pushes to `main` also publish the `main` image; other branches and pull requests build without publishing. The
+Dockerfile and its design are described in [ADR 0009](adr/0009-deployment.md); deployment examples are in `deploy/`.
 
-The packaging scripts for Windows, macOS and Debian are in `distribution/` and `.github/actions/package`, but no
-workflow currently runs them, so CI publishes no release archives or installers. The Docker image is the supported
-release.
+The release builds aren't code-signed, and the Windows installer and macOS app have not been tried on Windows or a
+Mac.
