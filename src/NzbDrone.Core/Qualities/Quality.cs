@@ -123,6 +123,19 @@ namespace NzbDrone.Core.Qualities
         public static Quality Bluray1080pRemux => new Quality(20,  "Bluray-1080p Remux", QualitySource.BlurayRaw, 1080);
         public static Quality Bluray2160pRemux => new Quality(21, "Bluray-2160p Remux", QualitySource.BlurayRaw, 2160);
 
+        // ROM qualities: how trustworthy and complete a dump is, by the naming scheme that vouches for it.
+        // Ids start at 101 so they never collide with the TV qualities they replace.
+        public static Quality BadDump => new Quality(101, "Bad Dump", QualitySource.Unknown, 0);
+        public static Quality Incomplete => new Quality(102, "Incomplete", QualitySource.Unknown, 0);
+        public static Quality Unverified => new Quality(103, "Unverified", QualitySource.Unknown, 0);
+        public static Quality Scene => new Quality(104, "Scene", QualitySource.Unknown, 0);
+        public static Quality GoodTools => new Quality(105, "GoodTools Verified", QualitySource.Unknown, 0);
+        public static Quality Tosec => new Quality(106, "TOSEC", QualitySource.Unknown, 0);
+        public static Quality NoIntro => new Quality(107, "No-Intro", QualitySource.Unknown, 0);
+        public static Quality Redump => new Quality(108, "Redump", QualitySource.Unknown, 0);
+
+        public static IReadOnlyList<Quality> RomQualities => new[] { BadDump, Incomplete, Unverified, Scene, GoodTools, Tosec, NoIntro, Redump };
+
         static Quality()
         {
             All = new List<Quality>
@@ -148,7 +161,15 @@ namespace NzbDrone.Core.Qualities
                 WEBDL2160p,
                 Bluray2160p,
                 Bluray1080pRemux,
-                Bluray2160pRemux
+                Bluray2160pRemux,
+                BadDump,
+                Incomplete,
+                Unverified,
+                Scene,
+                GoodTools,
+                Tosec,
+                NoIntro,
+                Redump
             };
 
             AllLookup = All.ToDictionary(q => q.Id, q => q);
@@ -176,7 +197,17 @@ namespace NzbDrone.Core.Qualities
                 new QualityDefinition(Quality.WEBRip2160p) { Weight = 16, MinSize = 35, MaxSize = null, PreferredSize = 95, GroupName = "WEB 2160p" },
                 new QualityDefinition(Quality.WEBDL2160p)  { Weight = 16, MinSize = 35, MaxSize = null, PreferredSize = 95, GroupName = "WEB 2160p" },
                 new QualityDefinition(Quality.Bluray2160p) { Weight = 17, MinSize = 35, MaxSize = null, PreferredSize = 95 },
-                new QualityDefinition(Quality.Bluray2160pRemux) { Weight = 18, MinSize = 35, MaxSize = null, PreferredSize = 95 }
+                new QualityDefinition(Quality.Bluray2160pRemux) { Weight = 18, MinSize = 35, MaxSize = null, PreferredSize = 95 },
+
+                // A ROM's size is the size of the game, not of a running time: no size limits by default.
+                new QualityDefinition(Quality.BadDump)    { Weight = 19, MinSize = 0, MaxSize = null, PreferredSize = null },
+                new QualityDefinition(Quality.Incomplete) { Weight = 20, MinSize = 0, MaxSize = null, PreferredSize = null },
+                new QualityDefinition(Quality.Unverified) { Weight = 21, MinSize = 0, MaxSize = null, PreferredSize = null },
+                new QualityDefinition(Quality.Scene)      { Weight = 22, MinSize = 0, MaxSize = null, PreferredSize = null },
+                new QualityDefinition(Quality.GoodTools)  { Weight = 23, MinSize = 0, MaxSize = null, PreferredSize = null },
+                new QualityDefinition(Quality.Tosec)      { Weight = 24, MinSize = 0, MaxSize = null, PreferredSize = null },
+                new QualityDefinition(Quality.NoIntro)    { Weight = 25, MinSize = 0, MaxSize = null, PreferredSize = null, GroupName = "Verified Dump" },
+                new QualityDefinition(Quality.Redump)     { Weight = 25, MinSize = 0, MaxSize = null, PreferredSize = null, GroupName = "Verified Dump" }
             };
         }
 

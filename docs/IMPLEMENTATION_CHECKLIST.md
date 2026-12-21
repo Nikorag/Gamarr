@@ -52,12 +52,26 @@ Notes:
   Gamarr does not merge different TheGamesDB ids for the same game automatically.
 - Scan reports are held in memory: a restart discards the last dry run (scan again).
 
-## Phase 1C: Release acquisition
-- [ ] Release parser (No-Intro, Redump, TOSEC, GoodTools, scene), region/language/revision/disc detection
-- [ ] Match engine with confidence and ambiguity rejection
-- [ ] Search query generation; Newznab/Torznab game categories; Prowlarr
-- [ ] ROM qualities, custom format conditions, Retro Standard / Complete Collector presets
-- [ ] Download client category "gamarr"; RSS, scheduled search, upgrades, blocklist
+## Phase 1C-1: Release understanding (ADR 0006)
+- [x] Release parser: DAT-style (No-Intro, Redump, TOSEC, GoodTools) and scene names; platform, regions, languages,
+      revision, version, disc, edition, image format, flags, release group, naming convention; non-game content
+      (soundtracks, manuals, artwork, guides, videos, packs and romsets, BIOS, emulators, cheats, saves, updates, DLC, patches)
+- [x] Match engine: exact title or alternative title only, platform must agree (title, indexer category, or the only
+      platform), editions, confidence score; never chooses between several candidates; refuses hacks of a game and
+      non-game content ("Super Mario 64" never matches "Super Mario 64 DS", "Star Road", the OST or the manual)
+- [x] ROM qualities (Bad Dump to Verified Dump) with revisions as upgrades
+- [x] Custom format conditions: Region, ROM Flag, Image Format, ROM Revision
+- [x] Default custom formats and the Retro Standard / Complete Collector profiles on new installs; profiles from
+      before ROM qualities converted (unused Sonarr TV defaults removed)
+- [x] Quality profiles in use by platform releases cannot be deleted
+
+## Phase 1C-2: Release acquisition
+- [ ] RemoteGame through indexers, decision engine, download clients, queue, history, blocklist, pending releases
+- [ ] Search query generation; Newznab/Torznab game categories (platform from category); Prowlarr
+- [ ] Decision specifications: match confidence, quality and custom format score, preferred regions and languages,
+      variant monitoring, upgrades, size, blocklist, already queued
+- [ ] Download client category "gamarr"; RSS sync, scheduled and manual search, interactive search
+- [ ] Remove TV acquisition code, TV qualities and the V3 series/episode APIs; profile and quality UI wording for games
 
 ## Phase 1D: Import and organisation
 - [ ] Safe archive inspection and extraction

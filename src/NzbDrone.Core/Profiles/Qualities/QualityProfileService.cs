@@ -4,6 +4,7 @@ using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.CustomFormats.Events;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.ImportLists;
 using NzbDrone.Core.Lifecycle;
 using NzbDrone.Core.Messaging.Events;
@@ -21,6 +22,7 @@ namespace NzbDrone.Core.Profiles.Qualities
         QualityProfile Get(int id);
         bool Exists(int id);
         QualityProfile GetDefaultProfile(string name, Quality cutoff = null, params Quality[] allowed);
+        QualityProfile BuildPreset(GameProfilePreset preset);
         void UpdateALlSizeLimits(params QualityProfileSizeLimit[] sizeLimits);
     }
 
@@ -29,18 +31,23 @@ namespace NzbDrone.Core.Profiles.Qualities
                                          IHandle<CustomFormatAddedEvent>,
                                          IHandle<CustomFormatDeletedEvent>
     {
+        private static readonly HashSet<string> SonarrDefaultProfileNames = new() { "Any", "SD", "HD-720p", "HD-1080p", "Ultra-HD", "HD - 720p/1080p" };
+
         private readonly IQualityProfileRepository _qualityProfileRepository;
         private readonly IImportListFactory _importListFactory;
         private readonly ICustomFormatService _formatService;
         private readonly ISeriesService _seriesService;
+        private readonly IPlatformReleaseService _platformReleaseService;
         private readonly Logger _logger;
 
         public QualityProfileService(IQualityProfileRepository qualityProfileRepository,
                                      IImportListFactory importListFactory,
                                      ICustomFormatService formatService,
                                      ISeriesService seriesService,
+                                     IPlatformReleaseService platformReleaseService,
                                      Logger logger)
         {
+            _platformReleaseService = platformReleaseService;
             _qualityProfileRepository = qualityProfileRepository;
             _importListFactory = importListFactory;
             _formatService = formatService;
@@ -60,7 +67,9 @@ namespace NzbDrone.Core.Profiles.Qualities
 
         public void Delete(int id)
         {
-            if (_seriesService.GetAllSeries().Any(c => c.QualityProfileId == id) || _importListFactory.All().Any(c => c.QualityProfileId == id))
+            if (_seriesService.GetAllSeries().Any(c => c.QualityProfileId == id) ||
+                _platformReleaseService.GetAll().Any(r => r.QualityProfileId == id) ||
+                _importListFactory.All().Any(c => c.QualityProfileId == id))
             {
                 var profile = _qualityProfileRepository.Get(id);
                 throw new QualityProfileInUseException(profile.Name);
@@ -86,70 +95,82 @@ namespace NzbDrone.Core.Profiles.Qualities
 
         public void Handle(ApplicationStartedEvent message)
         {
-            if (All().Any())
+            var profiles = All();
+
+            if (profiles.Any() && profiles.Any(AllowsRomQuality))
             {
                 return;
             }
 
-            _logger.Info("Setting up default quality profiles");
+            _logger.Info("Setting up the Gamarr quality profiles and custom formats");
 
-            AddDefaultProfile("Any",
-                Quality.SDTV,
-                Quality.SDTV,
-                Quality.WEBRip480p,
-                Quality.WEBDL480p,
-                Quality.DVD,
-                Quality.Bluray480p,
-                Quality.Bluray576p,
-                Quality.HDTV720p,
-                Quality.HDTV1080p,
-                Quality.WEBRip720p,
-                Quality.WEBDL720p,
-                Quality.WEBRip1080p,
-                Quality.WEBDL1080p,
-                Quality.Bluray720p,
-                Quality.Bluray1080p);
+            var existingFormats = _formatService.All().Select(f => f.Name).ToHashSet();
 
-            AddDefaultProfile("SD",
-                Quality.SDTV,
-                Quality.SDTV,
-                Quality.WEBRip480p,
-                Quality.WEBDL480p,
-                Quality.DVD,
-                Quality.Bluray480p,
-                Quality.Bluray576p);
+            foreach (var format in GameProfilePresets.DefaultCustomFormats().Where(f => !existingFormats.Contains(f.Name)))
+            {
+                _formatService.Insert(format);
+            }
 
-            AddDefaultProfile("HD-720p",
-                Quality.HDTV720p,
-                Quality.HDTV720p,
-                Quality.WEBRip720p,
-                Quality.WEBDL720p,
-                Quality.Bluray720p);
+            // Profiles from before ROM qualities existed allow nothing a game release can be. Sonarr's own TV
+            // defaults that nothing uses are removed; the rest get the Retro Standard qualities, keeping their id
+            // so the releases using them keep working.
+            var inUse = _platformReleaseService.GetAll().Select(r => r.QualityProfileId)
+                                               .Concat(_importListFactory.All().Select(l => l.QualityProfileId))
+                                               .ToHashSet();
 
-            AddDefaultProfile("HD-1080p",
-                Quality.HDTV1080p,
-                Quality.HDTV1080p,
-                Quality.WEBRip1080p,
-                Quality.WEBDL1080p,
-                Quality.Bluray1080p);
+            foreach (var legacy in All())
+            {
+                if (SonarrDefaultProfileNames.Contains(legacy.Name) && !inUse.Contains(legacy.Id))
+                {
+                    _logger.Info("Removing unused TV quality profile {0}", legacy.Name);
+                    _qualityProfileRepository.Delete(legacy.Id);
+                    continue;
+                }
 
-            AddDefaultProfile("Ultra-HD",
-                Quality.HDTV2160p,
-                Quality.HDTV2160p,
-                Quality.WEBRip2160p,
-                Quality.WEBDL2160p,
-                Quality.Bluray2160p);
+                var preset = BuildPreset(GameProfilePresets.RetroStandard);
 
-            AddDefaultProfile("HD - 720p/1080p",
-                Quality.HDTV720p,
-                Quality.HDTV720p,
-                Quality.HDTV1080p,
-                Quality.WEBRip720p,
-                Quality.WEBDL720p,
-                Quality.WEBRip1080p,
-                Quality.WEBDL1080p,
-                Quality.Bluray720p,
-                Quality.Bluray1080p);
+                legacy.Items = preset.Items;
+                legacy.Cutoff = preset.Cutoff;
+                legacy.FormatItems = preset.FormatItems;
+                legacy.MinFormatScore = preset.MinFormatScore;
+                legacy.CutoffFormatScore = preset.CutoffFormatScore;
+                legacy.MinUpgradeFormatScore = preset.MinUpgradeFormatScore;
+                legacy.UpgradeAllowed = true;
+
+                _logger.Info("Quality profile {0} now uses ROM qualities", legacy.Name);
+                Update(legacy);
+            }
+
+            var names = All().Select(p => p.Name).ToHashSet();
+
+            foreach (var preset in GameProfilePresets.All.Where(p => !names.Contains(p.Name)))
+            {
+                Add(BuildPreset(preset));
+            }
+        }
+
+        public QualityProfile BuildPreset(GameProfilePreset preset)
+        {
+            var profile = GetDefaultProfile(preset.Name, preset.Cutoff, preset.Allowed);
+
+            profile.UpgradeAllowed = true;
+            profile.MinFormatScore = preset.MinFormatScore;
+            profile.CutoffFormatScore = 0;
+            profile.MinUpgradeFormatScore = 1;
+
+            foreach (var item in profile.FormatItems)
+            {
+                item.Score = preset.FormatScores.GetValueOrDefault(item.Format.Name);
+            }
+
+            return profile;
+        }
+
+        private static bool AllowsRomQuality(QualityProfile profile)
+        {
+            var romIds = Quality.RomQualities.Select(q => q.Id).ToHashSet();
+
+            return profile.Items.Any(i => i.Allowed && (romIds.Contains(i.Quality?.Id ?? -1) || i.Items.Any(g => romIds.Contains(g.Quality.Id))));
         }
 
         public void Handle(CustomFormatAddedEvent message)
