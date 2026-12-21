@@ -47,7 +47,7 @@ namespace NzbDrone.Automation.Test
             _runner.KillAll();
             _runner.Start(true);
 
-            driver.Url = "http://localhost:8989";
+            driver.Url = $"http://localhost:{_runner.Port}";
 
             var page = new PageBase(driver);
             page.WaitForNoSpinner();

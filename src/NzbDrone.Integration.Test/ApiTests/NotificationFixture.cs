@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using FluentAssertions;
 using NUnit.Framework;
+using NzbDrone.Integration.Test.Stubs;
 
 namespace NzbDrone.Integration.Test.ApiTests
 {
@@ -30,12 +31,19 @@ namespace NzbDrone.Integration.Test.ApiTests
         {
             var schema = Notifications.Schema();
 
-            var xbmc = schema.Single(s => s.Implementation.Equals("Xbmc", StringComparison.InvariantCultureIgnoreCase));
+            var webhook = schema.Single(s => s.Implementation.Equals("Webhook", StringComparison.InvariantCultureIgnoreCase));
 
-            xbmc.Name = "Test XBMC";
-            xbmc.Fields.Single(f => f.Name.Equals("host")).Value = "localhost";
+            // Saving a notification tests it, so the webhook points at a local stub rather than anything real.
+            using var stub = new StubHttpServer().Route("/webhook", _ => new StubResponse()).Start();
 
-            var result = Notifications.Post(xbmc);
+            webhook.Name = "Test Webhook";
+            webhook.OnGrab = true;
+            webhook.Fields.Single(f => f.Name.Equals("url")).Value = stub.BaseUrl + "/webhook";
+
+            var result = Notifications.Post(webhook);
+            result.Id.Should().NotBe(0);
+            stub.Requests.Should().Contain(r => r.StartsWith("/webhook"));
+
             Notifications.Delete(result.Id);
         }
     }

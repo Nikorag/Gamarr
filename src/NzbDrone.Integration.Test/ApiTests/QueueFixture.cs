@@ -2,10 +2,10 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using FluentAssertions;
+using Gamarr.Api.V1.Queue;
 using NUnit.Framework;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Integration.Test.Client;
-using Sonarr.Api.V3.Queue;
 using Sonarr.Http;
 
 namespace NzbDrone.Integration.Test.ApiTests
@@ -16,7 +16,7 @@ namespace NzbDrone.Integration.Test.ApiTests
         private PagingResource<QueueResource> GetFirstPage()
         {
             var request = Queue.BuildRequest();
-            request.AddParameter("includeUnknownSeriesItems", true);
+            request.AddParameter("includeUnknownGameItems", true);
 
             return Queue.Get<PagingResource<QueueResource>>(request);
         }
@@ -61,7 +61,7 @@ namespace NzbDrone.Integration.Test.ApiTests
             var client = EnsureDownloadClient();
             var directory = client.Fields.First(v => v.Name == "watchFolder").Value as string;
 
-            File.WriteAllText(Path.Combine(directory, "Series.Title.S01E01.mkv"), "Test Download");
+            File.WriteAllText(Path.Combine(directory, "Gamarr Test Cart (World).sms"), "Test Download");
             RefreshQueue();
 
             var queue = GetFirstPage();

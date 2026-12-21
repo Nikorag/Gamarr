@@ -1,0 +1,12 @@
+# Any config.xml setting can be set here as Gamarr__<Section>__<Name>.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gamarr
+data:
+  TZ: Etc/UTC
+  Gamarr__Log__ConsoleFormat: Clef
+  Gamarr__Auth__Method: Forms
+  Gamarr__Auth__Required: Enabled
+  # Behind an ingress at https://example.com/gamarr:
+  # Gamarr__Server__UrlBase: /gamarr

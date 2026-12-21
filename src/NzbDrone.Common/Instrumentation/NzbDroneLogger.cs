@@ -123,7 +123,11 @@ namespace NzbDrone.Common.Instrumentation
 
             coloredConsoleTarget.Name = "consoleLogger";
 
-            var logFormat = Enum.TryParse<ConsoleLogFormat>(Environment.GetEnvironmentVariable("SONARR__LOG__CONSOLEFORMAT"), out var formatEnumValue)
+            // Read before configuration is built, so the variable is looked up directly; either spelling works on Linux.
+            var formatValue = Environment.GetEnvironmentVariable("Gamarr__Log__ConsoleFormat") ??
+                              Environment.GetEnvironmentVariable("GAMARR__LOG__CONSOLEFORMAT");
+
+            var logFormat = Enum.TryParse<ConsoleLogFormat>(formatValue, true, out var formatEnumValue)
                 ? formatEnumValue
                 : ConsoleLogFormat.Standard;
 

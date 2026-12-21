@@ -148,8 +148,31 @@ Notes:
 - [x] "Open in RomM" links on the Files view, found by platform folder and file name
 
 ## Phase 1E: Production readiness
-- [ ] Full UI redesign, dashboard
-- [ ] Dockerfile (amd64/arm64), Compose, Kubernetes, health endpoint docs
-- [ ] End-to-end tests with synthetic ROM fixtures
+Split into 1E-1 (deployment, dependencies, tests), 1E-2 (UI redesign, dashboard) and 1E-3 (documentation, screenshots).
+
+### 1E-1: Deployment and tests
+- [x] Multi-stage, multi-arch Dockerfile (amd64/arm64), non-root, /config, /roms and /downloads volumes, health check
+      on /ping, graceful shutdown on SIGTERM, configuration by `Gamarr__Section__Name` environment variables
+- [x] Structured JSON console logging via `Gamarr__Log__ConsoleFormat=Clef` (the variable still had Sonarr's name)
+- [x] Compose example with .env; Kubernetes kustomization (Deployment, probes, restricted security context, config
+      PVC, NFS ROM/download volumes, Service, optional Ingress)
+- [x] GitHub Actions: image build for both architectures with a smoke test (health, UI, database created, clean stop);
+      pushes to GHCR from main and tags only. Not verified locally: Docker isn't installed on the development machine
+- [x] Sonarr's deploy, API-docs and repository triage workflows removed; build workflow runs on Gamarr branches
+- [x] NuGet audit clean: MailKit 4.18.2; ImageSharp replaced by SkiaSharp (MIT) because its fixes need a commercial
+      licence key; resizer refuses oversized images
+- [x] All test projects compile again: TV-only integration fixtures and clients removed, the rest moved to the game API;
+      integration tests run on Gamarr's port range (6465+)
+- [x] API-level end-to-end test (GameWorkflowFixture, about 38 s): stub TheGamesDB and Torznab services in the test
+      process, a synthetic Master System ROM, Torrent Blackhole. It configures the metadata source, searches, adds the
+      game on a platform, monitors it, searches the indexer, grabs, downloads, imports, and checks the EmuDeck path and
+      availability
+- [x] Bugs found by the new tests: Settings > General couldn't be saved (instance name had to contain "Sonarr");
+      platform release status never left "missing" (now Downloading / DownloadFailed / Available / Missing from
+      grabs, failures, imports and deletes); an unreachable webhook URL gave a server error instead of a message
+
+### 1E-2: UI redesign
+- [ ] Full UI redesign, dashboard, library views and filters, empty/loading/error states
+
+### 1E-3: Documentation
 - [ ] Documentation set and screenshots
-- [ ] Dependency upgrades flagged by NuGet audit (MailKit, SixLabors.ImageSharp)

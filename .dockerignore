@@ -1,0 +1,20 @@
+# Keep the build context to what the image build needs.
+**/.git
+**/node_modules
+_output
+_temp
+_tests
+_artifacts
+**/bin
+**/obj
+**/*.user
+**/.vs
+**/.idea
+**/.DS_Store
+docs
+distribution
+docker
+.github
+*.md
+!LICENSE.md
+!COPYRIGHT.md

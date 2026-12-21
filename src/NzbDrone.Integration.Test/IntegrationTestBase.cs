@@ -4,7 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using FluentAssertions;
+using Gamarr.Api.V1.Games;
+using Gamarr.Api.V1.History;
+using Gamarr.Api.V1.MetadataSources;
+using Gamarr.Api.V1.Queue;
 using Microsoft.AspNetCore.SignalR.Client;
 using NLog;
 using NLog.Config;
@@ -13,20 +16,14 @@ using NUnit.Framework;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Common.Processes;
 using NzbDrone.Core.Qualities;
-using NzbDrone.Core.Tv.Commands;
 using NzbDrone.Integration.Test.Client;
 using NzbDrone.SignalR;
 using NzbDrone.Test.Common.Categories;
 using RestSharp;
-using Sonarr.Api.V3.Blocklist;
 using Sonarr.Api.V3.Config;
 using Sonarr.Api.V3.DownloadClient;
-using Sonarr.Api.V3.EpisodeFiles;
-using Sonarr.Api.V3.Episodes;
-using Sonarr.Api.V3.History;
 using Sonarr.Api.V3.Profiles.Quality;
 using Sonarr.Api.V3.RootFolders;
-using Sonarr.Api.V3.Series;
 using Sonarr.Api.V3.System.Tasks;
 using Sonarr.Api.V3.Tags;
 
@@ -37,27 +34,26 @@ namespace NzbDrone.Integration.Test
     {
         protected RestClient RestClient { get; private set; }
 
-        public ClientBase<BlocklistResource> Blocklist;
         public CommandClient Commands;
         public ClientBase<TaskResource> Tasks;
         public DownloadClientClient DownloadClients;
-        public EpisodeClient Episodes;
-        public ClientBase<HistoryResource> History;
         public ClientBase<HostConfigResource> HostConfig;
         public IndexerClient Indexers;
-        public IndexerClient Indexersv3;
         public LogsClient Logs;
-        public ClientBase<NamingConfigResource> NamingConfig;
         public NotificationClient Notifications;
         public ClientBase<QualityProfileResource> QualityProfiles;
-        public ReleaseClient Releases;
-        public ReleasePushClient ReleasePush;
         public ClientBase<RootFolderResource> RootFolders;
-        public SeriesClient Series;
         public ClientBase<TagResource> Tags;
-        public ClientBase<EpisodeResource> WantedMissing;
-        public ClientBase<EpisodeResource> WantedCutoffUnmet;
-        public QueueClient Queue;
+
+        // Gamarr's game API (api/v1)
+        protected RestClient RestClientV1 { get; private set; }
+
+        public GameClient Games;
+        public ClientBase<PlatformReleaseResource> PlatformReleases;
+        public ProviderClient<MetadataSourceResource> MetadataSources;
+        public ClientBase<QueueResource> Queue;
+        public ClientBase<HistoryResource> History;
+        public ReleaseClient Releases;
 
         private List<SignalRMessage> _signalRReceived;
 
@@ -77,7 +73,7 @@ namespace NzbDrone.Integration.Test
 
         public string TempDirectory { get; private set; }
 
-        public abstract string SeriesRootFolder { get; }
+        public abstract string GameRootFolder { get; }
 
         protected abstract string RootUrl { get; }
 
@@ -103,26 +99,27 @@ namespace NzbDrone.Integration.Test
             RestClient.AddDefaultHeader("Authentication", ApiKey);
             RestClient.AddDefaultHeader("X-Api-Key", ApiKey);
 
-            Blocklist = new ClientBase<BlocklistResource>(RestClient, ApiKey);
             Commands = new CommandClient(RestClient, ApiKey);
             Tasks = new ClientBase<TaskResource>(RestClient, ApiKey, "system/task");
             DownloadClients = new DownloadClientClient(RestClient, ApiKey);
-            Episodes = new EpisodeClient(RestClient, ApiKey);
-            History = new ClientBase<HistoryResource>(RestClient, ApiKey);
             HostConfig = new ClientBase<HostConfigResource>(RestClient, ApiKey, "config/host");
             Indexers = new IndexerClient(RestClient, ApiKey);
             Logs = new LogsClient(RestClient, ApiKey);
-            NamingConfig = new ClientBase<NamingConfigResource>(RestClient, ApiKey, "config/naming");
             Notifications = new NotificationClient(RestClient, ApiKey);
             QualityProfiles = new ClientBase<QualityProfileResource>(RestClient, ApiKey);
-            Releases = new ReleaseClient(RestClient, ApiKey);
-            ReleasePush = new ReleasePushClient(RestClient, ApiKey);
             RootFolders = new ClientBase<RootFolderResource>(RestClient, ApiKey);
-            Series = new SeriesClient(RestClient, ApiKey);
             Tags = new ClientBase<TagResource>(RestClient, ApiKey);
-            WantedMissing = new ClientBase<EpisodeResource>(RestClient, ApiKey, "wanted/missing");
-            WantedCutoffUnmet = new ClientBase<EpisodeResource>(RestClient, ApiKey, "wanted/cutoff");
-            Queue = new QueueClient(RestClient, ApiKey);
+
+            RestClientV1 = new RestClient(RootUrl + "api/v1/");
+            RestClientV1.AddDefaultHeader("Authentication", ApiKey);
+            RestClientV1.AddDefaultHeader("X-Api-Key", ApiKey);
+
+            Games = new GameClient(RestClientV1, ApiKey);
+            PlatformReleases = new ClientBase<PlatformReleaseResource>(RestClientV1, ApiKey, "platformrelease");
+            MetadataSources = new ProviderClient<MetadataSourceResource>(RestClientV1, ApiKey, "metadatasource");
+            Queue = new ClientBase<QueueResource>(RestClientV1, ApiKey, "queue");
+            History = new ClientBase<HistoryResource>(RestClientV1, ApiKey, "history");
+            Releases = new ReleaseClient(RestClientV1, ApiKey);
         }
 
         [OneTimeTearDown]
@@ -175,7 +172,7 @@ namespace NzbDrone.Integration.Test
         protected async Task ConnectSignalR()
         {
             _signalRReceived = new List<SignalRMessage>();
-            _signalrConnection = new HubConnectionBuilder().WithUrl("http://localhost:8989/signalr/messages").Build();
+            _signalrConnection = new HubConnectionBuilder().WithUrl(RootUrl + "signalr/messages").Build();
 
             var cts = new CancellationTokenSource();
 
@@ -235,88 +232,6 @@ namespace NzbDrone.Integration.Test
             }
 
             Assert.Fail("Timed on wait");
-        }
-
-        public SeriesResource EnsureSeries(int tvdbId, string seriesTitle, bool? monitored = null)
-        {
-            var result = Series.All().FirstOrDefault(v => v.TvdbId == tvdbId);
-
-            if (result == null)
-            {
-                var lookup = Series.Lookup("tvdb:" + tvdbId);
-                var series = lookup.First();
-                series.QualityProfileId = 1;
-                series.Path = Path.Combine(SeriesRootFolder, series.Title);
-                series.Monitored = true;
-                series.Seasons.ForEach(v => v.Monitored = true);
-                series.AddOptions = new Core.Tv.AddSeriesOptions();
-                Directory.CreateDirectory(series.Path);
-
-                result = Series.Post(series);
-                Commands.WaitAll();
-                WaitForCompletion(() => Episodes.GetEpisodesInSeries(result.Id).Count > 0);
-            }
-
-            if (monitored.HasValue)
-            {
-                var changed = false;
-                if (result.Monitored != monitored.Value)
-                {
-                    result.Monitored = monitored.Value;
-                    changed = true;
-                }
-
-                result.Seasons.ForEach(season =>
-                {
-                    if (season.Monitored != monitored.Value)
-                    {
-                        season.Monitored = monitored.Value;
-                        changed = true;
-                    }
-                });
-
-                if (changed)
-                {
-                    Series.Put(result);
-                }
-            }
-
-            Commands.WaitAll();
-
-            return result;
-        }
-
-        public void EnsureNoSeries(int tvdbId, string seriesTitle)
-        {
-            var result = Series.All().FirstOrDefault(v => v.TvdbId == tvdbId);
-
-            if (result != null)
-            {
-                Series.Delete(result.Id);
-            }
-        }
-
-        public EpisodeFileResource EnsureEpisodeFile(SeriesResource series, int season, int episode, Quality quality)
-        {
-            var result = Episodes.GetEpisodesInSeries(series.Id).Single(v => v.SeasonNumber == season && v.EpisodeNumber == episode);
-
-            if (result.EpisodeFile == null)
-            {
-                var path = Path.Combine(SeriesRootFolder, series.Title, string.Format("Series.S{0}E{1}.{2}.mkv", season, episode, quality.Name));
-
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.WriteAllText(path, "Fake Episode");
-
-                Commands.PostAndWait(new RefreshSeriesCommand(new List<int> { series.Id }));
-
-                Commands.WaitAll();
-
-                result = Episodes.GetEpisodesInSeries(series.Id).Single(v => v.SeasonNumber == season && v.EpisodeNumber == episode);
-
-                result.EpisodeFileId.Should().NotBe(0);
-            }
-
-            return result.EpisodeFile;
         }
 
         public QualityProfileResource EnsureQualityProfileCutoff(int profileId, Quality cutoff, bool upgradeAllowed)

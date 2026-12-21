@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gamarr
+  labels:
+    app.kubernetes.io/name: gamarr
+spec:
+  # SQLite allows one writer: never run two pods against the same config volume.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gamarr
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gamarr
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: gamarr
+          image: ghcr.io/nikorag/gamarr:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 6464
+          envFrom:
+            - configMapRef:
+                name: gamarr
+          env:
+            - name: Gamarr__Auth__ApiKey
+              valueFrom:
+                secretKeyRef:
+                  name: gamarr
+                  key: api-key
+                  optional: true
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: roms
+              mountPath: /roms
+            - name: downloads
+              mountPath: /downloads
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: gamarr-config
+        - name: roms
+          persistentVolumeClaim:
+            claimName: gamarr-roms
+        - name: downloads
+          persistentVolumeClaim:
+            claimName: gamarr-downloads

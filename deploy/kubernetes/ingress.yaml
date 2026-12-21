@@ -1,0 +1,21 @@
+# Optional. Adjust the host, ingress class and TLS secret for your cluster.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gamarr
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: gamarr.example.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gamarr
+                port:
+                  name: http
+  tls:
+    - hosts: [gamarr.example.lan]
+      secretName: gamarr-tls

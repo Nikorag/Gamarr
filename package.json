@@ -1,7 +1,7 @@
 {
-  "name": "sonarr",
+  "name": "gamarr",
   "version": "4.0.0",
-  "description": "Sonarr is a PVR for Usenet and BitTorrent users",
+  "description": "Gamarr is an automated game library manager for Usenet and BitTorrent users, based on Sonarr",
   "scripts": {
     "build": "webpack --config ./frontend/build/webpack.config.js",
     "prebuild": "yarn clean",
@@ -13,7 +13,7 @@
     "stylelint": "stylelint \"frontend/**/*.css\" --config frontend/.stylelintrc"
   },
   "repository": "https://github.com/Sonarr/Sonarr",
-  "author": "Team Sonarr",
+  "author": "Gamarr contributors, based on Sonarr by Team Sonarr",
   "license": "GPL-3.0",
   "readmeFilename": "readme.md",
   "main": "index.ts",

@@ -217,6 +217,12 @@ namespace NzbDrone.Core.Games.LibraryScan
             }
 
             release.Path = candidate.Path;
+
+            if (candidate.FileSets.Any())
+            {
+                release.Status = GameStatus.Available;
+            }
+
             _platformReleaseService.Update(release);
 
             var existingPaths = _gameFileRepository.GetByPlatformReleaseId(release.Id).Select(f => f.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase);

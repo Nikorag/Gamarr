@@ -54,6 +54,11 @@ namespace NzbDrone.Core.Notifications.Webhook
             {
                 throw new WebhookException("Unable to post to webhook: {0}", ex, ex.Message);
             }
+            catch (Exception ex) when (ex is System.Net.WebException or System.Net.Http.HttpRequestException or System.Threading.Tasks.TaskCanceledException)
+            {
+                // Connection refused, DNS failure or timeout: reported to the user instead of a server error.
+                throw new WebhookException("Unable to post to webhook: {0}", ex, ex.Message);
+            }
         }
     }
 }

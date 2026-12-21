@@ -1,0 +1,42 @@
+# Gamarr with Docker Compose.
+#
+#   cp .env.example .env   # then edit the paths
+#   docker compose up -d
+#
+# Gamarr runs as UID/GID 1000 by default. Set GAMARR_UID/GAMARR_GID in .env to the owner of your ROM and
+# download folders. /roms and /downloads should be on the same file system if you want hardlinks
+# instead of copies.
+
+name: gamarr
+
+services:
+  gamarr:
+    image: ${GAMARR_IMAGE:-ghcr.io/nikorag/gamarr:latest}
+    # To build from this checkout instead of pulling: uncomment and run `docker compose build`.
+    # build:
+    #   context: ../..
+    container_name: gamarr
+    user: "${GAMARR_UID:-1000}:${GAMARR_GID:-1000}"
+    restart: unless-stopped
+    ports:
+      - "${GAMARR_PORT:-6464}:6464"
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      # Any config.xml setting works as Gamarr__<Section>__<Name>; these are examples.
+      Gamarr__Log__ConsoleFormat: ${GAMARR_LOG_FORMAT:-Standard}   # Clef for JSON logs
+      Gamarr__Auth__Method: ${GAMARR_AUTH_METHOD:-Forms}
+      Gamarr__Auth__Required: ${GAMARR_AUTH_REQUIRED:-DisabledForLocalAddresses}
+    volumes:
+      # Settings, database and logs. Keep it on local disk: SQLite on network shares is unreliable.
+      - ${GAMARR_CONFIG:-./config}:/config
+      # Your game library; add it as a root folder in Settings > Media Management.
+      - ${GAMARR_ROMS:-./roms}:/roms
+      # Where your download client puts finished downloads, mounted at the same path the client uses.
+      - ${GAMARR_DOWNLOADS:-./downloads}:/downloads
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:6464/ping"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3

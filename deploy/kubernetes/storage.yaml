@@ -1,0 +1,62 @@
+# Config: small, local storage (SQLite does not work reliably over NFS or SMB).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gamarr-config
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi
+---
+# ROMs and downloads usually live on a NAS. These claims bind to the NFS volumes below; replace them with
+# your own storage class or volumes. Put both on the same export if you want hardlinks instead of copies.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gamarr-roms
+spec:
+  accessModes: ["ReadWriteMany"]
+  storageClassName: ""
+  volumeName: gamarr-roms
+  resources:
+    requests:
+      storage: 1Ti
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gamarr-downloads
+spec:
+  accessModes: ["ReadWriteMany"]
+  storageClassName: ""
+  volumeName: gamarr-downloads
+  resources:
+    requests:
+      storage: 500Gi
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: gamarr-roms
+spec:
+  capacity:
+    storage: 1Ti
+  accessModes: ["ReadWriteMany"]
+  persistentVolumeReclaimPolicy: Retain
+  nfs:
+    server: nas.example.lan
+    path: /export/roms
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: gamarr-downloads
+spec:
+  capacity:
+    storage: 500Gi
+  accessModes: ["ReadWriteMany"]
+  persistentVolumeReclaimPolicy: Retain
+  nfs:
+    server: nas.example.lan
+    path: /export/downloads

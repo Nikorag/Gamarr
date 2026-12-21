@@ -15,11 +15,12 @@ namespace NzbDrone.Integration.Test
     [Parallelizable(ParallelScope.Fixtures)]
     public abstract class IntegrationTest : IntegrationTestBase
     {
-        protected static int StaticPort = 8989;
+        // Each fixture runs its own instance on the next port above Gamarr's default (6464, ADR 0005).
+        protected static int StaticPort = 6464;
 
         protected NzbDroneRunner _runner;
 
-        public override string SeriesRootFolder => GetTempDirectory("SeriesRootFolder");
+        public override string GameRootFolder => GetTempDirectory("GameRootFolder");
 
         protected int Port { get; private set; }
 
