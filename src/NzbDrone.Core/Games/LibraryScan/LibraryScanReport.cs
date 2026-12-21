@@ -50,9 +50,12 @@ namespace NzbDrone.Core.Games.LibraryScan
         public string PlatformId { get; set; }
         public string Title { get; set; }
 
-        // Absolute folder the file sets' paths are relative to: the game's own folder, or for loose
-        // ROMs the platform folder they sit in.
+        // Where the game was found: its own folder, or for loose ROMs the platform folder they sit in.
         public string Path { get; set; }
+
+        // The platform folder. File sets' paths are relative to it, as they are for downloaded games, so a game in
+        // its own folder has paths that start with that folder's name.
+        public string PlatformFolder { get; set; }
 
         // True when Path is the game's own folder rather than a platform folder shared with other games.
         public bool IsGameFolder { get; set; }

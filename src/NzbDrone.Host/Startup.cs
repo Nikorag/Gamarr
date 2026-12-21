@@ -121,7 +121,7 @@ namespace NzbDrone.Host
                 {
                     Version = "3.0.0",
                     Title = "Gamarr",
-                    Description = "Sonarr API docs - The v3 API docs apply to both v3 and v4 versions of Sonarr. Some functionality may only be available in v4 of the Sonarr application.",
+                    Description = "Gamarr API docs - v3: the settings, queue and system endpoints kept from Sonarr.",
                     License = new OpenApiLicense
                     {
                         Name = "GPL-3.0",
@@ -133,7 +133,7 @@ namespace NzbDrone.Host
                 {
                     Version = "5.0.0",
                     Title = "Gamarr",
-                    Description = "Sonarr API docs - The v5 API docs apply to Sonarr v5 only.",
+                    Description = "Gamarr API docs - v5: the endpoints kept from Sonarr v5.",
                     License = new OpenApiLicense
                     {
                         Name = "GPL-3.0",

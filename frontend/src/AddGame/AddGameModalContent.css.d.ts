@@ -14,6 +14,9 @@ interface CssExports {
   'platformsHeader': string;
   'poster': string;
   'posterImage': string;
+  'searchInputContainer': string;
+  'searchLabel': string;
+  'searchLabelContainer': string;
   'year': string;
 }
 export const cssExports: CssExports;

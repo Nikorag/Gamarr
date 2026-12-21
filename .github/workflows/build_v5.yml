@@ -25,8 +25,8 @@ concurrency:
 env:
   FRAMEWORK: net8.0
   RAW_BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
-  SONARR_MAJOR_VERSION: 5
-  VERSION: 5.0.0
+  SONARR_MAJOR_VERSION: 10
+  VERSION: 10.0.0
 
 jobs:
   prepare:

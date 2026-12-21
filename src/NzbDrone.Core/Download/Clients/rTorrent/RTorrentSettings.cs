@@ -16,7 +16,7 @@ namespace NzbDrone.Core.Download.Clients.RTorrent
         }
     }
 
-    public class RTorrentSettings : DownloadClientSettingsBase<RTorrentSettings>
+    public class RTorrentSettings : DownloadClientSettingsBase<RTorrentSettings>, IHasGameCategory
     {
         private static readonly RTorrentSettingsValidator Validator = new();
 

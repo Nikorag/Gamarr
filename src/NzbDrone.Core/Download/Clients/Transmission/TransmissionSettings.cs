@@ -24,7 +24,7 @@ namespace NzbDrone.Core.Download.Clients.Transmission
         }
     }
 
-    public class TransmissionSettings : DownloadClientSettingsBase<TransmissionSettings>
+    public class TransmissionSettings : DownloadClientSettingsBase<TransmissionSettings>, IHasGameCategory
     {
         private static readonly TransmissionSettingsValidator Validator = new();
 

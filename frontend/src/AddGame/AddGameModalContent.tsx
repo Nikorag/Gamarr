@@ -152,7 +152,7 @@ function AddGameModalContent({
         variantMonitoring: defaults.variantMonitoring as VariantMonitoring,
         preferredRegions: defaults.preferredRegions,
         tags: defaults.tags,
-        searchOnAdd: false,
+        searchOnAdd: defaults.searchOnAdd,
       },
       {
         onSuccess: () => {
@@ -344,6 +344,19 @@ function AddGameModalContent({
       </ModalBody>
 
       <ModalFooter className={styles.modalFooter}>
+        <label className={styles.searchLabelContainer}>
+          <span className={styles.searchLabel}>
+            {translate('StartSearchForMissingGame')}
+          </span>
+
+          <CheckInput
+            containerClassName={styles.searchInputContainer}
+            name="searchOnAdd"
+            value={defaults.searchOnAdd}
+            onChange={handleInputChange}
+          />
+        </label>
+
         <Button onPress={onModalClose}>{translate('Cancel')}</Button>
 
         <SpinnerButton

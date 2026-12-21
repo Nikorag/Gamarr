@@ -171,6 +171,8 @@ export interface Platform {
   alternativeNames: string[];
   emuDeckFolder: string;
   romMSlug: string;
+  defaultEmuDeckFolder: string;
+  defaultRomMSlug: string;
   fileExtensions: string[];
   multiDisc: string;
   gameCount: number;

@@ -630,6 +630,26 @@ namespace NzbDrone.Core.Test.GamesTests.Import
             File.Exists(Library("snes", "Super Mario World (USA).zip")).Should().BeTrue();
         }
 
+        [TestCase(ArchiveHandling.Auto)]
+        [TestCase(ArchiveHandling.AlwaysExtract)]
+        [TestCase(ArchiveHandling.NeverExtract)]
+        public void should_keep_an_arcade_romset_whole(ArchiveHandling handling)
+        {
+            // A romset zip holds the game's chip dumps: they are not separate ROMs and must stay in the zip.
+            GivenPlatform("arcade");
+            GivenArchiveHandling(handling);
+            TestArchives.CreateZip(Path.Combine(_downloads, "Super Mario World (USA).zip"),
+                ("smw.p1", TestArchives.Bytes(500, 1)),
+                ("smw.c1", TestArchives.Bytes(500, 2)));
+
+            var result = Subject.Import(Request());
+
+            result.Problems.Should().BeEmpty();
+            File.Exists(Library("arcade", "Super Mario World (USA).zip")).Should().BeTrue();
+            result.Imported.Single().Parts.Single().RelativePath.Should().Be("Super Mario World (USA).zip");
+            Directory.Exists(Library(".gamarr-staging")).Should().BeFalse();
+        }
+
         [Test]
         public void should_report_unsafe_archive()
         {

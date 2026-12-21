@@ -12,9 +12,11 @@ using NzbDrone.Core.GameMetadata;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Games.Commands;
 using NzbDrone.Core.Games.LibraryScan;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Platforms;
 using NzbDrone.Core.Profiles.Qualities;
+using NzbDrone.Core.Qualities;
 using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Test.Framework;
 using NzbDrone.Test.Common;
@@ -41,6 +43,7 @@ namespace NzbDrone.Core.Test.GamesTests.LibraryScan
 
             Mocker.GetMock<IPlatformMappingRepository>().Setup(s => s.All()).Returns(new List<PlatformMapping>());
             Mocker.SetConstant<IPlatformRegistry>(Mocker.Resolve<PlatformRegistry>());
+            Mocker.SetConstant<IGameReleaseParser>(Mocker.Resolve<GameReleaseParser>());
 
             Mocker.GetMock<IRootFolderService>().Setup(s => s.All()).Returns(new List<RootFolder> { new() { Id = 1, Path = _root } });
             Mocker.GetMock<IGameMetadataSourceFactory>().Setup(s => s.SearchEnabled()).Returns(new List<IGameMetadataSource> { Mock.Of<IGameMetadataSource>() });
@@ -162,10 +165,12 @@ namespace NzbDrone.Core.Test.GamesTests.LibraryScan
 
             candidate.IsGameFolder.Should().BeTrue();
             candidate.Path.Should().Be(Path.Combine(_root, "psx", "Final Fantasy VII (USA)"));
+            candidate.PlatformFolder.Should().Be(Path.Combine(_root, "psx"));
             candidate.FileSets.Should().ContainSingle();
 
+            // Relative to the platform folder, as downloaded games are, so RomM and later downloads see the platform folder.
             var set = candidate.FileSets.Single();
-            set.RelativePath.Should().Be("Final Fantasy VII (USA).m3u");
+            set.RelativePath.Should().Be(Path.Combine("Final Fantasy VII (USA)", "Final Fantasy VII (USA).m3u"));
             set.Parts.Where(p => p.Role == GameFilePartRole.DiscImage).Select(p => p.DiscNumber).Should().Equal(1, 2, 3);
         }
 
@@ -267,10 +272,40 @@ namespace NzbDrone.Core.Test.GamesTests.LibraryScan
 
             Mocker.GetMock<IAddGameService>().Verify(s => s.AddGame(It.Is<AddGameOptions>(o => o.SourceId == "1070" && o.Platforms.Single().PlatformId == "snes" && o.RootFolderPath == _root)), Times.Once());
             Mocker.GetMock<IGameFileRepository>().Verify(s => s.Insert(It.Is<GameFile>(f => f.PlatformReleaseId == 3 && f.GameId == 9)), Times.Exactly(2));
+
+            // GameFiles.Quality is NOT NULL: every imported file needs one. A DAT-style name on a cartridge platform is No-Intro.
+            Mocker.GetMock<IGameFileRepository>().Verify(s => s.Insert(It.Is<GameFile>(f => f.Quality != null && f.Quality.Quality == Quality.NoIntro)), Times.Exactly(2));
+            Mocker.GetMock<IPlatformReleaseService>().Verify(s => s.Update(It.Is<PlatformRelease>(r => r.Status == GameStatus.Available)), Times.Once());
             Mocker.GetMock<IPlatformReleaseService>().Verify(s => s.Update(It.Is<PlatformRelease>(r => r.Path == Path.Combine(_root, "snes"))), Times.Once());
             Mocker.GetMock<IManageCommandQueue>().Verify(s => s.Push(It.Is<RefreshGameCommand>(c => c.GameIds.Single() == 9), It.IsAny<CommandPriority>(), It.IsAny<CommandTrigger>()), Times.Once());
 
             Subject.GetReport(_root).Find(candidate.Id).Status.Should().Be(LibraryScanCandidateStatus.Imported);
+        }
+
+        [Test]
+        public void should_record_the_platform_folder_for_a_game_in_its_own_folder()
+        {
+            GivenFiles("psx/Final Fantasy VII (USA)/Final Fantasy VII (USA) (Disc 1).chd",
+                       "psx/Final Fantasy VII (USA)/Final Fantasy VII (USA) (Disc 2).chd");
+            GivenSearchResults("Final Fantasy VII", "psx", Result("427", "Final Fantasy VII", "psx"));
+
+            var release = new PlatformRelease { Id = 4, GameId = 11, PlatformId = "psx" };
+            Mocker.GetMock<IAddGameService>().Setup(s => s.AddGame(It.IsAny<AddGameOptions>()))
+                  .Returns(new AddGameResult { Game = new Game { Id = 11 }, GameCreated = true, PlatformReleases = new List<PlatformRelease> { release } });
+
+            var candidate = Subject.Scan(_root).Candidates.Single();
+
+            Subject.Execute(new LibraryImportCommand
+            {
+                RootFolderPath = _root,
+                QualityProfileId = 1,
+                Items = new List<LibraryImportItem> { new() { CandidateId = candidate.Id } }
+            });
+
+            Mocker.GetMock<IPlatformReleaseService>().Verify(s => s.Update(It.Is<PlatformRelease>(r => r.Path == Path.Combine(_root, "psx"))), Times.Once());
+            var gameFolder = Path.Combine(_root, "psx", "Final Fantasy VII (USA)");
+            Mocker.GetMock<IGameFileRepository>()
+                  .Verify(s => s.Insert(It.Is<GameFile>(f => f.RelativePath.StartsWith("Final Fantasy VII (USA)" + Path.DirectorySeparatorChar) && f.OriginalFilePath.StartsWith(gameFolder))), Times.Once());
         }
 
         [Test]

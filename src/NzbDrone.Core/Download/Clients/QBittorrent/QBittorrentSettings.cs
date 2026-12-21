@@ -18,7 +18,7 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
         }
     }
 
-    public class QBittorrentSettings : DownloadClientSettingsBase<QBittorrentSettings>
+    public class QBittorrentSettings : DownloadClientSettingsBase<QBittorrentSettings>, IHasGameCategory
     {
         private static readonly QBittorrentSettingsValidator Validator = new();
 

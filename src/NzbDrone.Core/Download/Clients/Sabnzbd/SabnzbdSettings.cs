@@ -31,7 +31,7 @@ namespace NzbDrone.Core.Download.Clients.Sabnzbd
         }
     }
 
-    public class SabnzbdSettings : DownloadClientSettingsBase<SabnzbdSettings>
+    public class SabnzbdSettings : DownloadClientSettingsBase<SabnzbdSettings>, IHasGameCategory
     {
         private static readonly SabnzbdSettingsValidator Validator = new();
 

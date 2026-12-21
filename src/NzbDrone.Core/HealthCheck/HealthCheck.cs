@@ -1,6 +1,6 @@
 ﻿using System;
-using NzbDrone.Common;
 using System.Text.RegularExpressions;
+using NzbDrone.Common;
 using NzbDrone.Common.Http;
 using NzbDrone.Core.Datastore;
 

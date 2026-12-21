@@ -171,8 +171,7 @@ namespace NzbDrone.Core.HealthCheck.Checks
             return new HealthCheck(GetType());
         }
 
-        // Import failures (milestone 1D) will re-run this check with the failed import's paths; until then the
-        // event-driven check is the same as the scheduled one.
+        // Runs when a download client or path mapping changes: the same folder-level checks as the scheduled run.
         public HealthCheck Check(IEvent message)
         {
             return Check();

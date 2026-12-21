@@ -12,7 +12,7 @@
     "lint-fix": "yarn lint --fix",
     "stylelint": "stylelint \"frontend/**/*.css\" --config frontend/.stylelintrc"
   },
-  "repository": "https://github.com/Sonarr/Sonarr",
+  "repository": "https://github.com/Nikorag/gamarr",
   "author": "Gamarr contributors, based on Sonarr by Team Sonarr",
   "license": "GPL-3.0",
   "readmeFilename": "readme.md",

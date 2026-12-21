@@ -1,52 +1,65 @@
-# How to Contribute
+# Contributing to Gamarr
 
-We're always looking for people to help make Sonarr even better, there are a number of ways to contribute.
+Thank you for helping with Gamarr. Bug reports, documentation fixes and code are all welcome.
 
-## Documentation
+Gamarr is a fork of [Sonarr](https://github.com/Sonarr/Sonarr). Please don't take Gamarr questions or bugs to
+Sonarr's issue tracker, forums or Discord: Sonarr's team does not support Gamarr.
 
-Setup guides, [FAQ](https://wiki.servarr.com/sonarr/faq), the more information we have on the [wiki](https://wiki.servarr.com/sonarr) the better.
+## Reporting bugs and requesting features
 
-## Development
+Use [GitHub issues](https://github.com/Nikorag/gamarr/issues). For a bug, include:
 
-### Tools required
+- the Gamarr version (System > Status) and how you run it (Docker image tag, package, from source);
+- what you did, what you expected and what happened;
+- the relevant part of the log (System > Logs). Remove API keys, tokens, passwords and private URLs first.
 
-- Visual Studio 2019 or higher (https://www.visualstudio.com/vs/). The community version is free and works (https://www.visualstudio.com/downloads/).
-- HTML/Javascript editor of choice (VS Code/Sublime Text/Webstorm/Atom/etc)
-- [Git](https://git-scm.com/downloads)
-- [NodeJS](https://nodejs.org/en/download/) (Node 10.X.X or higher)
-- [Yarn](https://yarnpkg.com/)
+Check the [troubleshooting guide](docs/troubleshooting.md) and the [roadmap](docs/roadmap.md) first: known gaps
+are listed there.
 
-### Getting started
+## Ground rules
 
-1. Fork Sonarr
-2. Clone the repository into your development machine. [_info_](https://docs.github.com/en/get-started/quickstart/fork-a-repo)
-3. Install the required Node Packages `yarn install`
-4. Start webpack to monitor your dev environment for any frontend changes that need post processing using `yarn start` command.
-5. Build the project in Visual Studio, Setting startup project to `Sonarr.Console` and framework to `x86`
-6. Debug the project in Visual Studio
-7. Open http://localhost:8989
+- **No ROMs, BIOS files or DAT files** in the repository, in issues or in pull requests, including test
+  fixtures. Tests use synthetic files.
+- **No integrations with ROM sites**, and no integration with any source whose terms forbid automated access.
+  Gamarr talks only to services the user configures (indexers, download clients, RomM) and to metadata sources
+  whose terms allow it.
+- **Keep upstream attribution.** Don't remove or alter Sonarr's copyright notices (`COPYRIGHT.md`,
+  `LICENSE.md`, file headers) or the credit to Sonarr in the README and the app.
+- **No calls to Sonarr's services** ([ADR 0004](docs/adr/0004-no-upstream-services.md)).
+- Contributions are licensed under the GNU General Public License v3.0, the licence of the project.
 
-### Contributing Code
+## Pull requests
 
-- If you're adding a new, already requested feature, please comment on [Github Issues](https://github.com/Sonarr/Sonarr/issues "Github Issues") so work is not duplicated (If you want to add something not already on there, please talk to us first)
-- Rebase from Sonarr's `v5-develop` branch, don't merge
-- Make meaningful commits, or squash them
-- Feel free to make a pull request before work is complete, this will let us see where its at and make comments/suggest improvements
-- Reach out to us on our [forums](https://forums.sonarr.tv/), [subreddit](https://www.reddit.com/r/sonarr/), [discord](https://discord.gg/Ex7FmFK), or [IRC](https://web.libera.chat/?channels=#sonarr) if you have any questions
-- Add tests (unit/integration)
-- Commit with *nix line endings for consistency (We checkout Windows and commit *nix)
-- One feature/bug fix per pull request to keep things clean and easy to understand
-- Use 4 spaces instead of tabs, this should be the default for VS 2019 and WebStorm
+1. Fork the repository and create a branch from `main` with a name that says what it does
+   (`fix-archive-extraction`, `add-layout-batocera`).
+2. Make the change. Keep each pull request to one fix or feature.
+3. Add or update tests. Bug fixes need a test that fails without the fix; features need unit tests, and changes to
+   the download-to-import workflow should keep `GameWorkflowFixture` passing.
+4. Run the checks (see [Development](docs/development.md)):
+   - `dotnet build src/Sonarr.sln -p:Platform=Posix` (or `Windows`) with no warnings;
+   - the unit tests for the projects you touched;
+   - `yarn lint`, `yarn stylelint` and `yarn build`.
+5. Update the documentation in `docs/` if behaviour or settings change, and add UI text to
+   `src/NzbDrone.Core/Localization/Core/en.json`.
+6. Open the pull request against `main` and describe what changed and how you tested it. Draft pull requests are
+   fine if you want early feedback.
 
-### Pull Requesting
+Rebase on `main` rather than merging `main` into your branch.
 
-- Only make pull requests to the default branch (currently `v5-develop`), never `main`, if you make a PR to main we'll comment on it and close it
-- You're probably going to get some comments or questions from us, they will be to ensure consistency and maintainability
-- We'll try to respond to pull requests as soon as possible, if its been a day or two, please reach out to us, we may have missed it
-- Each PR should come from its own [feature branch](http://martinfowler.com/bliki/FeatureBranch.html) not develop in your fork, it should have a meaningful branch name (what is being added/fixed)
-  - new-feature (Good)
-  - fix-bug (Good)
-  - patch (Bad)
-  - develop (Bad)
+## Code style
 
-If you have any questions about any of this, please let us know.
+- C#: follow the existing code. StyleCop analysers and `.editorconfig` are enforced at build time and warnings
+  are errors. Four spaces, no tabs.
+- TypeScript and CSS: ESLint and Stylelint (`yarn lint`, `yarn stylelint`). New frontend code is TypeScript.
+- Commit with Unix (LF) line endings.
+- Keep the internal `Sonarr.*` and `NzbDrone.*` project and namespace names
+  ([ADR 0001](docs/adr/0001-keep-internal-names.md)). Only rename what users see.
+- The UI keeps Sonarr's layout with the Gamarr logo and purple accents. Reuse Sonarr's existing components
+  rather than introducing new visual styles.
+- Write UI text and documentation in plain British English.
+
+## Design changes
+
+For a significant change (a new provider type, a database change, a new integration), open an issue first. Larger
+decisions are recorded as ADRs in [docs/adr](docs/adr/); add one if your change makes a decision that others will
+need to know about.

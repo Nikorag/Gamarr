@@ -55,9 +55,10 @@ namespace NzbDrone.Core.Download
 
             var grabbed = trackedDownload.RemoteGame?.GameRequested == true;
 
-            if (!grabbed && trackedDownload.DownloadItem.Category.IsNullOrWhiteSpace())
+            // Only Gamarr's own category: never another application's download, even when the client lists it.
+            if (!grabbed && !trackedDownload.DownloadItem.IsInGamarrCategory)
             {
-                trackedDownload.Warn("Download wasn't grabbed by Gamarr and not in a category, Skipping.");
+                trackedDownload.Warn("Download wasn't grabbed by Gamarr and isn't in Gamarr's download client category, skipping.");
                 return;
             }
 

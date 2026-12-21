@@ -25,6 +25,12 @@ namespace NzbDrone.Core.Download
         public bool CanBeRemoved { get; set; }
         public bool Removed { get; set; }
 
+        // In the category the client gives Gamarr's downloads. Clients without a category, or with it left empty,
+        // can hand back other applications' downloads, so nothing there counts as Gamarr's unless Gamarr grabbed it.
+        public bool IsInGamarrCategory => DownloadClientInfo != null &&
+                                          !string.IsNullOrWhiteSpace(DownloadClientInfo.Category) &&
+                                          string.Equals(Category, DownloadClientInfo.Category, System.StringComparison.OrdinalIgnoreCase);
+
         public DownloadClientItem Clone()
         {
             return MemberwiseClone() as DownloadClientItem;
@@ -40,6 +46,9 @@ namespace NzbDrone.Core.Download
         public bool RemoveCompletedDownloads { get; set; }
         public bool HasPostImportCategory { get; set; }
 
+        // The category the client is configured to give Gamarr's downloads; empty when it has none.
+        public string Category { get; set; }
+
         public static DownloadClientItemClientInfo FromDownloadClient<TSettings>(
             DownloadClientBase<TSettings> downloadClient, bool hasPostImportCategory)
             where TSettings : IProviderConfig, new()
@@ -51,7 +60,8 @@ namespace NzbDrone.Core.Download
                 Id = downloadClient.Definition.Id,
                 Name = downloadClient.Definition.Name,
                 RemoveCompletedDownloads = downloadClient.Definition is DownloadClientDefinition { RemoveCompletedDownloads: true },
-                HasPostImportCategory = hasPostImportCategory
+                HasPostImportCategory = hasPostImportCategory,
+                Category = (downloadClient.Definition?.Settings as IHasGameCategory)?.GameCategory
             };
         }
     }

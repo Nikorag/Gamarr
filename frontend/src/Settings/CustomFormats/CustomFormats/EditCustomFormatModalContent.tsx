@@ -67,7 +67,7 @@ function EditCustomFormatModalContent({
   const [isImportCustomFormatModalOpen, setIsImportCustomFormatModalOpen] =
     useState(false);
 
-  const { name, includeCustomFormatWhenRenaming } = item;
+  const { name } = item;
   const wasSaving = usePrevious(isSaving);
 
   const handleAddSpecificationPress = useCallback(() => {
@@ -146,22 +146,6 @@ function EditCustomFormatModalContent({
                     type={inputTypes.TEXT}
                     name="name"
                     {...name}
-                    onChange={handleInputChange}
-                  />
-                </FormGroup>
-
-                <FormGroup>
-                  <FormLabel>
-                    {translate('IncludeCustomFormatWhenRenaming')}
-                  </FormLabel>
-
-                  <FormInputGroup
-                    type={inputTypes.CHECK}
-                    name="includeCustomFormatWhenRenaming"
-                    helpText={translate(
-                      'IncludeCustomFormatWhenRenamingHelpText'
-                    )}
-                    {...includeCustomFormatWhenRenaming}
                     onChange={handleInputChange}
                   />
                 </FormGroup>

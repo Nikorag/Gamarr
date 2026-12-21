@@ -16,7 +16,7 @@ namespace NzbDrone.Core.Download.Clients.UTorrent
         }
     }
 
-    public class UTorrentSettings : DownloadClientSettingsBase<UTorrentSettings>
+    public class UTorrentSettings : DownloadClientSettingsBase<UTorrentSettings>, IHasGameCategory
     {
         private static readonly UTorrentSettingsValidator Validator = new();
 

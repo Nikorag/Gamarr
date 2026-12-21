@@ -28,6 +28,7 @@ namespace NzbDrone.Core.Test.Download.CompletedDownloadServiceTests
                                                     .With(h => h.OutputPath = new OsPath(@"C:\DropFolder\MyDownload".AsOsAgnostic()))
                                                     .With(h => h.Title = "Super Mario 64 (USA) [N64]")
                                                     .With(h => h.Category = "gamarr")
+                                                    .With(h => h.DownloadClientInfo = new DownloadClientItemClientInfo { Id = 1, Name = "qBittorrent", Category = "gamarr" })
                                                     .Build();
 
             _trackedDownload = Builder<TrackedDownload>.CreateNew()
@@ -98,6 +99,33 @@ namespace NzbDrone.Core.Test.Download.CompletedDownloadServiceTests
             Subject.Check(_trackedDownload);
 
             _trackedDownload.State.Should().Be(TrackedDownloadState.ImportPending);
+        }
+
+        [Test]
+        public void should_skip_a_download_in_another_applications_category()
+        {
+            // Gamarr's category left empty: the client lists every download, including Sonarr's.
+            GivenNotGrabbed(100);
+            _trackedDownload.DownloadItem.DownloadClientInfo.Category = null;
+            _trackedDownload.DownloadItem.Category = "tv-sonarr";
+
+            Subject.Check(_trackedDownload);
+
+            AssertNotReadyToImport();
+            _trackedDownload.State.Should().Be(TrackedDownloadState.Downloading);
+            _trackedDownload.Status.Should().Be(TrackedDownloadStatus.Warning);
+        }
+
+        [Test]
+        public void should_skip_a_download_whose_category_differs_from_gamarrs()
+        {
+            GivenNotGrabbed(100);
+            _trackedDownload.DownloadItem.Category = "radarr";
+
+            Subject.Check(_trackedDownload);
+
+            AssertNotReadyToImport();
+            _trackedDownload.Status.Should().Be(TrackedDownloadStatus.Warning);
         }
 
         [Test]

@@ -30,8 +30,10 @@ namespace NzbDrone.Core.Download
 
         private void RemoveCompletedDownloads()
         {
+            // Never remove a download Gamarr did not grab, even one it imported from its category.
             var trackedDownloads = _trackedDownloadService.GetTrackedDownloads()
                                                           .Where(t => !t.DownloadItem.Removed && t.DownloadItem.CanBeRemoved && t.State == TrackedDownloadState.Imported)
+                                                          .Where(t => t.RemoteGame?.GameRequested == true)
                                                           .ToList();
 
             foreach (var trackedDownload in trackedDownloads)

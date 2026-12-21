@@ -22,7 +22,7 @@ namespace NzbDrone.Core.Download.Clients.NzbVortex
         }
     }
 
-    public class NzbVortexSettings : DownloadClientSettingsBase<NzbVortexSettings>
+    public class NzbVortexSettings : DownloadClientSettingsBase<NzbVortexSettings>, IHasGameCategory
     {
         private static readonly NzbVortexSettingsValidator Validator = new();
 

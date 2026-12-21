@@ -153,33 +153,6 @@ function UISettings() {
             validationErrors={validationErrors}
             validationWarnings={validationWarnings}
           >
-            <FieldSet legend={translate('Calendar')}>
-              <FormGroup>
-                <FormLabel>{translate('FirstDayOfWeek')}</FormLabel>
-
-                <FormInputGroup
-                  type={inputTypes.SELECT}
-                  name="firstDayOfWeek"
-                  values={firstDayOfWeekOptions}
-                  onChange={handleInputChange}
-                  {...settings.firstDayOfWeek}
-                />
-              </FormGroup>
-
-              <FormGroup>
-                <FormLabel>{translate('WeekColumnHeader')}</FormLabel>
-
-                <FormInputGroup
-                  type={inputTypes.SELECT}
-                  name="calendarWeekColumnHeader"
-                  values={weekColumnOptions}
-                  helpText={translate('WeekColumnHeaderHelpText')}
-                  onChange={handleInputChange}
-                  {...settings.calendarWeekColumnHeader}
-                />
-              </FormGroup>
-            </FieldSet>
-
             <FieldSet legend={translate('Dates')}>
               <FormGroup>
                 <FormLabel>{translate('ShortDateFormat')}</FormLabel>

@@ -25,7 +25,7 @@ namespace NzbDrone.Core.Download.Clients.DownloadStation
         }
     }
 
-    public class DownloadStationSettings : DownloadClientSettingsBase<DownloadStationSettings>
+    public class DownloadStationSettings : DownloadClientSettingsBase<DownloadStationSettings>, IHasGameCategory
     {
         private static readonly DownloadStationSettingsValidator Validator = new();
 

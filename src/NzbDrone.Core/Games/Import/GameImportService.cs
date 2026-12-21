@@ -684,6 +684,13 @@ namespace NzbDrone.Core.Games.Import
                 return new ArchivePlan { Problem = $"{name} was not imported: {inspection.Problem}" };
             }
 
+            // On romset platforms (arcade, Neo Geo) the archive is the game: emulators load the set as it is, and its
+            // contents are not separate ROMs. It is kept whole whatever the archive setting.
+            if (platform.FileExtensions.Contains(Path.GetExtension(archive), StringComparer.OrdinalIgnoreCase))
+            {
+                return new ArchivePlan { Keep = true, Inspection = inspection };
+            }
+
             var gameEntries = inspection.Entries.Where(e => GameFileSets.IsGameFile(platform, e.Path)).ToList();
             var loadable = platform.ArchiveExtensions.Contains(Path.GetExtension(archive), StringComparer.OrdinalIgnoreCase);
 

@@ -8,6 +8,7 @@ export interface AddGameDefaults {
   variantMonitoring: VariantMonitoring;
   preferredRegions: Region[];
   tags: number[];
+  searchOnAdd: boolean;
 }
 
 const STORAGE_KEY = 'gamarr.addGameDefaults';
@@ -19,6 +20,7 @@ const initialDefaults: AddGameDefaults = {
   variantMonitoring: 'bestOnly',
   preferredRegions: ['usa', 'europe', 'world', 'japan'],
   tags: [],
+  searchOnAdd: false,
 };
 
 function load(): AddGameDefaults {

@@ -14,6 +14,7 @@ using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.GameMetadata;
 using NzbDrone.Core.Games.Commands;
 using NzbDrone.Core.Games.Import;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Platforms;
 using NzbDrone.Core.Profiles.Qualities;
@@ -52,6 +53,7 @@ namespace NzbDrone.Core.Games.LibraryScan
         private readonly IRootFolderService _rootFolderService;
         private readonly IQualityProfileService _qualityProfileService;
         private readonly IManageCommandQueue _commandQueueManager;
+        private readonly IGameReleaseParser _releaseParser;
         private readonly ICached<LibraryScanReport> _reports;
         private readonly Logger _logger;
 
@@ -66,6 +68,7 @@ namespace NzbDrone.Core.Games.LibraryScan
                                   IRootFolderService rootFolderService,
                                   IQualityProfileService qualityProfileService,
                                   IManageCommandQueue commandQueueManager,
+                                  IGameReleaseParser releaseParser,
                                   ICacheManager cacheManager,
                                   Logger logger)
         {
@@ -80,6 +83,7 @@ namespace NzbDrone.Core.Games.LibraryScan
             _rootFolderService = rootFolderService;
             _qualityProfileService = qualityProfileService;
             _commandQueueManager = commandQueueManager;
+            _releaseParser = releaseParser;
             _reports = cacheManager.GetCache<LibraryScanReport>(GetType(), "reports");
             _logger = logger;
         }
@@ -211,19 +215,13 @@ namespace NzbDrone.Core.Games.LibraryScan
 
                 release = result.PlatformReleases.Single();
             }
-            else if (release.Path.IsNotNullOrWhiteSpace() && !release.Path.PathEquals(candidate.Path))
+            else if (release.Path.IsNotNullOrWhiteSpace() && !release.Path.PathEquals(candidate.PlatformFolder))
             {
                 throw new NzbDroneClientException(HttpStatusCode.Conflict, "{0} is already in the library on {1}, in {2}", candidate.Title, candidate.PlatformId, release.Path);
             }
 
-            release.Path = candidate.Path;
-
-            if (candidate.FileSets.Any())
-            {
-                release.Status = GameStatus.Available;
-            }
-
-            _platformReleaseService.Update(release);
+            // The platform folder, as for downloaded games: RomM, later downloads and the file paths all expect it.
+            release.Path = candidate.PlatformFolder;
 
             var existingPaths = _gameFileRepository.GetByPlatformReleaseId(release.Id).Select(f => f.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -238,12 +236,21 @@ namespace NzbDrone.Core.Games.LibraryScan
                     Regions = fileSet.Regions,
                     Revision = fileSet.Revision,
                     Flags = fileSet.Flags,
+                    Quality = RomQualityParser.Parse(_releaseParser.Parse(fileSet.Name), release.PlatformId),
                     ReleaseName = fileSet.Name,
-                    OriginalFilePath = Path.Combine(candidate.Path, fileSet.RelativePath),
+                    OriginalFilePath = Path.Combine(candidate.PlatformFolder, fileSet.RelativePath),
                     Verification = VerificationStatus.NotChecked,
                     DateAdded = DateTime.UtcNow
                 });
             }
+
+            // Only once its files are saved, so a failed import never leaves a release "available" with no files.
+            if (candidate.FileSets.Any())
+            {
+                release.Status = GameStatus.Available;
+            }
+
+            _platformReleaseService.Update(release);
 
             candidate.Status = LibraryScanCandidateStatus.Imported;
             candidate.GameId = release.GameId;
@@ -362,8 +369,9 @@ namespace NzbDrone.Core.Games.LibraryScan
                     PlatformId = platform.Id,
                     Title = parsed.Title,
                     Path = gameFolder,
+                    PlatformFolder = platformFolder,
                     IsGameFolder = true,
-                    FileSets = BuildFileSets(gameFolder, files)
+                    FileSets = BuildFileSets(platformFolder, files)
                 });
             }
 
@@ -385,6 +393,7 @@ namespace NzbDrone.Core.Games.LibraryScan
                     PlatformId = platform.Id,
                     Title = title,
                     Path = platformFolder,
+                    PlatformFolder = platformFolder,
                     IsGameFolder = false,
                     FileSets = BuildFileSets(platformFolder, group.ToList())
                 });
@@ -420,7 +429,7 @@ namespace NzbDrone.Core.Games.LibraryScan
         private void Match(LibraryScanCandidate candidate, LibraryIndex library)
         {
             var cleanTitle = GameTitleNormalizer.Clean(candidate.Title);
-            var existingRelease = library.FindRelease(candidate.PlatformId, candidate.Path, candidate.FileSets.Select(f => f.RelativePath), cleanTitle, candidate.IsGameFolder);
+            var existingRelease = library.FindRelease(candidate.PlatformId, candidate.PlatformFolder, candidate.FileSets.Select(f => f.RelativePath), cleanTitle);
 
             if (existingRelease != null)
             {
@@ -515,13 +524,14 @@ namespace NzbDrone.Core.Games.LibraryScan
 
             // In the library already when a release on this platform holds these files, or (for a game's own
             // folder) lives in it, or has no files yet but is the same game by title.
-            public PlatformRelease FindRelease(string platformId, string path, IEnumerable<string> relativePaths, string cleanTitle, bool isGameFolder)
+            // A release in the same platform folder that already owns one of these files, else one of a game with this title.
+            public PlatformRelease FindRelease(string platformId, string platformFolder, IEnumerable<string> relativePaths, string cleanTitle)
             {
                 var onPlatform = _releases.Where(r => r.PlatformId == platformId).ToList();
                 var paths = relativePaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-                return onPlatform.FirstOrDefault(r => r.Path.IsNotNullOrWhiteSpace() && r.Path.PathEquals(path) &&
-                                                      (isGameFolder || _filesByRelease[r.Id].Any(f => paths.Contains(f.RelativePath)))) ??
+                return onPlatform.FirstOrDefault(r => r.Path.IsNotNullOrWhiteSpace() && r.Path.PathEquals(platformFolder) &&
+                                                      _filesByRelease[r.Id].Any(f => paths.Contains(f.RelativePath) || f.Parts.Any(p => paths.Contains(p.RelativePath)))) ??
                        onPlatform.FirstOrDefault(r => _games.TryGetValue(r.GameId, out var game) &&
                                                       (game.CleanTitle == cleanTitle || game.AlternativeTitles.Any(t => t.CleanTitle == cleanTitle)));
             }

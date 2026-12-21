@@ -148,7 +148,8 @@ Notes:
 - [x] "Open in RomM" links on the Files view, found by platform folder and file name
 
 ## Phase 1E: Production readiness
-Split into 1E-1 (deployment, dependencies, tests), 1E-2 (UI redesign, dashboard) and 1E-3 (documentation, screenshots).
+Split into 1E-1 (deployment, dependencies, tests), 1E-2 (functional gaps; the redesign was dropped) and 1E-3
+(documentation, screenshots, phase 2 design).
 
 ### 1E-1: Deployment and tests
 - [x] Multi-stage, multi-arch Dockerfile (amd64/arm64), non-root, /config, /roms and /downloads volumes, health check
@@ -193,8 +194,32 @@ dashboard are dropped; only functional gaps are filled, using Sonarr's own compo
         stops/deletes the nzbdrone service or deletes ProgramData\NzbDrone\bin
       - browser errors went to Sonarr's Sentry by default; now only to a DSN set with GAMARR_SENTRY_DSN. The unused
         Piwik script is removed
-- [ ] Not verified here: the Windows installer, macOS bundle and Debian script need Windows, a Mac release build and
-      Debian; they are exercised by CI packaging (Windows/macOS) or by hand (Debian)
+- [ ] Not verified: the Windows installer, macOS bundle and Debian script. No workflow calls the package action yet,
+      so CI builds and tests the code and Docker images but not installers; they need Windows, a Mac and Debian
 
-### 1E-3: Documentation
-- [ ] Documentation set and screenshots
+### 1E-3: Documentation and phase 2 design
+- [x] Documentation set under docs/: installation, Docker, Kubernetes, configuration, getting started, settings,
+      library organisation, EmuDeck, RomM, metadata providers, indexers, download clients, supported providers,
+      health checks, troubleshooting, API, architecture, development, roadmap; README and CONTRIBUTING rewritten
+- [x] Every help link the app shows (health checks, settings, troubleshooting, supported providers) resolves to an
+      anchor in those pages
+- [x] Screenshots in docs/images from a sample library: factual metadata from a local stand-in for TheGamesDB, no
+      artwork and no ROMs (the files are placeholders)
+- [x] Phase 2 design (docs/design/phase-2-source-providers.md, ADR 0010, status proposed): source provider interface,
+      direct downloads, optional browser worker, candidate assessment. Nothing of phase 2 is built
+- [x] Root files: Sonarr's CLA removed, SECURITY.md uses GitHub private vulnerability reporting, package.json points
+      at Nikorag/gamarr; build and Docker workflows use the same 10.0.0.N version
+- [x] Bugs found while writing the docs and screenshots, each with tests:
+      - Library Scan import failed with a database error (imported files had no quality) and left the release marked
+        available with no files; files now get a quality from their names and the status is set after they are saved
+      - games found in their own folder by Library Scan were recorded at the game folder, not the platform folder, so
+        RomM links and later downloads used the wrong folder
+      - zipped arcade and Neo Geo romsets were extracted (or refused) instead of kept whole
+      - downloads Gamarr didn't grab could be imported from any category when Gamarr's was blank, and imported ones
+        were removed from the client; now only Gamarr's own category is imported and only Gamarr's grabs are removed
+      - Add Game's search on add did nothing; it now has Sonarr's "start search" checkbox and searches
+      - platform folder overrides were stored but could not be set; Settings > Media Management > Platform Folders
+      - controls that did nothing removed: maximum single episode age (indexers), calendar options (UI), include custom
+        format when renaming
+      - TV wording and Sonarr's name left in help texts, health messages, settings summaries, startup and update
+        messages; PostgreSQL databases default to gamarr-main / gamarr-log instead of Sonarr's names

@@ -1,5 +1,5 @@
-using NzbDrone.Common;
 using System.Collections.Generic;
+using NzbDrone.Common;
 using NzbDrone.Common.Reflection;
 using NzbDrone.Core.ThingiProvider;
 using Sonarr.Http.ClientSchema;

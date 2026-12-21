@@ -75,6 +75,24 @@
   composes: modalFooter from '~Components/Modal/ModalFooter.css';
 }
 
+.searchLabelContainer {
+  display: flex;
+  align-items: center;
+  margin-right: auto;
+}
+
+.searchLabel {
+  margin-right: 8px;
+  white-space: nowrap;
+  font-weight: normal;
+}
+
+.searchInputContainer {
+  composes: container from '~Components/Form/CheckInput.css';
+
+  margin-bottom: 0;
+}
+
 @media only screen and (max-width: $breakpointSmall) {
   .modalFooter {
     display: block;

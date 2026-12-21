@@ -15,6 +15,9 @@ namespace NzbDrone.Core.Platforms
     public interface IPlatformRegistry
     {
         IReadOnlyList<PlatformDefinition> All();
+
+        // The platform as shipped, without the user's folder overrides.
+        PlatformDefinition FindBuiltIn(string platformId);
         PlatformDefinition Get(string platformId);
         PlatformDefinition Find(string platformId);
 
@@ -48,6 +51,11 @@ namespace NzbDrone.Core.Platforms
         public IReadOnlyList<PlatformDefinition> All()
         {
             return GetIndex().Platforms;
+        }
+
+        public PlatformDefinition FindBuiltIn(string platformId)
+        {
+            return BuiltIn.Value.FirstOrDefault(p => p.Id.Equals(platformId, StringComparison.OrdinalIgnoreCase));
         }
 
         public PlatformDefinition Get(string platformId)

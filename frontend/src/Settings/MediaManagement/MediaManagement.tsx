@@ -23,6 +23,7 @@ import createSettingsSectionSelector from 'Store/Selectors/createSettingsSection
 import useIsWindows from 'System/useIsWindows';
 import { InputChanged } from 'typings/inputs';
 import translate from 'Utilities/String/translate';
+import PlatformFolders from './PlatformFolders/PlatformFolders';
 import AddRootFolder from './RootFolder/AddRootFolder';
 
 const SECTION = 'mediaManagement';
@@ -332,6 +333,10 @@ function MediaManagement() {
         <FieldSet legend={translate('RootFolders')}>
           <RootFolders />
           <AddRootFolder />
+        </FieldSet>
+
+        <FieldSet legend={translate('PlatformFolders')}>
+          <PlatformFolders />
         </FieldSet>
       </PageContentBody>
     </PageContent>

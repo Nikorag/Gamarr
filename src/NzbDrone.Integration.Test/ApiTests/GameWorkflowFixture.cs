@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using FluentAssertions;
 using Gamarr.Api.V1.Games;
@@ -13,6 +14,7 @@ using NUnit.Framework;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Games.Import;
+using NzbDrone.Core.Games.LibraryScan;
 using NzbDrone.Integration.Test.Client;
 using NzbDrone.Integration.Test.Stubs;
 using NzbDrone.Test.Common.Categories;
@@ -37,6 +39,11 @@ namespace NzbDrone.Integration.Test.ApiTests
         private const string ReleaseTitle = "Gamarr Test Cart (World) [SMS]";
         private const string ReleaseGuid = "gamarr-test-cart-world-sms";
         private const string RomFileName = "Gamarr Test Cart (World).sms";
+
+        // A second made-up game, already on disk, for the existing-library scan.
+        private const string ScanGameTitle = "Gamarr Scan Cart";
+        private const string ScanTheGamesDbId = "990002";
+        private const string ScanRomFileName = "Gamarr Scan Cart (Europe).sms";
 
         // Blackhole downloads only count as finished once they have been unchanged for this long.
         private static readonly TimeSpan BlackholeGracePeriod = TimeSpan.FromSeconds(30);
@@ -210,6 +217,51 @@ namespace NzbDrone.Integration.Test.ApiTests
             TestContext.Progress.WriteLine($"Gamarr workflow completed in {stopwatch.Elapsed.TotalSeconds:0.0}s");
         }
 
+        [Test]
+        public void should_import_an_existing_collection_found_by_a_library_scan()
+        {
+            ConfigureTheGamesDb();
+
+            // An existing EmuDeck-style collection: one cartridge in the Master System folder.
+            var rootFolderPath = GetTempDirectory("ExistingLibrary");
+            var romFolder = Path.Combine(rootFolderPath, "mastersystem");
+            Directory.CreateDirectory(romFolder);
+            File.WriteAllBytes(Path.Combine(romFolder, ScanRomFileName), BuildRom());
+            RootFolders.Post(new RootFolderResource { Path = rootFolderPath, Layout = LibraryLayout.EmuDeck });
+
+            Commands.PostAndWait(new LibraryScanCommand { RootFolderPath = rootFolderPath });
+
+            var reportRequest = new RestRequest("libraryscan");
+            reportRequest.AddQueryParameter("rootFolderPath", rootFolderPath);
+            var reportResponse = RestClientV1.Execute(reportRequest);
+            reportResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+
+            using var report = JsonDocument.Parse(reportResponse.Content);
+            var candidate = report.RootElement.GetProperty("candidates").EnumerateArray().Should().ContainSingle().Subject;
+            candidate.GetProperty("title").GetString().Should().Be(ScanGameTitle);
+            candidate.GetProperty("platformId").GetString().Should().Be(PlatformId);
+            candidate.GetProperty("status").GetString().Should().BeEquivalentTo("matched");
+            candidate.GetProperty("match").GetProperty("sourceId").GetString().Should().Be(ScanTheGamesDbId);
+
+            // Import it: the game is added on the Master System with the file already in place.
+            Commands.PostAndWait(new LibraryImportCommand
+            {
+                RootFolderPath = rootFolderPath,
+                QualityProfileId = QualityProfiles.All().First().Id,
+                Items = new List<LibraryImportItem> { new() { CandidateId = candidate.GetProperty("id").GetString() } }
+            });
+
+            var game = Games.All().Should().ContainSingle(g => g.Title == ScanGameTitle).Subject;
+            var release = game.PlatformReleases.Should().ContainSingle().Subject;
+            release.PlatformId.Should().Be(PlatformId);
+            release.Status.Should().Be(GameStatus.Available);
+            release.FileCount.Should().Be(1);
+            release.Path.Should().Be(romFolder);
+
+            // The file stays where it is: scanning never moves an existing collection.
+            File.Exists(Path.Combine(romFolder, ScanRomFileName)).Should().BeTrue();
+        }
+
         private void ConfigureTheGamesDb()
         {
             var source = MetadataSources.All().FirstOrDefault(s => s.Implementation == "TheGamesDb") ??
@@ -305,9 +357,17 @@ namespace NzbDrone.Integration.Test.ApiTests
             switch (path)
             {
                 case "/v1.1/Games/ByGameName":
-                    return Json(request.QueryString["name"]?.Contains("Gamarr", StringComparison.OrdinalIgnoreCase) == true ? GamesJson() : EmptyGamesJson());
+                    var name = request.QueryString["name"] ?? string.Empty;
+
+                    if (name.Contains("Scan", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Json(ScanGameJson());
+                    }
+
+                    return Json(name.Contains("Gamarr", StringComparison.OrdinalIgnoreCase) ? GamesJson() : EmptyGamesJson());
                 case "/v1/Games/ByGameID":
-                    return Json(request.QueryString["id"] == TheGamesDbId ? GamesJson() : EmptyGamesJson());
+                    var id = request.QueryString["id"];
+                    return Json(id == TheGamesDbId ? GamesJson() : id == ScanTheGamesDbId ? ScanGameJson() : EmptyGamesJson());
                 case "/v1/Platforms/ByPlatformID":
                     return Json("{\"code\":200,\"status\":\"Success\",\"data\":{\"count\":1,\"platforms\":{\"35\":{\"id\":35,\"name\":\"Sega Master System\",\"alias\":\"sega-master-system\"}}}}");
                 case "/v1/Developers":
@@ -327,6 +387,15 @@ namespace NzbDrone.Integration.Test.ApiTests
                    $"\"id\":{TheGamesDbId},\"game_title\":\"{GameTitle}\",\"release_date\":\"2026-01-15\",\"platform\":{TheGamesDbMasterSystem}," +
                    "\"players\":1,\"overview\":\"A made-up homebrew cartridge used by Gamarr's integration tests.\"," +
                    "\"developers\":[9001],\"publishers\":[9002],\"genres\":[1],\"alternates\":[\"Gamarr Test Cartridge\"]" +
+                   "}]},\"include\":{}}";
+        }
+
+        private static string ScanGameJson()
+        {
+            return "{\"code\":200,\"status\":\"Success\",\"data\":{\"count\":1,\"games\":[{" +
+                   $"\"id\":{ScanTheGamesDbId},\"game_title\":\"{ScanGameTitle}\",\"release_date\":\"2026-02-01\",\"platform\":{TheGamesDbMasterSystem}," +
+                   "\"players\":1,\"overview\":\"A made-up homebrew cartridge found by Gamarr's library scan test.\"," +
+                   "\"developers\":[9001],\"publishers\":[9002],\"genres\":[1],\"alternates\":[]" +
                    "}]},\"include\":{}}";
         }
 

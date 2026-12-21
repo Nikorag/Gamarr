@@ -90,6 +90,28 @@ export function usePlatforms() {
   });
 }
 
+export interface PlatformFolders {
+  emuDeckFolder: string;
+  romMSlug: string;
+}
+
+// Folder name overrides for the EmuDeck and RomM layouts; a blank name returns to the built-in one.
+export function useSetPlatformFolders(platformId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation<Platform, Error, PlatformFolders>({
+    mutationFn: (folders) =>
+      request<Platform, PlatformFolders>(
+        `${PLATFORMS_KEY}/${platformId}/folders`,
+        'PUT',
+        folders
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [PLATFORMS_KEY] });
+    },
+  });
+}
+
 export function useGameLookup(term: string) {
   return useQuery<GameLookup[], Error>({
     queryKey: [`${GAMES_KEY}/lookup`, term],

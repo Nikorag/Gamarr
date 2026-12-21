@@ -20,7 +20,7 @@ namespace NzbDrone.Core.Download.Clients.Nzbget
         }
     }
 
-    public class NzbgetSettings : DownloadClientSettingsBase<NzbgetSettings>
+    public class NzbgetSettings : DownloadClientSettingsBase<NzbgetSettings>, IHasGameCategory
     {
         private static readonly NzbgetSettingsValidator Validator = new();
 

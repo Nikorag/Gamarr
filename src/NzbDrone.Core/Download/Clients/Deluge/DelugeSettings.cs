@@ -16,7 +16,7 @@ namespace NzbDrone.Core.Download.Clients.Deluge
         }
     }
 
-    public class DelugeSettings : DownloadClientSettingsBase<DelugeSettings>
+    public class DelugeSettings : DownloadClientSettingsBase<DelugeSettings>, IHasGameCategory
     {
         private static readonly DelugeSettingsValidator Validator = new();
 
