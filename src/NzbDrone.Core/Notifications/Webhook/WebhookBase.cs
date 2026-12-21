@@ -64,6 +64,27 @@ namespace NzbDrone.Core.Notifications.Webhook
             };
         }
 
+        protected WebhookImportPayload BuildOnImport(ImportMessage message)
+        {
+            var basePath = message.PlatformRelease?.Path;
+
+            return new WebhookImportPayload
+            {
+                EventType = WebhookEventType.Import,
+                InstanceName = _configFileProvider.InstanceName,
+                ApplicationUrl = _configService.ApplicationUrl,
+                Game = GetGame(message.Game),
+                PlatformRelease = GetPlatformRelease(message.PlatformRelease),
+                GameFile = new WebhookGameFile(message.GameFile, basePath),
+                IsUpgrade = message.IsUpgrade,
+                ReplacedFiles = message.ReplacedFiles.Select(f => new WebhookGameFile(f, basePath)).ToList(),
+                DownloadClient = message.DownloadClientInfo?.Name,
+                DownloadClientType = message.DownloadClientInfo?.Type,
+                DownloadId = message.DownloadId,
+                SourcePath = message.SourcePath
+            };
+        }
+
         protected WebhookGameDeletePayload BuildOnGameDelete(GameDeleteMessage deleteMessage)
         {
             return new WebhookGameDeletePayload

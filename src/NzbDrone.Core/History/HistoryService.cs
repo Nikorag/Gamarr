@@ -6,6 +6,7 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Import;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Parser.Model;
 
@@ -31,7 +32,9 @@ namespace NzbDrone.Core.History
                                   IHandle<DownloadFailedEvent>,
                                   IHandle<DownloadIgnoredEvent>,
                                   IHandle<GameDeletedEvent>,
-                                  IHandle<PlatformReleaseDeletedEvent>
+                                  IHandle<PlatformReleaseDeletedEvent>,
+                                  IHandle<GameImportedEvent>,
+                                  IHandle<GameFileDeletedEvent>
     {
         private readonly IHistoryRepository _historyRepository;
         private readonly Logger _logger;
@@ -151,6 +154,52 @@ namespace NzbDrone.Core.History
             {
                 history.Data.Add("torrentInfoHash", torrentRelease.InfoHash);
             }
+
+            _historyRepository.Insert(history);
+        }
+
+        public void Handle(GameImportedEvent message)
+        {
+            var file = message.GameFile;
+            var history = new GameHistory
+            {
+                EventType = GameHistoryEventType.DownloadFolderImported,
+                Date = DateTime.UtcNow,
+                Quality = file.Quality,
+                SourceTitle = file.ReleaseName,
+                GameId = file.GameId,
+                PlatformReleaseId = file.PlatformReleaseId,
+                DownloadId = message.DownloadId,
+                Languages = file.Languages
+            };
+
+            history.Data.Add("droppedPath", file.OriginalFilePath);
+            history.Data.Add("importedPath", System.IO.Path.Combine(message.PlatformRelease.Path ?? string.Empty, file.RelativePath));
+            history.Data.Add("downloadClient", message.DownloadClientInfo?.Type);
+            history.Data.Add("downloadClientName", message.DownloadClientInfo?.Name);
+            history.Data.Add("releaseGroup", file.ReleaseGroup);
+            history.Data.Add("size", file.Size.ToString());
+            history.Data.Add("isUpgrade", message.IsUpgrade.ToString());
+
+            _historyRepository.Insert(history);
+        }
+
+        public void Handle(GameFileDeletedEvent message)
+        {
+            var file = message.GameFile;
+            var history = new GameHistory
+            {
+                EventType = GameHistoryEventType.GameFileDeleted,
+                Date = DateTime.UtcNow,
+                Quality = file.Quality,
+                SourceTitle = file.ReleaseName ?? file.RelativePath,
+                GameId = file.GameId,
+                PlatformReleaseId = file.PlatformReleaseId,
+                Languages = file.Languages
+            };
+
+            history.Data.Add("reason", message.Reason.ToString());
+            history.Data.Add("size", file.Size.ToString());
 
             _historyRepository.Insert(history);
         }

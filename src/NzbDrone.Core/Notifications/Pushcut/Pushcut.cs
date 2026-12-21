@@ -41,6 +41,11 @@ namespace NzbDrone.Core.Notifications.Pushcut
             _proxy.SendNotification(GAME_ADDED_TITLE, $"{gameAddMessage.Game.Title} added to library", GetPosterUrl(gameAddMessage.Game), GetLinks(gameAddMessage.Game), Settings);
         }
 
+        public override void OnImport(ImportMessage gameAddMessage)
+        {
+            _proxy.SendNotification(ImportTitle(gameAddMessage, false), gameAddMessage.Message, GetPosterUrl(gameAddMessage.Game), GetLinks(gameAddMessage.Game), Settings);
+        }
+
         public override void OnGameDelete(GameDeleteMessage deleteMessage)
         {
             _proxy.SendNotification(GAME_DELETED_TITLE, deleteMessage.Message, GetPosterUrl(deleteMessage.Game), GetLinks(deleteMessage.Game), Settings);

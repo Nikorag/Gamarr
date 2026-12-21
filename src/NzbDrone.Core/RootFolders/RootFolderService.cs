@@ -8,6 +8,7 @@ using NzbDrone.Common.Cache;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Import;
 
 namespace NzbDrone.Core.RootFolders
 {
@@ -16,6 +17,7 @@ namespace NzbDrone.Core.RootFolders
         List<RootFolder> All();
         List<RootFolder> AllWithUnmappedFolders();
         RootFolder Add(RootFolder rootDir);
+        RootFolder UpdateLayout(RootFolder rootFolder);
         void Remove(int id);
         RootFolder Get(int id, bool timeout);
         string GetBestRootFolderPath(string path);
@@ -121,6 +123,21 @@ namespace NzbDrone.Core.RootFolders
             _cache.Clear();
 
             return rootFolder;
+        }
+
+        // Only the layout can change: moving a root folder means adding the new one. Files already in the library
+        // stay where they are; the layout applies to games imported from now on.
+        public RootFolder UpdateLayout(RootFolder rootFolder)
+        {
+            var existing = _rootFolderRepository.Get(rootFolder.Id);
+
+            existing.Layout = rootFolder.Layout;
+            existing.CustomPlatformFolder = rootFolder.Layout == LibraryLayout.Custom ? rootFolder.CustomPlatformFolder : null;
+
+            _rootFolderRepository.SetFields(existing, r => r.Layout, r => r.CustomPlatformFolder);
+            _cache.Clear();
+
+            return Get(existing.Id, true);
         }
 
         public void Remove(int id)

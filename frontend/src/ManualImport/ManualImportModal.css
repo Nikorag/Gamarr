@@ -1,0 +1,37 @@
+.sourcePath {
+  margin-bottom: 15px;
+  color: var(--helpTextColor);
+  word-break: break-all;
+  font-family: $monoSpaceFontFamily;
+}
+
+.select {
+  composes: cell from '~Components/Table/Cells/TableRowCell.css';
+
+  width: 40px;
+}
+
+.details {
+  color: var(--helpTextColor);
+  word-break: break-all;
+  font-size: $smallFontSize;
+}
+
+.problems {
+  margin: 0;
+  padding-left: 15px;
+  color: var(--dangerColor);
+}
+
+.ignored {
+  margin-top: 15px;
+  color: var(--helpTextColor);
+  word-break: break-all;
+  font-size: $smallFontSize;
+}
+
+.replaces {
+  margin-top: 4px;
+  color: var(--warningColor);
+  font-size: $smallFontSize;
+}

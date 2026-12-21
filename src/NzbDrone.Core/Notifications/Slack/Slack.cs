@@ -54,6 +54,21 @@ namespace NzbDrone.Core.Notifications.Slack
             _proxy.SendPayload(payload, Settings);
         }
 
+        public override void OnImport(ImportMessage message)
+        {
+            var attachments = new List<Attachment>
+            {
+                new()
+                {
+                    Title = message.Message,
+                }
+            };
+
+            var payload = CreatePayload(ImportTitle(message, false), attachments);
+
+            _proxy.SendPayload(payload, Settings);
+        }
+
         public override void OnGameDelete(GameDeleteMessage deleteMessage)
         {
             var attachments = new List<Attachment>

@@ -26,6 +26,11 @@ namespace NzbDrone.Core.Notifications.Prowl
             _prowlProxy.SendNotification(GAME_ADDED_TITLE, message.Message, Settings);
         }
 
+        public override void OnImport(ImportMessage message)
+        {
+            _prowlProxy.SendNotification(ImportTitle(message, false), message.Message, Settings);
+        }
+
         public override void OnGameDelete(GameDeleteMessage deleteMessage)
         {
             _prowlProxy.SendNotification(GAME_DELETED_TITLE, deleteMessage.Message, Settings);

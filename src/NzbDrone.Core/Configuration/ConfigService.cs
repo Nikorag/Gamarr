@@ -6,6 +6,7 @@ using NLog;
 using NzbDrone.Common.EnsureThat;
 using NzbDrone.Common.Http.Proxy;
 using NzbDrone.Core.Configuration.Events;
+using NzbDrone.Core.Games.Import;
 using NzbDrone.Core.Languages;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Events;
@@ -221,6 +222,13 @@ namespace NzbDrone.Core.Configuration
             get { return GetValueInt("MinimumFreeSpaceWhenImporting", 100); }
 
             set { SetValue("MinimumFreeSpaceWhenImporting", value); }
+        }
+
+        public ArchiveHandling ArchiveHandling
+        {
+            get { return GetValueEnum("ArchiveHandling", ArchiveHandling.Auto); }
+
+            set { SetValue("ArchiveHandling", value); }
         }
 
         public bool CopyUsingHardlinks

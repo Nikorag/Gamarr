@@ -23,6 +23,8 @@ function NotificationEventItems({
     onGrab,
     onGameAdd,
     onGameDelete,
+    onImport,
+    onUpgrade,
     onHealthIssue,
     onHealthRestored,
     onApplicationUpdate,
@@ -30,6 +32,8 @@ function NotificationEventItems({
     supportsOnGrab,
     supportsOnGameAdd,
     supportsOnGameDelete,
+    supportsOnImport,
+    supportsOnUpgrade,
     supportsOnApplicationUpdate,
     supportsOnManualInteractionRequired,
     supportsOnHealthIssue,
@@ -50,6 +54,28 @@ function NotificationEventItems({
               helpText={translate('OnGrab')}
               isDisabled={!supportsOnGrab.value}
               {...onGrab}
+              onChange={onInputChange}
+            />
+          </div>
+
+          <div>
+            <FormInputGroup
+              type={inputTypes.CHECK}
+              name="onImport"
+              helpText={translate('OnImport')}
+              isDisabled={!supportsOnImport.value}
+              {...onImport}
+              onChange={onInputChange}
+            />
+          </div>
+
+          <div>
+            <FormInputGroup
+              type={inputTypes.CHECK}
+              name="onUpgrade"
+              helpText={translate('OnUpgrade')}
+              isDisabled={!supportsOnUpgrade.value}
+              {...onUpgrade}
               onChange={onInputChange}
             />
           </div>

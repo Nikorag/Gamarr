@@ -1,4 +1,5 @@
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.Games.Import;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Qualities;
 using Sonarr.Http.REST;
@@ -23,6 +24,7 @@ namespace Sonarr.Api.V3.Config
         public bool SkipFreeSpaceCheckWhenImporting { get; set; }
         public int MinimumFreeSpaceWhenImporting { get; set; }
         public bool CopyUsingHardlinks { get; set; }
+        public ArchiveHandling ArchiveHandling { get; set; }
         public bool UseScriptImport { get; set; }
         public string ScriptImportPath { get; set; }
         public bool ImportExtraFiles { get; set; }
@@ -52,6 +54,7 @@ namespace Sonarr.Api.V3.Config
                 SkipFreeSpaceCheckWhenImporting = model.SkipFreeSpaceCheckWhenImporting,
                 MinimumFreeSpaceWhenImporting = model.MinimumFreeSpaceWhenImporting,
                 CopyUsingHardlinks = model.CopyUsingHardlinks,
+                ArchiveHandling = model.ArchiveHandling,
                 UseScriptImport = model.UseScriptImport,
                 ScriptImportPath = model.ScriptImportPath,
                 ImportExtraFiles = model.ImportExtraFiles,

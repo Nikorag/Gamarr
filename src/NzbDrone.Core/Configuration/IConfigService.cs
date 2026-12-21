@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NzbDrone.Common.Http.Proxy;
+using NzbDrone.Core.Games.Import;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Security;
@@ -32,6 +33,7 @@ namespace NzbDrone.Core.Configuration
         bool SkipFreeSpaceCheckWhenImporting { get; set; }
         int MinimumFreeSpaceWhenImporting { get; set; }
         bool CopyUsingHardlinks { get; set; }
+        ArchiveHandling ArchiveHandling { get; set; }
         bool EnableMediaInfo { get; set; }
         bool UseScriptImport { get; set; }
         string ScriptImportPath { get; set; }

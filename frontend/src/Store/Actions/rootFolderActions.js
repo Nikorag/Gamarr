@@ -29,6 +29,7 @@ export const defaultState = {
 export const FETCH_ROOT_FOLDERS = 'rootFolders/fetchRootFolders';
 export const ADD_ROOT_FOLDER = 'rootFolders/addRootFolder';
 export const DELETE_ROOT_FOLDER = 'rootFolders/deleteRootFolder';
+export const UPDATE_ROOT_FOLDER = 'rootFolders/updateRootFolder';
 
 //
 // Action Creators
@@ -36,6 +37,7 @@ export const DELETE_ROOT_FOLDER = 'rootFolders/deleteRootFolder';
 export const fetchRootFolders = createThunk(FETCH_ROOT_FOLDERS);
 export const addRootFolder = createThunk(ADD_ROOT_FOLDER);
 export const deleteRootFolder = createThunk(DELETE_ROOT_FOLDER);
+export const updateRootFolder = createThunk(UPDATE_ROOT_FOLDER);
 
 //
 // Action Handlers
@@ -50,8 +52,49 @@ export const actionHandlers = handleThunks({
     (state) => state.rootFolders
   ),
 
+  // Only the layout of a root folder can change; it applies to games imported from then on.
+  [UPDATE_ROOT_FOLDER]: function(getState, payload, dispatch) {
+    const { id, layout, customPlatformFolder } = payload;
+    const rootFolder = getState().rootFolders.items.find((item) => item.id === id);
+
+    dispatch(set({
+      section,
+      isSaving: true
+    }));
+
+    const promise = createAjaxRequest({
+      url: `/rootFolder/${id}`,
+      method: 'PUT',
+      data: JSON.stringify({ ...rootFolder, layout, customPlatformFolder }),
+      dataType: 'json'
+    }).request;
+
+    promise.done((data) => {
+      dispatch(batchActions([
+        updateItem({
+          section,
+          ...data
+        }),
+
+        set({
+          section,
+          isSaving: false,
+          saveError: null
+        })
+      ]));
+    });
+
+    promise.fail((xhr) => {
+      dispatch(set({
+        section,
+        isSaving: false,
+        saveError: xhr
+      }));
+    });
+  },
+
   [ADD_ROOT_FOLDER]: function(getState, payload, dispatch) {
-    const path = payload.path;
+    const { path, layout = 'emuDeck', customPlatformFolder } = payload;
 
     dispatch(set({
       section,
@@ -61,7 +104,7 @@ export const actionHandlers = handleThunks({
     const promise = createAjaxRequest({
       url: '/rootFolder',
       method: 'POST',
-      data: JSON.stringify({ path }),
+      data: JSON.stringify({ path, layout, customPlatformFolder }),
       dataType: 'json'
     }).request;
 

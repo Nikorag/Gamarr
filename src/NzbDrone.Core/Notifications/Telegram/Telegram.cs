@@ -42,6 +42,15 @@ namespace NzbDrone.Core.Notifications.Telegram
             _proxy.SendNotification(title, message.Message, links, Settings);
         }
 
+        public override void OnImport(ImportMessage message)
+        {
+            var title = Settings.IncludeAppNameInTitle ? ImportTitle(message, true) : ImportTitle(message, false);
+            title = Settings.IncludeInstanceNameInTitle ? $"{title} - {InstanceName}" : title;
+            var links = GetLinks(message.Game);
+
+            _proxy.SendNotification(title, message.Message, links, Settings);
+        }
+
         public override void OnGameDelete(GameDeleteMessage deleteMessage)
         {
             var title = Settings.IncludeAppNameInTitle ? GAME_DELETED_TITLE_BRANDED : GAME_DELETED_TITLE;

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
+using NzbDrone.Core.Games.Import;
 using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Validation.Paths;
 using NzbDrone.SignalR;
@@ -29,7 +30,21 @@ namespace Sonarr.Api.V3.RootFolders
         {
             _rootFolderService = rootFolderService;
 
-            SharedValidator.RuleFor(c => c.Path)
+            SharedValidator.RuleFor(c => c.CustomPlatformFolder)
+                .Custom((template, context) =>
+                {
+                    if (((RootFolderResource)context.InstanceToValidate).Layout != LibraryLayout.Custom)
+                    {
+                        return;
+                    }
+
+                    foreach (var problem in GamePathBuilder.ValidateCustomTemplate(template))
+                    {
+                        context.AddFailure(problem);
+                    }
+                });
+
+            PostValidator.RuleFor(c => c.Path)
                 .Cascade(CascadeMode.Stop)
                 .IsValidPath()
                            .SetValidator(rootFolderValidator)
@@ -55,6 +70,15 @@ namespace Sonarr.Api.V3.RootFolders
             var model = rootFolderResource.ToModel();
 
             return Created(_rootFolderService.Add(model).Id);
+        }
+
+        [RestPutById]
+        [Consumes("application/json")]
+        public ActionResult<RootFolderResource> UpdateRootFolder([FromBody] RootFolderResource rootFolderResource)
+        {
+            var updated = _rootFolderService.UpdateLayout(rootFolderResource.ToModel());
+
+            return Accepted(updated.Id);
         }
 
         [HttpGet]

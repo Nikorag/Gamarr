@@ -27,23 +27,23 @@ import AddRootFolder from './RootFolder/AddRootFolder';
 
 const SECTION = 'mediaManagement';
 
-const rescanAfterRefreshOptions = [
+const archiveHandlingOptions = [
   {
-    key: 'always',
+    key: 'auto',
     get value() {
-      return translate('Always');
+      return translate('ArchiveHandlingAuto');
     },
   },
   {
-    key: 'afterManual',
+    key: 'alwaysExtract',
     get value() {
-      return translate('AfterManualRefresh');
+      return translate('ArchiveHandlingAlwaysExtract');
     },
   },
   {
-    key: 'never',
+    key: 'neverExtract',
     get value() {
-      return translate('Never');
+      return translate('ArchiveHandlingNeverExtract');
     },
   },
 ];
@@ -65,27 +65,6 @@ const downloadPropersAndRepacksOptions = [
     key: 'doNotPrefer',
     get value() {
       return translate('DoNotPrefer');
-    },
-  },
-];
-
-const fileDateOptions = [
-  {
-    key: 'none',
-    get value() {
-      return translate('None');
-    },
-  },
-  {
-    key: 'localAirDate',
-    get value() {
-      return translate('LocalAirDate');
-    },
-  },
-  {
-    key: 'utcAirDate',
-    get value() {
-      return translate('UtcAirDate');
     },
   },
 ];
@@ -155,292 +134,143 @@ function MediaManagement() {
             validationErrors={validationErrors}
             validationWarnings={validationWarnings}
           >
+            <FieldSet legend={translate('Importing')}>
+              <FormGroup size={sizes.MEDIUM}>
+                <FormLabel>{translate('ArchiveHandling')}</FormLabel>
+
+                <FormInputGroup
+                  type={inputTypes.SELECT}
+                  name="archiveHandling"
+                  helpTexts={[
+                    translate('ArchiveHandlingHelpText'),
+                    translate('ArchiveHandlingHelpTextSafety'),
+                  ]}
+                  values={archiveHandlingOptions}
+                  onChange={handleInputChange}
+                  {...settings.archiveHandling}
+                />
+              </FormGroup>
+
+              <FormGroup
+                advancedSettings={showAdvancedSettings}
+                isAdvanced={true}
+                size={sizes.MEDIUM}
+              >
+                <FormLabel>{translate('SkipFreeSpaceCheck')}</FormLabel>
+
+                <FormInputGroup
+                  type={inputTypes.CHECK}
+                  name="skipFreeSpaceCheckWhenImporting"
+                  helpText={translate('SkipFreeSpaceCheckHelpText')}
+                  onChange={handleInputChange}
+                  {...settings.skipFreeSpaceCheckWhenImporting}
+                />
+              </FormGroup>
+
+              <FormGroup
+                advancedSettings={showAdvancedSettings}
+                isAdvanced={true}
+                size={sizes.MEDIUM}
+              >
+                <FormLabel>{translate('MinimumFreeSpace')}</FormLabel>
+
+                <FormInputGroup
+                  type={inputTypes.NUMBER}
+                  unit="MB"
+                  name="minimumFreeSpaceWhenImporting"
+                  helpText={translate('MinimumFreeSpaceHelpText')}
+                  onChange={handleInputChange}
+                  {...settings.minimumFreeSpaceWhenImporting}
+                />
+              </FormGroup>
+
+              <FormGroup
+                advancedSettings={showAdvancedSettings}
+                isAdvanced={true}
+                size={sizes.MEDIUM}
+              >
+                <FormLabel>{translate('UseHardlinksInsteadOfCopy')}</FormLabel>
+
+                <FormInputGroup
+                  type={inputTypes.CHECK}
+                  name="copyUsingHardlinks"
+                  helpText={translate('CopyUsingHardlinksGameHelpText')}
+                  helpTextWarning={translate(
+                    'CopyUsingHardlinksHelpTextWarning'
+                  )}
+                  onChange={handleInputChange}
+                  {...settings.copyUsingHardlinks}
+                />
+              </FormGroup>
+            </FieldSet>
+
             {showAdvancedSettings ? (
-              <FieldSet legend={translate('Folders')}>
-                <FormGroup
-                  advancedSettings={showAdvancedSettings}
-                  isAdvanced={true}
-                  size={sizes.MEDIUM}
-                >
-                  <FormLabel>{translate('CreateEmptySeriesFolders')}</FormLabel>
-
-                  <FormInputGroup
-                    type={inputTypes.CHECK}
-                    name="createEmptySeriesFolders"
-                    helpText={translate('CreateEmptySeriesFoldersHelpText')}
-                    onChange={handleInputChange}
-                    {...settings.createEmptySeriesFolders}
-                  />
-                </FormGroup>
-
-                <FormGroup
-                  advancedSettings={showAdvancedSettings}
-                  isAdvanced={true}
-                  size={sizes.MEDIUM}
-                >
-                  <FormLabel>{translate('DeleteEmptyFolders')}</FormLabel>
-
-                  <FormInputGroup
-                    type={inputTypes.CHECK}
-                    name="deleteEmptyFolders"
-                    helpText={translate('DeleteEmptySeriesFoldersHelpText')}
-                    onChange={handleInputChange}
-                    {...settings.deleteEmptyFolders}
-                  />
-                </FormGroup>
-              </FieldSet>
-            ) : null}
-
-            {showAdvancedSettings ? (
-              <FieldSet legend={translate('Importing')}>
-                <FormGroup
-                  advancedSettings={showAdvancedSettings}
-                  isAdvanced={true}
-                  size={sizes.MEDIUM}
-                >
-                  <FormLabel>{translate('SkipFreeSpaceCheck')}</FormLabel>
-
-                  <FormInputGroup
-                    type={inputTypes.CHECK}
-                    name="skipFreeSpaceCheckWhenImporting"
-                    helpText={translate('SkipFreeSpaceCheckHelpText')}
-                    onChange={handleInputChange}
-                    {...settings.skipFreeSpaceCheckWhenImporting}
-                  />
-                </FormGroup>
-
-                <FormGroup
-                  advancedSettings={showAdvancedSettings}
-                  isAdvanced={true}
-                  size={sizes.MEDIUM}
-                >
-                  <FormLabel>{translate('MinimumFreeSpace')}</FormLabel>
-
-                  <FormInputGroup
-                    type={inputTypes.NUMBER}
-                    unit="MB"
-                    name="minimumFreeSpaceWhenImporting"
-                    helpText={translate('MinimumFreeSpaceHelpText')}
-                    onChange={handleInputChange}
-                    {...settings.minimumFreeSpaceWhenImporting}
-                  />
-                </FormGroup>
-
+              <FieldSet legend={translate('FileManagement')}>
                 <FormGroup
                   advancedSettings={showAdvancedSettings}
                   isAdvanced={true}
                   size={sizes.MEDIUM}
                 >
                   <FormLabel>
-                    {translate('UseHardlinksInsteadOfCopy')}
+                    {translate('DownloadPropersAndRepacks')}
                   </FormLabel>
 
                   <FormInputGroup
-                    type={inputTypes.CHECK}
-                    name="copyUsingHardlinks"
-                    helpText={translate('CopyUsingHardlinksSeriesHelpText')}
-                    helpTextWarning={translate(
-                      'CopyUsingHardlinksHelpTextWarning'
-                    )}
+                    type={inputTypes.SELECT}
+                    name="downloadPropersAndRepacks"
+                    helpTexts={[
+                      translate('DownloadPropersAndRepacksHelpText'),
+                      translate(
+                        'DownloadPropersAndRepacksHelpTextCustomFormat'
+                      ),
+                    ]}
+                    helpTextWarning={
+                      settings.downloadPropersAndRepacks.value === 'doNotPrefer'
+                        ? translate('DownloadPropersAndRepacksHelpTextWarning')
+                        : undefined
+                    }
+                    values={downloadPropersAndRepacksOptions}
                     onChange={handleInputChange}
-                    {...settings.copyUsingHardlinks}
+                    {...settings.downloadPropersAndRepacks}
                   />
                 </FormGroup>
 
                 <FormGroup
                   advancedSettings={showAdvancedSettings}
                   isAdvanced={true}
-                  size={sizes.MEDIUM}
                 >
-                  <FormLabel>{translate('ImportUsingScript')}</FormLabel>
+                  <FormLabel>{translate('RecyclingBin')}</FormLabel>
 
                   <FormInputGroup
-                    type={inputTypes.CHECK}
-                    name="useScriptImport"
-                    helpText={translate('ImportUsingScriptHelpText')}
+                    type={inputTypes.PATH}
+                    name="recycleBin"
+                    helpText={translate('RecyclingBinHelpText')}
+                    includeFiles={false}
                     onChange={handleInputChange}
-                    {...settings.useScriptImport}
+                    {...settings.recycleBin}
                   />
                 </FormGroup>
 
-                {settings.useScriptImport.value ? (
-                  <FormGroup
-                    advancedSettings={showAdvancedSettings}
-                    isAdvanced={true}
-                  >
-                    <FormLabel>{translate('ImportScriptPath')}</FormLabel>
-
-                    <FormInputGroup
-                      type={inputTypes.PATH}
-                      includeFiles={true}
-                      name="scriptImportPath"
-                      helpText={translate('ImportScriptPathHelpText')}
-                      onChange={handleInputChange}
-                      {...settings.scriptImportPath}
-                    />
-                  </FormGroup>
-                ) : null}
-
-                <FormGroup size={sizes.MEDIUM}>
-                  <FormLabel>{translate('ImportExtraFiles')}</FormLabel>
+                <FormGroup
+                  advancedSettings={showAdvancedSettings}
+                  isAdvanced={true}
+                >
+                  <FormLabel>{translate('RecyclingBinCleanup')}</FormLabel>
 
                   <FormInputGroup
-                    type={inputTypes.CHECK}
-                    name="importExtraFiles"
-                    helpText={translate('ImportExtraFilesEpisodeHelpText')}
+                    type={inputTypes.NUMBER}
+                    name="recycleBinCleanupDays"
+                    helpText={translate('RecyclingBinCleanupHelpText')}
+                    helpTextWarning={translate(
+                      'RecyclingBinCleanupHelpTextWarning'
+                    )}
+                    min={0}
                     onChange={handleInputChange}
-                    {...settings.importExtraFiles}
+                    {...settings.recycleBinCleanupDays}
                   />
                 </FormGroup>
-
-                {settings.importExtraFiles.value ? (
-                  <FormGroup
-                    advancedSettings={showAdvancedSettings}
-                    isAdvanced={true}
-                  >
-                    <FormLabel>{translate('ImportExtraFiles')}</FormLabel>
-
-                    <FormInputGroup
-                      type={inputTypes.TEXT}
-                      name="extraFileExtensions"
-                      helpTexts={[
-                        translate('ExtraFileExtensionsHelpText'),
-                        translate('ExtraFileExtensionsHelpTextsExamples'),
-                      ]}
-                      onChange={handleInputChange}
-                      {...settings.extraFileExtensions}
-                    />
-                  </FormGroup>
-                ) : null}
               </FieldSet>
             ) : null}
-
-            <FieldSet legend={translate('FileManagement')}>
-              <FormGroup size={sizes.MEDIUM}>
-                <FormLabel>{translate('UnmonitorDeletedEpisodes')}</FormLabel>
-
-                <FormInputGroup
-                  type={inputTypes.CHECK}
-                  name="autoUnmonitorPreviouslyDownloadedEpisodes"
-                  helpText={translate('UnmonitorDeletedEpisodesHelpText')}
-                  onChange={handleInputChange}
-                  {...settings.autoUnmonitorPreviouslyDownloadedEpisodes}
-                />
-              </FormGroup>
-
-              <FormGroup
-                advancedSettings={showAdvancedSettings}
-                isAdvanced={true}
-                size={sizes.MEDIUM}
-              >
-                <FormLabel>{translate('DownloadPropersAndRepacks')}</FormLabel>
-
-                <FormInputGroup
-                  type={inputTypes.SELECT}
-                  name="downloadPropersAndRepacks"
-                  helpTexts={[
-                    translate('DownloadPropersAndRepacksHelpText'),
-                    translate('DownloadPropersAndRepacksHelpTextCustomFormat'),
-                  ]}
-                  helpTextWarning={
-                    settings.downloadPropersAndRepacks.value === 'doNotPrefer'
-                      ? translate('DownloadPropersAndRepacksHelpTextWarning')
-                      : undefined
-                  }
-                  values={downloadPropersAndRepacksOptions}
-                  onChange={handleInputChange}
-                  {...settings.downloadPropersAndRepacks}
-                />
-              </FormGroup>
-
-              <FormGroup
-                advancedSettings={showAdvancedSettings}
-                isAdvanced={true}
-                size={sizes.MEDIUM}
-              >
-                <FormLabel>{translate('AnalyseVideoFiles')}</FormLabel>
-
-                <FormInputGroup
-                  type={inputTypes.CHECK}
-                  name="enableMediaInfo"
-                  helpText={translate('AnalyseVideoFilesHelpText')}
-                  onChange={handleInputChange}
-                  {...settings.enableMediaInfo}
-                />
-              </FormGroup>
-
-              <FormGroup
-                advancedSettings={showAdvancedSettings}
-                isAdvanced={true}
-              >
-                <FormLabel>
-                  {translate('RescanSeriesFolderAfterRefresh')}
-                </FormLabel>
-
-                <FormInputGroup
-                  type={inputTypes.SELECT}
-                  name="rescanAfterRefresh"
-                  helpText={translate('RescanAfterRefreshSeriesHelpText')}
-                  helpTextWarning={translate(
-                    'RescanAfterRefreshHelpTextWarning'
-                  )}
-                  values={rescanAfterRefreshOptions}
-                  onChange={handleInputChange}
-                  {...settings.rescanAfterRefresh}
-                />
-              </FormGroup>
-
-              <FormGroup
-                advancedSettings={showAdvancedSettings}
-                isAdvanced={true}
-              >
-                <FormLabel>{translate('ChangeFileDate')}</FormLabel>
-
-                <FormInputGroup
-                  type={inputTypes.SELECT}
-                  name="fileDate"
-                  helpText={translate('ChangeFileDateHelpText')}
-                  values={fileDateOptions}
-                  onChange={handleInputChange}
-                  {...settings.fileDate}
-                />
-              </FormGroup>
-
-              <FormGroup
-                advancedSettings={showAdvancedSettings}
-                isAdvanced={true}
-              >
-                <FormLabel>{translate('RecyclingBin')}</FormLabel>
-
-                <FormInputGroup
-                  type={inputTypes.PATH}
-                  name="recycleBin"
-                  helpText={translate('RecyclingBinHelpText')}
-                  includeFiles={false}
-                  onChange={handleInputChange}
-                  {...settings.recycleBin}
-                />
-              </FormGroup>
-
-              <FormGroup
-                advancedSettings={showAdvancedSettings}
-                isAdvanced={true}
-              >
-                <FormLabel>{translate('RecyclingBinCleanup')}</FormLabel>
-
-                <FormInputGroup
-                  type={inputTypes.NUMBER}
-                  name="recycleBinCleanupDays"
-                  helpText={translate('RecyclingBinCleanupHelpText')}
-                  helpTextWarning={translate(
-                    'RecyclingBinCleanupHelpTextWarning'
-                  )}
-                  min={0}
-                  onChange={handleInputChange}
-                  {...settings.recycleBinCleanupDays}
-                />
-              </FormGroup>
-            </FieldSet>
 
             {showAdvancedSettings && !isWindows ? (
               <FieldSet legend={translate('Permissions')}>

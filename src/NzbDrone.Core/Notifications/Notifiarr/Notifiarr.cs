@@ -34,6 +34,11 @@ namespace NzbDrone.Core.Notifications.Notifiarr
             _proxy.SendNotification(BuildOnGameAdd(message), Settings);
         }
 
+        public override void OnImport(ImportMessage message)
+        {
+            _proxy.SendNotification(BuildOnImport(message), Settings);
+        }
+
         public override void OnGameDelete(GameDeleteMessage deleteMessage)
         {
             _proxy.SendNotification(BuildOnGameDelete(deleteMessage), Settings);

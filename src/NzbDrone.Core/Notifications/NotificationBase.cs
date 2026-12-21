@@ -11,6 +11,8 @@ namespace NzbDrone.Core.Notifications
         protected const string GAME_GRABBED_TITLE = "Game Grabbed";
         protected const string GAME_ADDED_TITLE = "Game Added";
         protected const string GAME_DELETED_TITLE = "Game Deleted";
+        protected const string GAME_IMPORTED_TITLE = "Game Imported";
+        protected const string GAME_UPGRADED_TITLE = "Game Upgraded";
         protected const string HEALTH_ISSUE_TITLE = "Health Check Failure";
         protected const string HEALTH_RESTORED_TITLE = "Health Check Restored";
         protected const string APPLICATION_UPDATE_TITLE = "Application Updated";
@@ -19,6 +21,8 @@ namespace NzbDrone.Core.Notifications
         protected const string GAME_GRABBED_TITLE_BRANDED = "Gamarr - " + GAME_GRABBED_TITLE;
         protected const string GAME_ADDED_TITLE_BRANDED = "Gamarr - " + GAME_ADDED_TITLE;
         protected const string GAME_DELETED_TITLE_BRANDED = "Gamarr - " + GAME_DELETED_TITLE;
+        protected const string GAME_IMPORTED_TITLE_BRANDED = "Gamarr - " + GAME_IMPORTED_TITLE;
+        protected const string GAME_UPGRADED_TITLE_BRANDED = "Gamarr - " + GAME_UPGRADED_TITLE;
         protected const string HEALTH_ISSUE_TITLE_BRANDED = "Gamarr - " + HEALTH_ISSUE_TITLE;
         protected const string HEALTH_RESTORED_TITLE_BRANDED = "Gamarr - " + HEALTH_RESTORED_TITLE;
         protected const string APPLICATION_UPDATE_TITLE_BRANDED = "Gamarr - " + APPLICATION_UPDATE_TITLE;
@@ -49,6 +53,10 @@ namespace NzbDrone.Core.Notifications
         {
         }
 
+        public virtual void OnImport(ImportMessage message)
+        {
+        }
+
         public virtual void OnHealthIssue(HealthCheck.HealthCheck healthCheck)
         {
         }
@@ -72,12 +80,24 @@ namespace NzbDrone.Core.Notifications
         public bool SupportsOnGrab => HasConcreteImplementation("OnGrab");
         public bool SupportsOnGameAdd => HasConcreteImplementation("OnGameAdd");
         public bool SupportsOnGameDelete => HasConcreteImplementation("OnGameDelete");
+        public bool SupportsOnImport => HasConcreteImplementation("OnImport");
+        public bool SupportsOnUpgrade => SupportsOnImport;
         public bool SupportsOnHealthIssue => HasConcreteImplementation("OnHealthIssue");
         public bool SupportsOnHealthRestored => HasConcreteImplementation("OnHealthRestored");
         public bool SupportsOnApplicationUpdate => HasConcreteImplementation("OnApplicationUpdate");
         public bool SupportsOnManualInteractionRequired => HasConcreteImplementation("OnManualInteractionRequired");
 
         protected TSettings Settings => (TSettings)Definition.Settings;
+
+        protected static string ImportTitle(ImportMessage message, bool branded)
+        {
+            if (message.IsUpgrade)
+            {
+                return branded ? GAME_UPGRADED_TITLE_BRANDED : GAME_UPGRADED_TITLE;
+            }
+
+            return branded ? GAME_IMPORTED_TITLE_BRANDED : GAME_IMPORTED_TITLE;
+        }
 
         public override string ToString()
         {

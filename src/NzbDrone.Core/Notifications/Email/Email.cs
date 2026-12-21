@@ -43,6 +43,13 @@ namespace NzbDrone.Core.Notifications.Email
             SendEmail(Settings, GAME_ADDED_TITLE_BRANDED, body);
         }
 
+        public override void OnImport(ImportMessage message)
+        {
+            var body = $"{message.Message}";
+
+            SendEmail(Settings, ImportTitle(message, true), body);
+        }
+
         public override void OnGameDelete(GameDeleteMessage deleteMessage)
         {
             var body = $"{deleteMessage.Message}";

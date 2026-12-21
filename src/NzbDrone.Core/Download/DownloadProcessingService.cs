@@ -9,16 +9,19 @@ namespace NzbDrone.Core.Download
 {
     public class DownloadProcessingService : IExecute<ProcessMonitoredDownloadsCommand>
     {
+        private readonly ICompletedDownloadService _completedDownloadService;
         private readonly IFailedDownloadService _failedDownloadService;
         private readonly ITrackedDownloadService _trackedDownloadService;
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
 
-        public DownloadProcessingService(IFailedDownloadService failedDownloadService,
+        public DownloadProcessingService(ICompletedDownloadService completedDownloadService,
+                                         IFailedDownloadService failedDownloadService,
                                          ITrackedDownloadService trackedDownloadService,
                                          IEventAggregator eventAggregator,
                                          Logger logger)
         {
+            _completedDownloadService = completedDownloadService;
             _failedDownloadService = failedDownloadService;
             _trackedDownloadService = trackedDownloadService;
             _eventAggregator = eventAggregator;
@@ -47,7 +50,11 @@ namespace NzbDrone.Core.Download
             {
                 try
                 {
-                    // Downloads that are ImportPending wait for the import pipeline (milestone 1D).
+                    if (trackedDownload.State == TrackedDownloadState.ImportPending)
+                    {
+                        _completedDownloadService.Import(trackedDownload);
+                    }
+
                     if (trackedDownload.State == TrackedDownloadState.FailedPending)
                     {
                         _failedDownloadService.ProcessFailed(trackedDownload);

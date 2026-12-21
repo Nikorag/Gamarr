@@ -11,6 +11,8 @@ namespace NzbDrone.Core.Notifications
         public bool OnGrab { get; set; }
         public bool OnGameAdd { get; set; }
         public bool OnGameDelete { get; set; }
+        public bool OnImport { get; set; }
+        public bool OnUpgrade { get; set; }
         public bool OnHealthIssue { get; set; }
         public bool IncludeHealthWarnings { get; set; }
         public bool OnHealthRestored { get; set; }
@@ -27,6 +29,12 @@ namespace NzbDrone.Core.Notifications
         public bool SupportsOnGameDelete { get; set; }
 
         [MemberwiseEqualityIgnore]
+        public bool SupportsOnImport { get; set; }
+
+        [MemberwiseEqualityIgnore]
+        public bool SupportsOnUpgrade { get; set; }
+
+        [MemberwiseEqualityIgnore]
         public bool SupportsOnHealthIssue { get; set; }
 
         [MemberwiseEqualityIgnore]
@@ -39,7 +47,7 @@ namespace NzbDrone.Core.Notifications
         public bool SupportsOnManualInteractionRequired { get; set; }
 
         [MemberwiseEqualityIgnore]
-        public override bool Enable => OnGrab || OnGameAdd || OnGameDelete || OnHealthIssue || OnHealthRestored || OnApplicationUpdate || OnManualInteractionRequired;
+        public override bool Enable => OnGrab || OnGameAdd || OnGameDelete || OnImport || OnUpgrade || OnHealthIssue || OnHealthRestored || OnApplicationUpdate || OnManualInteractionRequired;
 
         public bool Equals(NotificationDefinition other)
         {

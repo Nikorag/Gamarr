@@ -18,6 +18,8 @@ function Notification({
   onGrab,
   onGameAdd,
   onGameDelete,
+  onImport,
+  onUpgrade,
   onHealthIssue,
   onHealthRestored,
   onApplicationUpdate,
@@ -25,6 +27,8 @@ function Notification({
   supportsOnGrab,
   supportsOnGameAdd,
   supportsOnGameDelete,
+  supportsOnImport,
+  supportsOnUpgrade,
   supportsOnHealthIssue,
   supportsOnHealthRestored,
   supportsOnApplicationUpdate,
@@ -72,6 +76,14 @@ function Notification({
         <Label kind={kinds.SUCCESS}>{translate('OnGrab')}</Label>
       ) : null}
 
+      {supportsOnImport && onImport ? (
+        <Label kind={kinds.SUCCESS}>{translate('OnImport')}</Label>
+      ) : null}
+
+      {supportsOnUpgrade && onUpgrade ? (
+        <Label kind={kinds.SUCCESS}>{translate('OnUpgrade')}</Label>
+      ) : null}
+
       {supportsOnHealthIssue && onHealthIssue ? (
         <Label kind={kinds.SUCCESS}>{translate('OnHealthIssue')}</Label>
       ) : null}
@@ -99,6 +111,8 @@ function Notification({
       ) : null}
 
       {!onGrab &&
+      !onImport &&
+      !onUpgrade &&
       !onHealthIssue &&
       !onHealthRestored &&
       !onApplicationUpdate &&

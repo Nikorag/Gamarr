@@ -1,17 +1,20 @@
+using System.Linq;
 using NLog;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Download.TrackedDownloads;
+using NzbDrone.Core.Games.Import;
 using NzbDrone.Core.Messaging.Events;
 
 namespace NzbDrone.Core.Download
 {
-    // Decides whether a finished download is ready to import. Importing the files (extraction, checksums,
-    // multi-disc handling, organising) is milestone 1D; until then a ready download waits as ImportPending.
+    // Decides whether a finished download is ready to import, and imports it (extraction, validation,
+    // multi-disc handling, checksums and organising are done by the game import service).
     public interface ICompletedDownloadService
     {
         void Check(TrackedDownload trackedDownload);
+        void Import(TrackedDownload trackedDownload);
     }
 
     public class CompletedDownloadService : ICompletedDownloadService
@@ -19,16 +22,19 @@ namespace NzbDrone.Core.Download
         private readonly IEventAggregator _eventAggregator;
         private readonly IConfigService _configService;
         private readonly IProvideImportItemService _provideImportItemService;
+        private readonly IGameImportService _importService;
         private readonly Logger _logger;
 
         public CompletedDownloadService(IEventAggregator eventAggregator,
                                         IProvideImportItemService provideImportItemService,
+                                        IGameImportService importService,
                                         IConfigService configService,
                                         Logger logger)
         {
             _eventAggregator = eventAggregator;
             _configService = configService;
             _provideImportItemService = provideImportItemService;
+            _importService = importService;
             _logger = logger;
         }
 
@@ -83,6 +89,51 @@ namespace NzbDrone.Core.Download
 
             trackedDownload.ClearWarnings();
             trackedDownload.State = TrackedDownloadState.ImportPending;
+        }
+
+        public void Import(TrackedDownload trackedDownload)
+        {
+            var remoteGame = trackedDownload.RemoteGame;
+            var outputPath = trackedDownload.ImportItem.OutputPath.FullPath;
+
+            trackedDownload.State = TrackedDownloadState.Importing;
+
+            var result = _importService.Import(new ImportRequest
+            {
+                SourcePath = outputPath,
+                PlatformRelease = remoteGame.PlatformRelease,
+                Game = remoteGame.Game,
+                RemoteGame = remoteGame,
+                DownloadItem = trackedDownload.ImportItem,
+                DownloadId = trackedDownload.DownloadItem.DownloadId,
+                Transfer = ImportTransfer.Auto
+            });
+
+            if (result.Imported.Empty())
+            {
+                trackedDownload.Warn(new TrackedDownloadStatusMessage(trackedDownload.DownloadItem.Title, result.Problems));
+                SetStateToImportBlocked(trackedDownload);
+
+                return;
+            }
+
+            // Copies that could not be imported stay visible on the queue item until it is removed.
+            if (result.Problems.Any())
+            {
+                trackedDownload.Warn(new TrackedDownloadStatusMessage(trackedDownload.DownloadItem.Title, result.Problems));
+            }
+
+            trackedDownload.State = TrackedDownloadState.Imported;
+
+            _eventAggregator.PublishEvent(new DownloadImportedEvent
+            {
+                Game = remoteGame.Game,
+                PlatformRelease = remoteGame.PlatformRelease,
+                ImportedFiles = result.Imported,
+                DownloadClientInfo = trackedDownload.DownloadItem.DownloadClientInfo,
+                DownloadId = trackedDownload.DownloadItem.DownloadId,
+                SourceTitle = trackedDownload.DownloadItem.Title
+            });
         }
 
         private void SetStateToImportBlocked(TrackedDownload trackedDownload)

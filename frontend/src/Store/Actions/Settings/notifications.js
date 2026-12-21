@@ -116,6 +116,8 @@ export default {
         selectedSchema.onGrab = selectedSchema.supportsOnGrab;
         selectedSchema.onGameAdd = selectedSchema.supportsOnGameAdd;
         selectedSchema.onGameDelete = selectedSchema.supportsOnGameDelete;
+        selectedSchema.onImport = selectedSchema.supportsOnImport;
+        selectedSchema.onUpgrade = selectedSchema.supportsOnUpgrade;
         selectedSchema.onApplicationUpdate = selectedSchema.supportsOnApplicationUpdate;
         selectedSchema.onManualInteractionRequired = selectedSchema.supportsOnManualInteractionRequired;
 

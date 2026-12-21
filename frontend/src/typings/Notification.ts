@@ -5,6 +5,8 @@ interface Notification extends Provider {
   onGrab: boolean;
   onGameAdd: boolean;
   onGameDelete: boolean;
+  onImport: boolean;
+  onUpgrade: boolean;
   onHealthIssue: boolean;
   includeHealthWarnings: boolean;
   onHealthRestored: boolean;
@@ -13,6 +15,8 @@ interface Notification extends Provider {
   supportsOnGrab: boolean;
   supportsOnGameAdd: boolean;
   supportsOnGameDelete: boolean;
+  supportsOnImport: boolean;
+  supportsOnUpgrade: boolean;
   supportsOnHealthIssue: boolean;
   supportsOnHealthRestored: boolean;
   supportsOnApplicationUpdate: boolean;

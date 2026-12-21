@@ -18,6 +18,11 @@ const rootFolderColumns: Column[] = [
     isVisible: true,
   },
   {
+    name: 'layout',
+    label: () => translate('LibraryLayout'),
+    isVisible: true,
+  },
+  {
     name: 'freeSpace',
     label: () => translate('FreeSpace'),
     isVisible: true,
@@ -64,6 +69,8 @@ function RootFolders() {
               key={rootFolder.id}
               id={rootFolder.id}
               path={rootFolder.path}
+              layout={rootFolder.layout}
+              customPlatformFolder={rootFolder.customPlatformFolder}
               accessible={rootFolder.accessible}
               freeSpace={rootFolder.freeSpace}
               unmappedFolders={rootFolder.unmappedFolders}

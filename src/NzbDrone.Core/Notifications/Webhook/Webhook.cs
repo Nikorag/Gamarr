@@ -32,6 +32,11 @@ namespace NzbDrone.Core.Notifications.Webhook
             _proxy.SendWebhook(BuildOnGameAdd(message), Settings);
         }
 
+        public override void OnImport(ImportMessage message)
+        {
+            _proxy.SendWebhook(BuildOnImport(message), Settings);
+        }
+
         public override void OnGameDelete(GameDeleteMessage deleteMessage)
         {
             _proxy.SendWebhook(BuildOnGameDelete(deleteMessage), Settings);

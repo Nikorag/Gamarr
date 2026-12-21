@@ -1,0 +1,28 @@
+.path {
+  padding: 6px 0;
+  word-break: break-all;
+  font-family: $monoSpaceFontFamily;
+}
+
+.examples {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  padding: 6px 0;
+}
+
+.example {
+  display: flex;
+  gap: 10px;
+}
+
+.platform {
+  flex: 0 0 160px;
+  color: var(--helpTextColor);
+}
+
+.folder {
+  word-break: break-all;
+  font-family: $monoSpaceFontFamily;
+}

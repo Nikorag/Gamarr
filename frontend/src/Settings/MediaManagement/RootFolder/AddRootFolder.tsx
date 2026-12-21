@@ -5,6 +5,9 @@ import FileBrowserModal from 'Components/FileBrowser/FileBrowserModal';
 import Icon from 'Components/Icon';
 import Button from 'Components/Link/Button';
 import { icons, kinds, sizes } from 'Helpers/Props';
+import RootFolderLayoutModal, {
+  RootFolderLayout,
+} from 'RootFolder/RootFolderLayoutModal';
 import { addRootFolder } from 'Store/Actions/rootFolderActions';
 import createRootFoldersSelector from 'Store/Selectors/createRootFoldersSelector';
 import translate from 'Utilities/String/translate';
@@ -18,16 +21,34 @@ function AddRootFolder() {
   const [isAddNewRootFolderModalOpen, setIsAddNewRootFolderModalOpen] =
     useState(false);
 
+  // Set while this component's own add is the latest save, so edit errors elsewhere aren't shown here.
+  const [isAdding, setIsAdding] = useState(false);
+
+  // The chosen folder, while its layout is picked.
+  const [newRootFolderPath, setNewRootFolderPath] = useState<string | null>(
+    null
+  );
+
   const onAddNewRootFolderPress = useCallback(() => {
     setIsAddNewRootFolderModalOpen(true);
   }, [setIsAddNewRootFolderModalOpen]);
 
-  const onNewRootFolderSelect = useCallback(
-    ({ value }: { value: string }) => {
-      dispatch(addRootFolder({ path: value }));
+  const onNewRootFolderSelect = useCallback(({ value }: { value: string }) => {
+    setNewRootFolderPath(value);
+  }, []);
+
+  const onLayoutSave = useCallback(
+    (layout: RootFolderLayout) => {
+      setIsAdding(true);
+      dispatch(addRootFolder({ path: newRootFolderPath, ...layout }));
     },
-    [dispatch]
+    [dispatch, newRootFolderPath]
   );
+
+  const onLayoutModalClose = useCallback(() => {
+    setNewRootFolderPath(null);
+    setIsAdding(false);
+  }, []);
 
   const onAddRootFolderModalClose = useCallback(() => {
     setIsAddNewRootFolderModalOpen(false);
@@ -35,7 +56,7 @@ function AddRootFolder() {
 
   return (
     <>
-      {!isSaving && saveError ? (
+      {!isSaving && saveError && isAdding && newRootFolderPath === null ? (
         <Alert kind={kinds.DANGER}>
           {translate('AddRootFolderError')}
 
@@ -67,6 +88,15 @@ function AddRootFolder() {
           value=""
           onChange={onNewRootFolderSelect}
           onModalClose={onAddRootFolderModalClose}
+        />
+
+        <RootFolderLayoutModal
+          isOpen={newRootFolderPath !== null}
+          path={newRootFolderPath ?? ''}
+          layout="emuDeck"
+          isNew={true}
+          onSave={onLayoutSave}
+          onModalClose={onLayoutModalClose}
         />
       </div>
     </>

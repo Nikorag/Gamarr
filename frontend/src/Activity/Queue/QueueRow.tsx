@@ -18,6 +18,7 @@ import GameTitleLink from 'Game/GameTitleLink';
 import PlatformName from 'Game/PlatformName';
 import { icons, kinds, tooltipPositions } from 'Helpers/Props';
 import Language from 'Language/Language';
+import ManualImportModal from 'ManualImport/ManualImportModal';
 import { QualityModel } from 'Quality/Quality';
 import { grabQueueItem, removeQueueItem } from 'Store/Actions/queueActions';
 import createUISettingsSelector from 'Store/Selectors/createUISettingsSelector';
@@ -41,12 +42,14 @@ interface QueueRowProps {
   id: number;
   gameId?: number;
   gameTitle?: string;
+  platformReleaseId?: number;
   platformId?: string;
   edition?: string;
   gameRequested: boolean;
   matchConfidence: number;
   matchOverridden: boolean;
   title: string;
+  downloadId?: string;
   status: string;
   trackedDownloadStatus?: QueueTrackedDownloadStatus;
   trackedDownloadState?: QueueTrackedDownloadState;
@@ -80,12 +83,14 @@ function QueueRow(props: QueueRowProps) {
     id,
     gameId,
     gameTitle,
+    platformReleaseId,
     platformId,
     edition,
     gameRequested,
     matchConfidence,
     matchOverridden,
     title,
+    downloadId,
     status,
     trackedDownloadStatus,
     trackedDownloadState,
@@ -121,6 +126,24 @@ function QueueRow(props: QueueRowProps) {
 
   const [isRemoveQueueItemModalOpen, setIsRemoveQueueItemModalOpen] =
     useState(false);
+  const [isManualImportModalOpen, setIsManualImportModalOpen] = useState(false);
+
+  // A finished download that has not been imported: blocked, waiting, or not matched to a game.
+  const canManualImport =
+    !!downloadId &&
+    status.toLowerCase() === 'completed' &&
+    trackedDownloadState !== 'imported' &&
+    trackedDownloadState !== 'importing';
+
+  const handleManualImportPress = useCallback(() => {
+    onQueueRowModalOpenOrClose(true);
+    setIsManualImportModalOpen(true);
+  }, [onQueueRowModalOpenOrClose]);
+
+  const handleManualImportModalClose = useCallback(() => {
+    onQueueRowModalOpenOrClose(false);
+    setIsManualImportModalOpen(false);
+  }, [onQueueRowModalOpenOrClose]);
 
   const handleGrabPress = useCallback(() => {
     dispatch(grabQueueItem({ id }));
@@ -323,6 +346,15 @@ function QueueRow(props: QueueRowProps) {
                 />
               ) : null}
 
+              {canManualImport ? (
+                <SpinnerIconButton
+                  title={translate('ManualImport')}
+                  name={icons.INTERACTIVE}
+                  isSpinning={false}
+                  onPress={handleManualImportPress}
+                />
+              ) : null}
+
               <SpinnerIconButton
                 title={translate('RemoveFromQueue')}
                 name={icons.REMOVE}
@@ -335,6 +367,16 @@ function QueueRow(props: QueueRowProps) {
 
         return null;
       })}
+
+      {canManualImport ? (
+        <ManualImportModal
+          isOpen={isManualImportModalOpen}
+          downloadId={downloadId}
+          title={title}
+          platformReleaseId={platformReleaseId}
+          onModalClose={handleManualImportModalClose}
+        />
+      ) : null}
 
       <RemoveQueueItemModal
         isOpen={isRemoveQueueItemModalOpen}

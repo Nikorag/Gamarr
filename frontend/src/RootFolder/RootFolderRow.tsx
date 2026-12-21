@@ -7,27 +7,61 @@ import ConfirmModal from 'Components/Modal/ConfirmModal';
 import TableRowCell from 'Components/Table/Cells/TableRowCell';
 import TableRow from 'Components/Table/TableRow';
 import { icons, kinds } from 'Helpers/Props';
-import { deleteRootFolder } from 'Store/Actions/rootFolderActions';
+import {
+  deleteRootFolder,
+  updateRootFolder,
+} from 'Store/Actions/rootFolderActions';
+import { LibraryLayout } from 'typings/RootFolder';
 import formatBytes from 'Utilities/Number/formatBytes';
 import translate from 'Utilities/String/translate';
+import { getLibraryLayoutName } from './libraryLayout';
+import RootFolderLayoutModal, {
+  RootFolderLayout,
+} from './RootFolderLayoutModal';
 import styles from './RootFolderRow.css';
 
 interface RootFolderRowProps {
   id: number;
   path: string;
+  layout: LibraryLayout;
+  customPlatformFolder?: string;
   accessible: boolean;
   freeSpace?: number;
   unmappedFolders: object[];
 }
 
 function RootFolderRow(props: RootFolderRowProps) {
-  const { id, path, accessible, freeSpace = 0, unmappedFolders = [] } = props;
+  const {
+    id,
+    path,
+    layout,
+    customPlatformFolder,
+    accessible,
+    freeSpace = 0,
+    unmappedFolders = [],
+  } = props;
 
   const isUnavailable = !accessible;
 
   const dispatch = useDispatch();
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isLayoutModalOpen, setIsLayoutModalOpen] = useState(false);
+
+  const onEditPress = useCallback(() => {
+    setIsLayoutModalOpen(true);
+  }, []);
+
+  const onLayoutModalClose = useCallback(() => {
+    setIsLayoutModalOpen(false);
+  }, []);
+
+  const onLayoutSave = useCallback(
+    (value: RootFolderLayout) => {
+      dispatch(updateRootFolder({ id, ...value }));
+    },
+    [dispatch, id]
+  );
 
   const onDeletePress = useCallback(() => {
     setIsDeleteModalOpen(true);
@@ -61,6 +95,12 @@ function RootFolderRow(props: RootFolderRowProps) {
         )}
       </TableRowCell>
 
+      <TableRowCell>
+        {layout === 'custom' && customPlatformFolder
+          ? `${getLibraryLayoutName(layout)}: ${customPlatformFolder}`
+          : getLibraryLayoutName(layout)}
+      </TableRowCell>
+
       <TableRowCell className={styles.freeSpace}>
         {isUnavailable || isNaN(Number(freeSpace))
           ? '-'
@@ -73,11 +113,27 @@ function RootFolderRow(props: RootFolderRowProps) {
 
       <TableRowCell className={styles.actions}>
         <IconButton
+          title={translate('EditRootFolder')}
+          name={icons.EDIT}
+          onPress={onEditPress}
+        />
+
+        <IconButton
           title={translate('RemoveRootFolder')}
           name={icons.REMOVE}
           onPress={onDeletePress}
         />
       </TableRowCell>
+
+      <RootFolderLayoutModal
+        isOpen={isLayoutModalOpen}
+        path={path}
+        layout={layout}
+        customPlatformFolder={customPlatformFolder}
+        isNew={false}
+        onSave={onLayoutSave}
+        onModalClose={onLayoutModalClose}
+      />
 
       <ConfirmModal
         isOpen={isDeleteModalOpen}

@@ -25,7 +25,12 @@ namespace NzbDrone.Core.Notifications.Twitter
 
         public override void OnGameAdd(GameAddMessage message)
         {
-            _twitterService.SendNotification($"Series Added: {message.Message}", Settings);
+            _twitterService.SendNotification($"Game Added: {message.Message}", Settings);
+        }
+
+        public override void OnImport(ImportMessage message)
+        {
+            _twitterService.SendNotification($"{ImportTitle(message, false)}: {message.Message}", Settings);
         }
 
         public override void OnGameDelete(GameDeleteMessage deleteMessage)

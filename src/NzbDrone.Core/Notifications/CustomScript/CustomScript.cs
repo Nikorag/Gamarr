@@ -222,6 +222,35 @@ namespace NzbDrone.Core.Notifications.CustomScript
             return possibleParent.IsParentPath(path);
         }
 
+        public override void OnImport(ImportMessage message)
+        {
+            var environmentVariables = new StringDictionary();
+            var basePath = message.PlatformRelease?.Path ?? string.Empty;
+            var file = message.GameFile;
+
+            environmentVariables.Add("Gamarr_EventType", "Import");
+            environmentVariables.Add("Gamarr_InstanceName", _configFileProvider.InstanceName);
+            environmentVariables.Add("Gamarr_ApplicationUrl", _configService.ApplicationUrl);
+            AddGame(environmentVariables, message.Game);
+            AddPlatformRelease(environmentVariables, message.PlatformRelease);
+            environmentVariables.Add("Gamarr_IsUpgrade", message.IsUpgrade.ToString());
+            environmentVariables.Add("Gamarr_GameFile_Id", file.Id.ToString());
+            environmentVariables.Add("Gamarr_GameFile_RelativePath", file.RelativePath);
+            environmentVariables.Add("Gamarr_GameFile_Path", System.IO.Path.Combine(basePath, file.RelativePath));
+            environmentVariables.Add("Gamarr_GameFile_Paths", string.Join("|", file.Parts.Select(p => System.IO.Path.Combine(basePath, p.RelativePath))));
+            environmentVariables.Add("Gamarr_GameFile_Quality", file.Quality?.Quality?.Name ?? string.Empty);
+            environmentVariables.Add("Gamarr_GameFile_ReleaseGroup", file.ReleaseGroup ?? string.Empty);
+            environmentVariables.Add("Gamarr_GameFile_SceneName", file.ReleaseName ?? string.Empty);
+            environmentVariables.Add("Gamarr_GameFile_SourcePath", message.SourcePath ?? string.Empty);
+            environmentVariables.Add("Gamarr_GameFile_Sha1", string.Join("|", file.Parts.Select(p => p.Sha1 ?? string.Empty)));
+            environmentVariables.Add("Gamarr_DeletedPaths", string.Join("|", message.ReplacedFiles.SelectMany(f => f.Parts).Select(p => System.IO.Path.Combine(basePath, p.RelativePath))));
+            environmentVariables.Add("Gamarr_Download_Client", message.DownloadClientInfo?.Name ?? string.Empty);
+            environmentVariables.Add("Gamarr_Download_Client_Type", message.DownloadClientInfo?.Type ?? string.Empty);
+            environmentVariables.Add("Gamarr_Download_Id", message.DownloadId ?? string.Empty);
+
+            ExecuteScript(environmentVariables);
+        }
+
         private void AddGame(StringDictionary environmentVariables, Game game)
         {
             environmentVariables.Add("Gamarr_Game_Id", game?.Id.ToString() ?? string.Empty);

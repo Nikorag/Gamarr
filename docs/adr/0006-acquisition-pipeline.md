@@ -30,7 +30,9 @@ own when the match is unambiguous and its confidence reaches the configured thre
 default 80%, never below 50%). Anything else is shown in interactive search with the reason; a person can grab it
 for the platform release they are searching, which records the match as overridden.
 
-Gamarr shares download clients with other applications through the "gamarr" category. A download Gamarr did not
-grab is never imported, removed or blocklisted by Gamarr, even if its title happens to match a game: it is shown
-in the queue (unless hidden) as not grabbed. Clients that do not report a download id (blackhole) are linked to
+Gamarr shares download clients with other applications through the "gamarr" category, and only reads downloads in
+that category. A download in the category that Gamarr did not grab is imported automatically only when its title
+matches a library game unambiguously at or above the confidence threshold; otherwise it waits in the queue for a
+manual import. Gamarr never removes or blocklists a download it did not grab. Downloads outside the category
+(Sonarr's, Radarr's) are never read. Clients that do not report a download id (blackhole) are linked to
 their grab by title within the last 30 days.

@@ -13,6 +13,7 @@ using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.GameMetadata;
 using NzbDrone.Core.Games.Commands;
+using NzbDrone.Core.Games.Import;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Platforms;
 using NzbDrone.Core.Profiles.Qualities;
@@ -32,15 +33,6 @@ namespace NzbDrone.Core.Games.LibraryScan
     public class LibraryScanService : ILibraryScanService, IExecute<LibraryScanCommand>, IExecute<LibraryImportCommand>
     {
         private const int MaxSuggestions = 5;
-
-        private static readonly HashSet<string> PlaylistExtensions = new(StringComparer.OrdinalIgnoreCase) { ".m3u" };
-        private static readonly HashSet<string> CueExtensions = new(StringComparer.OrdinalIgnoreCase) { ".cue", ".gdi", ".ccd" };
-        private static readonly HashSet<string> DiscImageExtensions = new(StringComparer.OrdinalIgnoreCase)
-        {
-            ".iso", ".chd", ".cso", ".rvz", ".gcz", ".wbfs", ".wia", ".pbp", ".img", ".bin", ".ecm", ".mdf", ".nrg", ".cdi"
-        };
-
-        private static readonly HashSet<string> TrackExtensions = new(StringComparer.OrdinalIgnoreCase) { ".bin", ".raw", ".wav", ".img", ".sub" };
 
         // Folders that frontends and emulators keep beside ROMs; never games.
         private static readonly HashSet<string> IgnoredFolders = new(StringComparer.OrdinalIgnoreCase)
@@ -402,81 +394,21 @@ namespace NzbDrone.Core.Games.LibraryScan
             return Convert.ToHexString(hash, 0, 8).ToLowerInvariant();
         }
 
-        private static bool IsGameFile(PlatformDefinition platform, string path)
-        {
-            var extension = Path.GetExtension(path);
-
-            return extension.IsNotNullOrWhiteSpace() &&
-                   (platform.FileExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase) ||
-                    platform.ArchiveExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase) ||
-                    PlaylistExtensions.Contains(extension) ||
-                    CueExtensions.Contains(extension) ||
-                    (platform.MultiDisc != MultiDiscConvention.None && TrackExtensions.Contains(extension)));
-        }
+        private static bool IsGameFile(PlatformDefinition platform, string path) => GameFileSets.IsGameFile(platform, path);
 
         private List<LibraryScanFileSet> BuildFileSets(string basePath, List<string> files)
         {
-            var sets = new List<LibraryScanFileSet>();
-
-            foreach (var group in files.GroupBy(f => RomFileNameParser.Parse(Path.GetFileNameWithoutExtension(f)).SetName, StringComparer.OrdinalIgnoreCase))
-            {
-                var hasCue = group.Any(f => CueExtensions.Contains(Path.GetExtension(f)));
-                var parts = group.Select(f =>
+            return GameFileSets.Build(basePath, files, _diskProvider.GetFileSize)
+                .Select(set => new LibraryScanFileSet
                 {
-                    var parsed = RomFileNameParser.Parse(Path.GetFileNameWithoutExtension(f));
-
-                    return new GameFilePart
-                    {
-                        RelativePath = basePath.GetRelativePath(f),
-                        Size = _diskProvider.GetFileSize(f),
-                        Role = PartRole(Path.GetExtension(f), hasCue),
-                        DiscNumber = parsed.DiscNumber
-                    };
-                }).OrderBy(p => p.DiscNumber).ThenBy(p => p.RelativePath, StringComparer.OrdinalIgnoreCase).ToList();
-
-                var name = RomFileNameParser.Parse(group.Key);
-
-                sets.Add(new LibraryScanFileSet
-                {
-                    Name = group.Key,
-                    RelativePath = EntryPoint(parts).RelativePath,
-                    Regions = name.Regions,
-                    Revision = name.Revision,
-                    Flags = name.Flags,
-                    Parts = parts
-                });
-            }
-
-            return sets.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        }
-
-        private static GameFilePartRole PartRole(string extension, bool setHasCue)
-        {
-            if (PlaylistExtensions.Contains(extension))
-            {
-                return GameFilePartRole.Playlist;
-            }
-
-            if (CueExtensions.Contains(extension))
-            {
-                return GameFilePartRole.CueSheet;
-            }
-
-            if (setHasCue && TrackExtensions.Contains(extension))
-            {
-                return GameFilePartRole.Track;
-            }
-
-            return DiscImageExtensions.Contains(extension) ? GameFilePartRole.DiscImage : GameFilePartRole.Rom;
-        }
-
-        // What an emulator should load: the playlist, else the first disc's cue sheet, else the first disc or ROM.
-        private static GameFilePart EntryPoint(List<GameFilePart> parts)
-        {
-            return parts.FirstOrDefault(p => p.Role == GameFilePartRole.Playlist) ??
-                   parts.FirstOrDefault(p => p.Role == GameFilePartRole.CueSheet) ??
-                   parts.FirstOrDefault(p => p.Role is GameFilePartRole.DiscImage or GameFilePartRole.Rom) ??
-                   parts.First();
+                    Name = set.Name,
+                    RelativePath = set.RelativePath,
+                    Regions = set.Regions,
+                    Revision = set.Revision,
+                    Flags = set.Flags,
+                    Parts = set.Parts
+                })
+                .ToList();
         }
 
         private void Match(LibraryScanCandidate candidate, LibraryIndex library)

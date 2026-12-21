@@ -34,6 +34,13 @@ namespace NzbDrone.Core.Notifications.Mailgun
             _proxy.SendNotification(GAME_ADDED_TITLE, body, Settings);
         }
 
+        public override void OnImport(ImportMessage message)
+        {
+            var body = $"{message.Message}";
+
+            _proxy.SendNotification(ImportTitle(message, false), body, Settings);
+        }
+
         public override void OnGameDelete(GameDeleteMessage deleteMessage)
         {
             var body = $"{deleteMessage.Message}";

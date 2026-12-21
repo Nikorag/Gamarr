@@ -77,8 +77,9 @@ Notes:
       upgrades, size, blocklist, already queued, delay profiles, release profiles
 - [x] Ambiguous or low-confidence matches are never grabbed automatically; interactive search can grab them only by
       overriding the match onto the platform release being searched (recorded in history as a manual match)
-- [x] Download client category "gamarr" by default; downloads Gamarr did not grab are shown (optionally) but never
-      imported, removed or blocklisted automatically; blackhole downloads (no download id) are linked to their grab by title
+- [x] Download client category "gamarr" by default; downloads in the category that Gamarr did not grab are shown
+      (optionally), imported automatically only on an unambiguous match at or above the threshold (else manual import),
+      and never removed or blocklisted; blackhole downloads (no download id) are linked to their grab by title
 - [x] RSS sync, scheduled search (configurable interval, default 24h), automatic search per platform release or
       monitored releases of a game, Wanted (missing / cutoff unmet) with search all, interactive search
 - [x] /api/v1: release (search, grab, push), queue (+ details, status, actions), history (+ mark failed), blocklist,
@@ -97,14 +98,40 @@ Notes:
 - [ ] Help links still point at the Sonarr wiki (17 places) until Gamarr's own docs exist (1E)
 
 Notes:
-- Downloads that complete are left in the queue as "import pending": importing them is 1D.
 - Verified against a stub Torznab indexer serving fixture titles (no ROM content) and a blackhole client; no real
   indexer or download client has been exercised.
 
-## Phase 1D: Import and organisation
-- [ ] Safe archive inspection and extraction
-- [ ] Format validation, multi-disc grouping, M3U/CUE handling, DAT verification
-- [ ] Move/copy/hardlink; EmuDeck, RomM, combined, custom presets
+## Phase 1D: Import and organisation (ADR 0007)
+
+### 1D-1: Import
+- [x] Safe archive inspection and extraction (SharpCompress; zip, 7z, rar and multi-volume rar): traversal, absolute
+      paths, links, encryption, alternate data streams, entry count, size and compression-ratio limits checked before and while
+      extracting; extraction into a staging folder on the destination volume, removed afterwards
+- [x] Archives per platform: kept when the platform's emulators load them and they hold one ROM, otherwise extracted;
+      setting to always or never extract
+- [x] File sets shared with the library scan: multi-disc grouping, cue/gdi/ccd sheets and their tracks, m3u playlists;
+      validation (empty files, sheets pointing at missing or outside files, missing discs, sets with no game file);
+      .m3u generated for multi-disc sets on playlist platforms
+- [x] CRC32, MD5 and SHA-1 of every imported file, stored per part
+- [x] Move, copy or hardlink (move for usenet and extracted files; hardlink/copy while a torrent seeds); free-space
+      check; Linux permissions; upgrades send the replaced copy to the recycle bin
+- [x] Layouts per root folder: EmuDeck, RomM, combined (EmuDeck folders under roms/), custom template with validated
+      tokens; folder ids checked against EmuDeck's roms/ folder and RomM's platform slugs (2026-12-21)
+- [x] Automatic import of completed downloads; history (imported, file deleted) and download history so a download
+      is imported once
+- [x] Manual import: /api/v1/manualimport and a queue action to import a download into a chosen platform release,
+      choosing which copies to import
+- [x] Notifications on import and on upgrade (Discord, Slack, Telegram, Gotify, Pushcut, Notifiarr, Webhook, custom
+      script, and the other notifiers)
+- [x] Media management settings that do nothing for games removed from the UI (empty series folders, script import,
+      extra files, media info, rescan, file date, unmonitor deleted)
+
+Notes:
+- rar extraction is covered by name and volume tests only: no tool here writes rar fixtures.
+- Verified with synthetic files only (no ROM content).
+
+### 1D-2: Verification and RomM
+- [ ] DAT verification (No-Intro, Redump, TOSEC) against the stored checksums
 - [ ] RomM integration (heartbeat, scan trigger, platform/ROM lookup)
 
 ## Phase 1E: Production readiness

@@ -5,6 +5,7 @@ using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Import;
 using NzbDrone.Core.HealthCheck;
 using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.Messaging.Events;
@@ -19,6 +20,7 @@ namespace NzbDrone.Core.Notifications
         : IHandle<GameGrabbedEvent>,
           IHandle<GameAddedEvent>,
           IHandle<GameDeletedEvent>,
+          IHandle<GameImportedEvent>,
           IHandle<HealthCheckFailedEvent>,
           IHandle<HealthCheckRestoredEvent>,
           IHandle<UpdateInstalledEvent>,
@@ -245,6 +247,46 @@ namespace NzbDrone.Core.Notifications
                 {
                     _notificationStatusService.RecordFailure(notification.Definition.Id);
                     _logger.Warn(ex, "Unable to send OnGameAdd notification to: " + notification.Definition.Name);
+                }
+            }
+        }
+
+        public void Handle(GameImportedEvent message)
+        {
+            // The game is loaded by the import; a manual import of a folder may not have it.
+            var game = message.Game;
+
+            if (game == null)
+            {
+                return;
+            }
+
+            var importMessage = new ImportMessage
+            {
+                Message = GetMessage(game, message.PlatformRelease, message.GameFile.Quality),
+                Game = game,
+                PlatformRelease = message.PlatformRelease,
+                GameFile = message.GameFile,
+                ReplacedFiles = message.ReplacedFiles,
+                SourcePath = message.SourcePath,
+                DownloadId = message.DownloadId,
+                DownloadClientInfo = message.DownloadClientInfo
+            };
+
+            foreach (var notification in _notificationFactory.OnImportEnabled(importMessage.IsUpgrade))
+            {
+                try
+                {
+                    if (ShouldHandleGame(notification.Definition, game, message.PlatformRelease))
+                    {
+                        notification.OnImport(importMessage);
+                        _notificationStatusService.RecordSuccess(notification.Definition.Id);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _notificationStatusService.RecordFailure(notification.Definition.Id);
+                    _logger.Warn(ex, "Unable to send OnImport notification to: " + notification.Definition.Name);
                 }
             }
         }

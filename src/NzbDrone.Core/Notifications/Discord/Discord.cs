@@ -141,6 +141,11 @@ namespace NzbDrone.Core.Notifications.Discord
             SendGameEmbed(message.Game, GAME_ADDED_TITLE, (int)DiscordColors.Success);
         }
 
+        public override void OnImport(ImportMessage message)
+        {
+            SendGameEmbed(message.Game, ImportTitle(message, false), (int)DiscordColors.Success);
+        }
+
         public override void OnGameDelete(GameDeleteMessage deleteMessage)
         {
             SendGameEmbed(deleteMessage.Game, deleteMessage.DeletedFilesMessage, (int)DiscordColors.Danger);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Import;
 using NzbDrone.Core.Messaging.Events;
 
 namespace NzbDrone.Core.Download.History
@@ -18,7 +19,8 @@ namespace NzbDrone.Core.Download.History
                                           IHandle<GameGrabbedEvent>,
                                           IHandle<DownloadFailedEvent>,
                                           IHandle<DownloadIgnoredEvent>,
-                                          IHandle<GameDeletedEvent>
+                                          IHandle<GameDeletedEvent>,
+                                          IHandle<DownloadImportedEvent>
     {
         private readonly IDownloadHistoryRepository _repository;
 
@@ -164,6 +166,33 @@ namespace NzbDrone.Core.Download.History
 
             history.Data.Add("DownloadClient", message.DownloadClientInfo.Type);
             history.Data.Add("DownloadClientName", message.DownloadClientInfo.Name);
+
+            _repository.Insert(history);
+        }
+
+        // Remembers that the download was imported, so it is not imported again while it stays in the client.
+        public void Handle(DownloadImportedEvent message)
+        {
+            if (message.DownloadId.IsNullOrWhiteSpace())
+            {
+                return;
+            }
+
+            var history = new DownloadHistory
+            {
+                EventType = DownloadHistoryEventType.DownloadImported,
+                GameId = message.Game.Id,
+                PlatformReleaseId = message.PlatformRelease.Id,
+                DownloadId = message.DownloadId,
+                SourceTitle = message.SourceTitle,
+                Date = DateTime.UtcNow,
+                Protocol = message.DownloadClientInfo.Protocol,
+                DownloadClientId = message.DownloadClientInfo.Id
+            };
+
+            history.Data.Add("DownloadClient", message.DownloadClientInfo.Type);
+            history.Data.Add("DownloadClientName", message.DownloadClientInfo.Name);
+            history.Data.Add("ImportedFiles", message.ImportedFiles.Count.ToString());
 
             _repository.Insert(history);
         }

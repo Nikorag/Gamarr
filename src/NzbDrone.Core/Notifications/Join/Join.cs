@@ -27,6 +27,11 @@ namespace NzbDrone.Core.Notifications.Join
             _proxy.SendNotification(GAME_ADDED_TITLE_BRANDED, message.Message, Settings);
         }
 
+        public override void OnImport(ImportMessage message)
+        {
+            _proxy.SendNotification(ImportTitle(message, true), message.Message, Settings);
+        }
+
         public override void OnGameDelete(GameDeleteMessage deleteMessage)
         {
             _proxy.SendNotification(GAME_DELETED_TITLE_BRANDED, deleteMessage.Message, Settings);

@@ -12,6 +12,7 @@ namespace NzbDrone.Core.Notifications
     {
         List<INotification> OnGrabEnabled(bool filterBlockedNotifications = true);
         List<INotification> OnGameAddEnabled(bool filterBlockedNotifications = true);
+        List<INotification> OnImportEnabled(bool isUpgrade, bool filterBlockedNotifications = true);
         List<INotification> OnGameDeleteEnabled(bool filterBlockedNotifications = true);
         List<INotification> OnHealthIssueEnabled(bool filterBlockedNotifications = true);
         List<INotification> OnHealthRestoredEnabled(bool filterBlockedNotifications = true);
@@ -54,6 +55,19 @@ namespace NzbDrone.Core.Notifications
             }
 
             return GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnGameAdd).ToList();
+        }
+
+        // A new copy goes to notifications with On Import; a copy that replaced others to those with On Upgrade.
+        public List<INotification> OnImportEnabled(bool isUpgrade, bool filterBlockedNotifications = true)
+        {
+            var enabled = GetAvailableProviders().Where(n =>
+            {
+                var definition = (NotificationDefinition)n.Definition;
+
+                return isUpgrade ? definition.OnUpgrade : definition.OnImport;
+            });
+
+            return (filterBlockedNotifications ? FilterBlockedNotifications(enabled) : enabled).ToList();
         }
 
         public List<INotification> OnGameDeleteEnabled(bool filterBlockedNotifications = true)
@@ -129,6 +143,8 @@ namespace NzbDrone.Core.Notifications
             definition.SupportsOnGrab = provider.SupportsOnGrab;
             definition.SupportsOnGameAdd = provider.SupportsOnGameAdd;
             definition.SupportsOnGameDelete = provider.SupportsOnGameDelete;
+            definition.SupportsOnImport = provider.SupportsOnImport;
+            definition.SupportsOnUpgrade = provider.SupportsOnUpgrade;
             definition.SupportsOnHealthIssue = provider.SupportsOnHealthIssue;
             definition.SupportsOnHealthRestored = provider.SupportsOnHealthRestored;
             definition.SupportsOnApplicationUpdate = provider.SupportsOnApplicationUpdate;

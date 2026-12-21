@@ -38,6 +38,11 @@ namespace NzbDrone.Core.Notifications.Gotify
             SendNotification(GAME_ADDED_TITLE, message.Message, message.Game);
         }
 
+        public override void OnImport(ImportMessage message)
+        {
+            SendNotification(ImportTitle(message, false), message.Message, message.Game);
+        }
+
         public override void OnGameDelete(GameDeleteMessage message)
         {
             SendNotification(GAME_DELETED_TITLE, message.Message, message.Game);

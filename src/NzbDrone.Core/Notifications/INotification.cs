@@ -8,6 +8,7 @@ namespace NzbDrone.Core.Notifications
 
         void OnGrab(GrabMessage grabMessage);
         void OnGameAdd(GameAddMessage message);
+        void OnImport(ImportMessage message);
         void OnGameDelete(GameDeleteMessage deleteMessage);
         void OnHealthIssue(HealthCheck.HealthCheck healthCheck);
         void OnHealthRestored(HealthCheck.HealthCheck previousCheck);
@@ -16,6 +17,8 @@ namespace NzbDrone.Core.Notifications
         void ProcessQueue();
         bool SupportsOnGrab { get; }
         bool SupportsOnGameAdd { get; }
+        bool SupportsOnImport { get; }
+        bool SupportsOnUpgrade { get; }
         bool SupportsOnGameDelete { get; }
         bool SupportsOnHealthIssue { get; }
         bool SupportsOnHealthRestored { get; }
