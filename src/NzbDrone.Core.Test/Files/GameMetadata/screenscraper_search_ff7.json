@@ -1,0 +1,34 @@
+{
+  "header": { "APIversion": "2.0", "success": "true" },
+  "response": {
+    "jeux": [
+      {
+        "id": "3",
+        "noms": [
+          { "region": "jp", "text": "ファイナルファンタジーVII" },
+          { "region": "us", "text": "Final Fantasy VII" },
+          { "region": "eu", "text": "Final Fantasy VII" }
+        ],
+        "systeme": { "id": "57", "text": "Playstation" },
+        "editeur": { "id": "1", "text": "Squaresoft" },
+        "developpeur": { "id": "2", "text": "Square" },
+        "synopsis": [
+          { "langue": "fr", "text": "Cloud rejoint Avalanche." },
+          { "langue": "en", "text": "Cloud joins Avalanche." }
+        ],
+        "dates": [
+          { "region": "jp", "text": "1997-01-31" },
+          { "region": "us", "text": "1997-09-07" },
+          { "region": "eu", "text": "1997-11" }
+        ],
+        "genres": [ { "id": "1", "noms": [ { "langue": "en", "text": "Role playing game" }, { "langue": "fr", "text": "Jeu de rôle" } ] } ],
+        "medias": [
+          { "type": "box-2D", "region": "jp", "url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?media=box-2D(jp)" },
+          { "type": "box-2D", "region": "us", "url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?media=box-2D(us)" },
+          { "type": "ss", "region": "wor", "url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?media=ss" }
+        ]
+      },
+      { "id": "0" }
+    ]
+  }
+}

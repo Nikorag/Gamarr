@@ -20,6 +20,14 @@ function Settings() {
           {translate('MediaManagementSettingsSummary')}
         </div>
 
+        <Link className={styles.link} to="/settings/metadatasources">
+          {translate('MetadataSources')}
+        </Link>
+
+        <div className={styles.summary}>
+          {translate('MetadataSourcesSettingsSummary')}
+        </div>
+
         <Link className={styles.link} to="/settings/profiles">
           {translate('Profiles')}
         </Link>
@@ -82,14 +90,6 @@ function Settings() {
 
         <div className={styles.summary}>
           {translate('MetadataSettingsSeriesSummary')}
-        </div>
-
-        <Link className={styles.link} to="/settings/metadatasource">
-          {translate('MetadataSource')}
-        </Link>
-
-        <div className={styles.summary}>
-          {translate('MetadataSourceSettingsSeriesSummary')}
         </div>
 
         <Link className={styles.link} to="/settings/tags">

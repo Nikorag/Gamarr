@@ -1,0 +1,111 @@
+.searchResult {
+  position: relative;
+  margin: 16px 0;
+  padding: 18px;
+  width: 100%;
+  border: 1px solid var(--borderColor);
+  border-radius: 12px;
+  color: inherit;
+}
+
+.underlay {
+  @add-mixin cover;
+
+  border-radius: 12px;
+  background-color: var(--addSeriesBackgroundColor);
+  transition: background 300ms;
+
+  &:hover {
+    background-color: var(--pageBackground);
+    box-shadow: 0 0 0 1px var(--themeBlue), 0 8px 24px rgba(0, 0, 0, 0.35);
+    transition: all 150ms ease-in;
+  }
+}
+
+.overlay {
+  @add-mixin linkOverlay;
+
+  position: relative;
+  display: flex;
+}
+
+.poster {
+  position: relative;
+  flex: 0 0 140px;
+  overflow: hidden;
+  margin-right: 20px;
+  height: 196px;
+  border-radius: 8px;
+}
+
+.content {
+  display: flex;
+  flex: 0 1 100%;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.titleRow {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.title {
+  font-weight: 400;
+  font-size: 28px;
+}
+
+.year {
+  color: var(--disabledColor);
+  font-size: 22px;
+}
+
+.sourceLink {
+  composes: link from '~Components/Link/Link.css';
+
+  margin-left: auto;
+  color: var(--helpTextColor);
+  font-size: $smallFontSize;
+  pointer-events: all;
+}
+
+.meta {
+  margin-top: 4px;
+  color: var(--helpTextColor);
+  font-size: $smallFontSize;
+}
+
+.platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+
+  margin-top: 10px;
+}
+
+.overview {
+  overflow: hidden;
+  margin-top: 12px;
+  max-height: 64px;
+  text-overflow: ellipsis;
+}
+
+@media only screen and (max-width: $breakpointSmall) {
+  .poster {
+    display: none;
+  }
+
+  .title {
+    font-size: 22px;
+  }
+}
+
+.posterImage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

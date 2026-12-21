@@ -26,6 +26,15 @@ namespace Sonarr.Http
         public int Version { get; set; }
     }
 
+    // Gamarr's own resources (games, platforms, metadata sources).
+    public class V1ApiControllerAttribute : VersionedApiControllerAttribute
+    {
+        public V1ApiControllerAttribute(string resource = "[controller]")
+            : base(1, resource)
+        {
+        }
+    }
+
     public class V3ApiControllerAttribute : VersionedApiControllerAttribute
     {
         public V3ApiControllerAttribute(string resource = "[controller]")

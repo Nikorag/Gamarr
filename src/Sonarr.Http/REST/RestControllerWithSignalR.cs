@@ -29,6 +29,9 @@ namespace Sonarr.Http.REST
             }
         }
 
+        // V3 and the Gamarr API broadcast; V5 shares models with V3 and would otherwise send every change twice.
+        private bool BroadcastsSignalR => GetType().Namespace.Contains("V3") || GetType().Namespace.StartsWith("Gamarr.Api");
+
         [NonAction]
         public void Handle(ModelEvent<TModel> message)
         {
@@ -70,7 +73,7 @@ namespace Sonarr.Http.REST
                 return;
             }
 
-            if (GetType().Namespace.Contains("V3"))
+            if (BroadcastsSignalR)
             {
                 var signalRMessage = new SignalRMessage
                 {
@@ -90,7 +93,7 @@ namespace Sonarr.Http.REST
                 return;
             }
 
-            if (GetType().Namespace.Contains("V3"))
+            if (BroadcastsSignalR)
             {
                 var signalRMessage = new SignalRMessage
                 {

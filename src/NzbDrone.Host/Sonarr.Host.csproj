@@ -22,6 +22,7 @@
 		<ProjectReference Include="..\NzbDrone.SignalR\Sonarr.SignalR.csproj" />
 		<ProjectReference Include="..\Sonarr.Api.V3\Sonarr.Api.V3.csproj" />
 		<ProjectReference Include="..\Sonarr.Api.V5\Sonarr.Api.V5.csproj" />
+		<ProjectReference Include="..\Gamarr.Api.V1\Gamarr.Api.V1.csproj" />
 		<ProjectReference Include="..\Sonarr.Http\Sonarr.Http.csproj" />
 	</ItemGroup>
 	<ItemGroup>

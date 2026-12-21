@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using DryIoc;
+using Gamarr.Api.V1.Games;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
@@ -94,6 +95,7 @@ namespace NzbDrone.Host
             // Register all controllers from the API and HTTP projects
             .AddApplicationPart(typeof(SystemController).Assembly)
             .AddApplicationPart(typeof(SeriesLookupController).Assembly)
+            .AddApplicationPart(typeof(GameController).Assembly)
             .AddApplicationPart(typeof(StaticResourceController).Assembly)
             .AddJsonOptions(options =>
             {
@@ -103,6 +105,18 @@ namespace NzbDrone.Host
 
             services.AddSwaggerGen(c =>
             {
+                c.SwaggerDoc("v1", new OpenApiInfo
+                {
+                    Version = "1.0.0",
+                    Title = "Gamarr",
+                    Description = "Gamarr API - games, platforms, platform releases and metadata sources.",
+                    License = new OpenApiLicense
+                    {
+                        Name = "GPL-3.0",
+                        Url = new Uri("https://www.gnu.org/licenses/gpl-3.0.html")
+                    }
+                });
+
                 c.SwaggerDoc("v3", new OpenApiInfo
                 {
                     Version = "3.0.0",

@@ -12,7 +12,8 @@ namespace NzbDrone.Core.GameMetadata
     public interface IGameLookupService
     {
         List<GameMetadataResult> Search(string term);
-        GameMetadataResult GetGame(string source, string sourceId);
+        List<GameMetadataResult> Search(string title, string platformId);
+        GameMetadataResult GetGame(string source, string sourceId, bool bypassCache = false);
     }
 
     // Searches the configured metadata sources in priority order, failing over when one is
@@ -39,8 +40,16 @@ namespace NzbDrone.Core.GameMetadata
 
         public List<GameMetadataResult> Search(string term)
         {
-            var query = GameSearchQuery.Parse(term, _platformRegistry);
+            return Search(GameSearchQuery.Parse(term, _platformRegistry));
+        }
 
+        public List<GameMetadataResult> Search(string title, string platformId)
+        {
+            return Search(GameSearchQuery.ForPlatform(title, platformId));
+        }
+
+        private List<GameMetadataResult> Search(GameSearchQuery query)
+        {
             if (query.IsIdLookup)
             {
                 var game = GetGame(query.Source, query.SourceId);
@@ -66,7 +75,7 @@ namespace NzbDrone.Core.GameMetadata
             {
                 try
                 {
-                    var results = _searchCache.Get($"{source.Definition.Id}:{query.RawTerm.ToLowerInvariant()}", () => SearchSource(source, query), SearchCacheLifetime);
+                    var results = _searchCache.Get($"{source.Definition.Id}:{query.PlatformId}:{query.IsPlatformOnly}:{query.RawTerm.ToLowerInvariant()}", () => SearchSource(source, query), SearchCacheLifetime);
 
                     return Rank(results, query);
                 }
@@ -80,7 +89,7 @@ namespace NzbDrone.Core.GameMetadata
             throw new GameMetadataException("All metadata sources failed: " + string.Join("; ", failures.Select(f => f.Message)), failures.Last());
         }
 
-        public GameMetadataResult GetGame(string source, string sourceId)
+        public GameMetadataResult GetGame(string source, string sourceId, bool bypassCache = false)
         {
             var provider = _sourceFactory.RefreshEnabled().Concat(_sourceFactory.SearchEnabled())
                 .FirstOrDefault(s => s.SourceKey.Equals(source, StringComparison.OrdinalIgnoreCase));
@@ -90,12 +99,21 @@ namespace NzbDrone.Core.GameMetadata
                 throw new GameMetadataException($"No enabled metadata source for '{source}'");
             }
 
-            return _gameCache.Get($"{provider.SourceKey}:{sourceId}", () => Normalise(provider, provider.GetGame(sourceId)), GameCacheLifetime);
+            var key = $"{provider.SourceKey}:{sourceId}";
+
+            if (bypassCache)
+            {
+                _gameCache.Remove(key);
+            }
+
+            return _gameCache.Get(key, () => Normalise(provider, provider.GetGame(sourceId)), GameCacheLifetime);
         }
 
         private List<GameMetadataResult> SearchSource(IGameMetadataSource source, GameSearchQuery query)
         {
-            var results = source.Search(new GameSearchRequest { Term = query.RawTerm }).Select(r => Normalise(source, r)).ToList();
+            var results = query.IsPlatformOnly
+                ? new List<GameMetadataResult>()
+                : source.Search(new GameSearchRequest { Term = query.RawTerm }).Select(r => Normalise(source, r)).ToList();
 
             // "mario kart n64" rarely matches as typed: also search the title alone, restricted to the platform.
             if (query.PlatformId != null)

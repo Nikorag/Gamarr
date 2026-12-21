@@ -1,0 +1,43 @@
+[
+  {
+    "id": 1074,
+    "name": "Super Mario 64",
+    "slug": "super-mario-64",
+    "summary": "Mario explores Princess Peach's castle to recover the Power Stars.",
+    "url": "https://www.igdb.com/games/super-mario-64",
+    "first_release_date": 835488000,
+    "game_type": { "id": 0, "type": "Main Game" },
+    "cover": { "id": 1, "image_id": "co721v" },
+    "screenshots": [ { "id": 2, "image_id": "sc1abc" }, { "id": 3, "image_id": "sc1abd" } ],
+    "artworks": [ { "id": 4, "image_id": "ar1xyz" } ],
+    "platforms": [ { "id": 4, "name": "Nintendo 64" }, { "id": 5, "name": "Wii" } ],
+    "alternative_names": [
+      { "id": 10, "name": "Super Mario 64", "comment": "Same as main" },
+      { "id": 11, "name": "スーパーマリオ64", "comment": "Japanese title" },
+      { "id": 12, "name": "SM64", "comment": "Abbreviation" }
+    ],
+    "involved_companies": [
+      { "id": 20, "company": { "id": 70, "name": "Nintendo EAD" }, "developer": true, "publisher": false, "porting": false },
+      { "id": 21, "company": { "id": 71, "name": "Nintendo" }, "developer": false, "publisher": true, "porting": false }
+    ],
+    "genres": [ { "id": 8, "name": "Platform" }, { "id": 31, "name": "Adventure" } ],
+    "game_modes": [ { "id": 1, "name": "Single player" } ],
+    "franchise": { "id": 169, "name": "Super Mario" },
+    "franchises": [ { "id": 169, "name": "Super Mario" }, { "id": 845, "name": "Mario" } ],
+    "release_dates": [
+      { "id": 30, "date": 835488000, "platform": 4, "release_region": { "id": 5, "region": "japan" } },
+      { "id": 31, "date": 843436800, "platform": 4, "release_region": { "id": 2, "region": "north_america" } },
+      { "id": 32, "date": 857174400, "platform": 4, "release_region": { "id": 1, "region": "europe" } },
+      { "id": 33, "date": 1164758400, "platform": 5, "release_region": { "id": 8, "region": "worldwide" } }
+    ]
+  },
+  {
+    "id": 2183,
+    "name": "Super Mario 64 DS",
+    "slug": "super-mario-64-ds",
+    "first_release_date": 1100736000,
+    "game_type": { "id": 2, "type": "Remake" },
+    "platforms": [ { "id": 20, "name": "Nintendo DS" } ],
+    "release_dates": [ { "id": 40, "date": 1100736000, "platform": 20, "release_region": { "id": 2, "region": "north_america" } } ]
+  }
+]

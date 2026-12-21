@@ -1,0 +1,44 @@
+{
+  "code": 200,
+  "status": "Success",
+  "data": {
+    "count": 2,
+    "games": [
+      {
+        "id": 1234,
+        "game_title": "Sonic the Hedgehog",
+        "release_date": "1991-06-23",
+        "platform": 18,
+        "overview": "Sonic races to stop Dr. Robotnik.",
+        "developers": [ 6830 ],
+        "publishers": [ 15 ],
+        "genres": [ 15 ],
+        "alternates": [ "Sonic 1", "Sonic the Hedgehog" ]
+      },
+      {
+        "id": 5678,
+        "game_title": "Sonic the Hedgehog",
+        "release_date": "1991-12-28",
+        "platform": 35,
+        "developers": [],
+        "publishers": [ 15 ],
+        "genres": []
+      }
+    ]
+  },
+  "include": {
+    "boxart": {
+      "base_url": {
+        "original": "https://cdn.thegamesdb.net/images/original/",
+        "large": "https://cdn.thegamesdb.net/images/large/"
+      },
+      "data": {
+        "1234": [
+          { "id": 1, "type": "boxart", "side": "back", "filename": "boxart/back/1234-1.jpg" },
+          { "id": 2, "type": "boxart", "side": "front", "filename": "boxart/front/1234-1.jpg" }
+        ]
+      }
+    }
+  },
+  "remaining_monthly_allowance": 2990
+}

@@ -18,6 +18,7 @@ import ImportListExclusion from 'typings/ImportListExclusion';
 import ImportListOptionsSettings from 'typings/ImportListOptionsSettings';
 import Indexer from 'typings/Indexer';
 import IndexerFlag from 'typings/IndexerFlag';
+import MetadataSource from 'typings/MetadataSource';
 import Notification from 'typings/Notification';
 import QualityDefinition from 'typings/QualityDefinition';
 import QualityProfile from 'typings/QualityProfile';
@@ -95,6 +96,14 @@ export interface IndexerAppState
     AppSectionDeleteState,
     AppSectionSaveState,
     AppSectionSchemaState<Presets<Indexer>> {
+  isTestingAll: boolean;
+}
+
+export interface MetadataSourceAppState
+  extends AppSectionState<MetadataSource>,
+    AppSectionDeleteState,
+    AppSectionSaveState,
+    AppSectionSchemaState<MetadataSource> {
   isTestingAll: boolean;
 }
 
@@ -177,6 +186,7 @@ interface SettingsAppState {
   languages: LanguageSettingsAppState;
   mediaManagement: MediaManagementAppState;
   metadata: MetadataAppState;
+  metadataSources: MetadataSourceAppState;
   naming: NamingAppState;
   namingExamples: NamingExamplesAppState;
   notifications: NotificationAppState;

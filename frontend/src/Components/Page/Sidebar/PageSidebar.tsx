@@ -45,26 +45,20 @@ interface SidebarItem {
 
 const LINKS: SidebarItem[] = [
   {
-    iconName: icons.SERIES_CONTINUING,
-    title: () => translate('Series'),
+    iconName: icons.GAME,
+    title: () => translate('Library'),
     to: '/',
-    alias: '/series',
+    alias: '/game',
     children: [
       {
-        title: () => translate('AddNew'),
+        title: () => translate('AddGame'),
         to: '/add/new',
       },
       {
-        title: () => translate('LibraryImport'),
-        to: '/add/import',
+        title: () => translate('LibraryScan'),
+        to: '/add/scan',
       },
     ],
-  },
-
-  {
-    iconName: icons.CALENDAR,
-    title: () => translate('Calendar'),
-    to: '/calendar',
   },
 
   {
@@ -89,22 +83,6 @@ const LINKS: SidebarItem[] = [
   },
 
   {
-    iconName: icons.WARNING,
-    title: () => translate('Wanted'),
-    to: '/wanted/missing',
-    children: [
-      {
-        title: () => translate('Missing'),
-        to: '/wanted/missing',
-      },
-      {
-        title: () => translate('CutoffUnmet'),
-        to: '/wanted/cutoffunmet',
-      },
-    ],
-  },
-
-  {
     iconName: icons.SETTINGS,
     title: () => translate('Settings'),
     to: '/settings',
@@ -112,6 +90,10 @@ const LINKS: SidebarItem[] = [
       {
         title: () => translate('MediaManagement'),
         to: '/settings/mediamanagement',
+      },
+      {
+        title: () => translate('MetadataSources'),
+        to: '/settings/metadatasources',
       },
       {
         title: () => translate('Profiles'),
@@ -144,10 +126,6 @@ const LINKS: SidebarItem[] = [
       {
         title: () => translate('Metadata'),
         to: '/settings/metadata',
-      },
-      {
-        title: () => translate('MetadataSource'),
-        to: '/settings/metadatasource',
       },
       {
         title: () => translate('Tags'),

@@ -1,0 +1,148 @@
+.innerContentBody {
+  padding: 0;
+}
+
+.header {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  filter: blur(2px);
+  transform: scale(1.03);
+}
+
+.backdropOverlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(16, 18, 28, 0.96) 0%, rgba(16, 18, 28, 0.82) 55%, rgba(16, 18, 28, 0.65) 100%);
+}
+
+.headerContent {
+  position: relative;
+  display: flex;
+  padding: 30px;
+  color: var(--white);
+  gap: 32px;
+}
+
+.poster {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  width: 220px;
+  height: 300px;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.title {
+  font-weight: 600;
+  font-size: 40px;
+  line-height: 1.15;
+}
+
+.year {
+  color: var(--helpTextColor);
+  font-weight: 300;
+  font-size: 28px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  color: #c9cadb;
+  gap: 6px 18px;
+}
+
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  gap: 4px;
+}
+
+.overview {
+  overflow: auto;
+  margin-top: 16px;
+  max-width: 900px;
+  max-height: 140px;
+  line-height: 1.5;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  gap: 8px;
+}
+
+.content {
+  padding: 24px 30px;
+}
+
+.sectionTitle {
+  margin-bottom: 12px;
+  font-weight: 600;
+  font-size: 20px;
+}
+
+.regions {
+  composes: cell from '~Components/Table/Cells/TableRowCell.css';
+
+  color: var(--helpTextColor);
+  font-size: $smallFontSize;
+}
+
+.actions {
+  composes: cell from '~Components/Table/Cells/TableRowCell.css';
+
+  white-space: nowrap;
+}
+
+.alternativeTitles {
+  margin-top: 24px;
+  color: var(--helpTextColor);
+}
+
+@media only screen and (max-width: $breakpointSmall) {
+  .poster {
+    display: none;
+  }
+
+  .headerContent {
+    padding: 20px;
+  }
+
+  .title {
+    font-size: 28px;
+  }
+}
+
+.posterImage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

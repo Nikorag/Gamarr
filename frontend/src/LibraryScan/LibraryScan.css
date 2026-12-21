@@ -1,0 +1,46 @@
+.form {
+  margin-top: 20px;
+  max-width: 900px;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+
+  margin-bottom: 20px;
+}
+
+.summary {
+  margin-bottom: 15px;
+  color: var(--helpTextColor);
+}
+
+.empty {
+  margin-top: 20px;
+  color: var(--helpTextColor);
+}
+
+.select {
+  composes: cell from '~Components/Table/Cells/TableRowCell.css';
+
+  width: 40px;
+}
+
+.title {
+  font-weight: bold;
+}
+
+.location {
+  overflow: hidden;
+  max-width: 420px;
+  color: var(--helpTextColor);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.message {
+  margin-top: 4px;
+  color: var(--helpTextColor);
+  font-size: 12px;
+}

@@ -23,18 +23,34 @@ Gamarr is built from Sonarr (GPL-3.0); upstream copyright and licence notices ar
 - [x] Brand: logo (icon, horizontal dark/light/mono, app icon, maskable), favicon, PWA, Windows .ico, macOS .icns
 - [x] Design tokens (Styles/Themes/tokens.js), dark default theme, light theme, AA-checked button contrast
 - [x] Header, login page, page title, loading messages rebranded
-- [ ] Remaining TV-only cloud calls (SkyHook series lookup, MyAnimeList list) go with the TV code in 1B/1C
+- [x] Remaining TV-only cloud calls removed (1B): SkyHook, services.sonarr.tv scene mappings and daily series, TheXEM,
+      MyAnimeList import list; the series refresh task is unscheduled. RetiredSeriesMetadataSource stands in for the
+      TV metadata interfaces (it refuses every call, no network) until the TV code goes in 1C
 - [ ] Packaging scripts, Debian unit, macOS bundle, Windows installer names (1E)
 
 ## Phase 1B: Metadata and library
-- [ ] IGDB source (Twitch client-credentials, 4 req/s)
-- [ ] ScreenScraper source (dev + user credentials)
-- [ ] TheGamesDB source
-- [ ] Metadata Sources settings UI and API
-- [ ] Game lookup, Add Game flow, duplicate handling
-- [ ] Library (cover grid, compact grid, table, filters), game details
-- [ ] Existing library scan with dry run
-- [ ] Remove series/season/episode UI and APIs
+- [x] IGDB source (Twitch client-credentials, token cache, 401 retry, 4 req/s)
+- [x] ScreenScraper source (dev + user credentials, region preference, quota/closed responses as unavailable)
+- [x] TheGamesDB source (v1.1 search, box art, cached developer/publisher/genre names)
+- [x] Metadata Sources settings UI and API (/api/v1/metadatasource; add, edit, test, priority)
+- [x] Game lookup, Add Game flow, duplicate handling (same game + platform + edition is a 409; a new platform joins the game)
+- [x] Library (cover grid, compact grid, table, text/platform/status filters, sort), game details (platform
+      releases, monitoring, edit, add platform, delete with or without files), scheduled metadata refresh, local covers
+- [x] Existing library scan with dry run (Library > Library Scan): <root>/<platform>/<game>, RomM roms/ layouts,
+      No-Intro/Redump/TOSEC/GoodTools file-name tags, multi-disc folders, cue/bin and m3u sets, regional variants grouped
+      as copies of one game; only an exact title on the same platform matches automatically, ambiguous and unmatched
+      games need a choice; import adds the game and records its files; deleting a release never recycles a shared
+      platform folder
+- [x] Series/season/episode UI routes, sidebar entries and settings links removed
+- [ ] V3 series/episode API controllers and the TV backend (parser, decision engine, episode import) go in 1C,
+      where the game release pipeline replaces them
+
+Notes:
+- Live IGDB and ScreenScraper calls have not been exercised: the fixtures in NzbDrone.Core.Test/Files/GameMetadata are
+  synthetic and documented as such. Run a connection test with real credentials before relying on them.
+- TheGamesDB keeps one record per game per platform, so a game added from TheGamesDB on two platforms is two lookups;
+  Gamarr does not merge different TheGamesDB ids for the same game automatically.
+- Scan reports are held in memory: a restart discards the last dry run (scan again).
 
 ## Phase 1C: Release acquisition
 - [ ] Release parser (No-Intro, Redump, TOSEC, GoodTools, scene), region/language/revision/disc detection

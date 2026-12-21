@@ -3,11 +3,13 @@ import {
   HubConnectionBuilder,
   LogLevel,
 } from '@microsoft/signalr';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import ModelBase from 'App/ModelBase';
 import AppState from 'App/State/AppState';
 import Command from 'Commands/Command';
+import { GAMES_KEY, PLATFORMS_KEY } from 'Game/useGames';
 import { setAppValue, setVersion } from 'Store/Actions/appActions';
 import { removeItem, update, updateItem } from 'Store/Actions/baseActions';
 import {
@@ -18,7 +20,10 @@ import {
 import { fetchQueue, fetchQueueDetails } from 'Store/Actions/queueActions';
 import { fetchRootFolders } from 'Store/Actions/rootFolderActions';
 import { fetchSeries } from 'Store/Actions/seriesActions';
-import { fetchQualityDefinitions } from 'Store/Actions/settingsActions';
+import {
+  fetchMetadataSources,
+  fetchQualityDefinitions,
+} from 'Store/Actions/settingsActions';
 import { fetchHealth } from 'Store/Actions/systemActions';
 import { fetchTagDetails, fetchTags } from 'Store/Actions/tagActions';
 import { repopulatePage } from 'Utilities/pagePopulator';
@@ -37,6 +42,7 @@ interface SignalRMessage {
 
 function SignalRListener() {
   const dispatch = useDispatch();
+  const queryClient = useQueryClient();
 
   const isQueuePopulated = useSelector(
     (state: AppState) => state.queue.paged.isPopulated
@@ -267,6 +273,18 @@ function SignalRListener() {
         dispatch(removeItem({ section: 'series', id: body.resource.id }));
       }
 
+      return;
+    }
+
+    // Gamarr resources are held in react-query; refetch them when the server reports a change.
+    if (name === 'game' || name === 'platformrelease') {
+      queryClient.invalidateQueries({ queryKey: [GAMES_KEY] });
+      queryClient.invalidateQueries({ queryKey: [PLATFORMS_KEY] });
+      return;
+    }
+
+    if (name === 'metadatasource') {
+      dispatch(fetchMetadataSources());
       return;
     }
 

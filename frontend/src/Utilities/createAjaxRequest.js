@@ -7,7 +7,13 @@ function isRelative(ajaxOptions) {
   return !absUrlRegex.test(ajaxOptions.url);
 }
 
+// Gamarr resources live under /api/v1; callers pass those with their version prefix.
 function addRootUrl(ajaxOptions) {
+  if (ajaxOptions.url.startsWith('/api/')) {
+    ajaxOptions.url = window.Sonarr.urlBase + ajaxOptions.url;
+    return;
+  }
+
   ajaxOptions.url = apiRoot + ajaxOptions.url;
 }
 

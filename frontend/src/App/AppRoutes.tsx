@@ -3,13 +3,12 @@ import { Redirect, Route } from 'react-router-dom';
 import Blocklist from 'Activity/Blocklist/Blocklist';
 import History from 'Activity/History/History';
 import Queue from 'Activity/Queue/Queue';
-import AddNewSeries from 'AddSeries/AddNewSeries/AddNewSeries';
-import ImportSeriesPage from 'AddSeries/ImportSeries/ImportSeriesPage';
-import CalendarPage from 'Calendar/CalendarPage';
+import AddGame from 'AddGame/AddGame';
 import NotFound from 'Components/NotFound';
 import Switch from 'Components/Router/Switch';
-import SeriesDetailsPage from 'Series/Details/SeriesDetailsPage';
-import SeriesIndex from 'Series/Index/SeriesIndex';
+import GameDetailsPage from 'GameDetails/GameDetailsPage';
+import GameIndex from 'GameIndex/GameIndex';
+import LibraryScan from 'LibraryScan/LibraryScan';
 import CustomFormatSettingsPage from 'Settings/CustomFormats/CustomFormatSettingsPage';
 import DownloadClientSettings from 'Settings/DownloadClients/DownloadClientSettings';
 import GeneralSettings from 'Settings/General/GeneralSettings';
@@ -17,7 +16,7 @@ import ImportListSettings from 'Settings/ImportLists/ImportListSettings';
 import IndexerSettings from 'Settings/Indexers/IndexerSettings';
 import MediaManagement from 'Settings/MediaManagement/MediaManagement';
 import MetadataSettings from 'Settings/Metadata/MetadataSettings';
-import MetadataSourceSettings from 'Settings/MetadataSource/MetadataSourceSettings';
+import MetadataSourcesSettings from 'Settings/MetadataSources/MetadataSourceSettings';
 import NotificationSettings from 'Settings/Notifications/NotificationSettings';
 import Profiles from 'Settings/Profiles/Profiles';
 import Quality from 'Settings/Quality/Quality';
@@ -31,8 +30,6 @@ import Status from 'System/Status/Status';
 import Tasks from 'System/Tasks/Tasks';
 import Updates from 'System/Updates/Updates';
 import getPathWithUrlBase from 'Utilities/getPathWithUrlBase';
-import CutoffUnmet from 'Wanted/CutoffUnmet/CutoffUnmet';
-import Missing from 'Wanted/Missing/Missing';
 
 function RedirectWithUrlBase() {
   return <Redirect to={getPathWithUrlBase('/')} />;
@@ -42,10 +39,10 @@ function AppRoutes() {
   return (
     <Switch>
       {/*
-        Series
+        Games
       */}
 
-      <Route exact={true} path="/" component={SeriesIndex} />
+      <Route exact={true} path="/" component={GameIndex} />
 
       {window.Sonarr.urlBase && (
         <Route
@@ -58,21 +55,11 @@ function AppRoutes() {
         />
       )}
 
-      <Route path="/add/new" component={AddNewSeries} />
+      <Route path="/add/new" component={AddGame} />
 
-      <Route path="/add/import" component={ImportSeriesPage} />
+      <Route path="/add/scan" component={LibraryScan} />
 
-      <Route path="/serieseditor" exact={true} render={RedirectWithUrlBase} />
-
-      <Route path="/seasonpass" exact={true} render={RedirectWithUrlBase} />
-
-      <Route path="/series/:titleSlug" component={SeriesDetailsPage} />
-
-      {/*
-        Calendar
-      */}
-
-      <Route path="/calendar" component={CalendarPage} />
+      <Route path="/game/:titleSlug" component={GameDetailsPage} />
 
       {/*
         Activity
@@ -85,20 +72,17 @@ function AppRoutes() {
       <Route path="/activity/blocklist" component={Blocklist} />
 
       {/*
-        Wanted
-      */}
-
-      <Route path="/wanted/missing" component={Missing} />
-
-      <Route path="/wanted/cutoffunmet" component={CutoffUnmet} />
-
-      {/*
         Settings
       */}
 
       <Route exact={true} path="/settings" component={Settings} />
 
       <Route path="/settings/mediamanagement" component={MediaManagement} />
+
+      <Route
+        path="/settings/metadatasources"
+        component={MetadataSourcesSettings}
+      />
 
       <Route path="/settings/profiles" component={Profiles} />
 
@@ -121,11 +105,6 @@ function AppRoutes() {
       <Route path="/settings/connect" component={NotificationSettings} />
 
       <Route path="/settings/metadata" component={MetadataSettings} />
-
-      <Route
-        path="/settings/metadatasource"
-        component={MetadataSourceSettings}
-      />
 
       <Route path="/settings/tags" component={TagSettings} />
 

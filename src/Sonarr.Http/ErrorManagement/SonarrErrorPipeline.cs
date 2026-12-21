@@ -8,6 +8,7 @@ using NLog;
 using NzbDrone.Common.Serializer;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Exceptions;
+using NzbDrone.Core.GameMetadata;
 using Sonarr.Http.Exceptions;
 
 namespace Sonarr.Http.ErrorManagement
@@ -55,6 +56,13 @@ namespace Sonarr.Http.ErrorManagement
             else if (exception is NzbDroneClientException clientException)
             {
                 statusCode = clientException.StatusCode;
+            }
+            else if (exception is GameMetadataException metadataException)
+            {
+                // Provider outages and missing configuration are expected conditions, not server faults.
+                _logger.Warn("Metadata lookup failed: {0}", metadataException.Message);
+                statusCode = HttpStatusCode.ServiceUnavailable;
+                errorModel.Description = null;
             }
             else if (exception is ModelNotFoundException)
             {

@@ -24,6 +24,16 @@ namespace NzbDrone.Core.GameMetadata
 
         public bool IsIdLookup => SourceId.IsNotNullOrWhiteSpace();
 
+        // A title already known to belong to a platform (e.g. read from a platform folder on disk).
+        public static GameSearchQuery ForPlatform(string title, string platformId)
+        {
+            var trimmed = title?.Trim() ?? string.Empty;
+
+            return new GameSearchQuery { RawTerm = trimmed, TermWithoutPlatform = trimmed, PlatformId = platformId };
+        }
+
+        public bool IsPlatformOnly => PlatformId != null && RawTerm == TermWithoutPlatform;
+
         public static GameSearchQuery Parse(string term, IPlatformRegistry platformRegistry)
         {
             var query = new GameSearchQuery { RawTerm = term?.Trim() ?? string.Empty };
