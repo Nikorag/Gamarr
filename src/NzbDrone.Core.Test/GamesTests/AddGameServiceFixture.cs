@@ -245,7 +245,12 @@ namespace NzbDrone.Core.Test.GamesTests
 
             game.Title.Should().Be("New");
             release.ReleaseDate.Should().Be(new DateTime(1996, 6, 23));
-            Mocker.GetMock<IGameService>().Verify(s => s.UpdateGame(game), Times.Once());
+
+            // Only metadata is written, so the refresh can't undo changes the user made meanwhile.
+            Mocker.GetMock<IGameService>().Verify(s => s.UpdateGameMetadata(game), Times.Once());
+            Mocker.GetMock<IGameService>().Verify(s => s.UpdateGame(It.IsAny<Game>()), Times.Never());
+            Mocker.GetMock<IPlatformReleaseService>().Verify(s => s.UpdateReleaseDates(It.Is<List<PlatformRelease>>(l => l.Single() == release)), Times.Once());
+            Mocker.GetMock<IPlatformReleaseService>().Verify(s => s.Update(It.IsAny<List<PlatformRelease>>()), Times.Never());
         }
     }
 }

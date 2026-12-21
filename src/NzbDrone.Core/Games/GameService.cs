@@ -20,6 +20,10 @@ namespace NzbDrone.Core.Games
         bool TitleSlugInUse(string titleSlug, int exceptGameId = 0);
         Game InsertGame(Game game);
         Game UpdateGame(Game game);
+
+        // Writes only the metadata columns (GameMetadataApplier.Fields) and returns the game as stored, so changes
+        // the user made to other settings meanwhile are kept.
+        Game UpdateGameMetadata(Game game);
         void DeleteGame(int id, bool deleteFiles);
     }
 
@@ -88,6 +92,16 @@ namespace NzbDrone.Core.Games
             game.SortTitle = GameTitleNormalizer.SortTitle(game.Title);
 
             var updated = _gameRepository.Update(game);
+            _eventAggregator.PublishEvent(new GameUpdatedEvent(updated));
+
+            return updated;
+        }
+
+        public Game UpdateGameMetadata(Game game)
+        {
+            _gameRepository.SetFields(game, GameMetadataApplier.Fields);
+
+            var updated = _gameRepository.Get(game.Id);
             _eventAggregator.PublishEvent(new GameUpdatedEvent(updated));
 
             return updated;

@@ -101,15 +101,14 @@ namespace NzbDrone.Core.Games
                 }
             }
 
-            if (releases.Any())
-            {
-                _platformReleaseService.Update(releases);
-            }
+            // Only metadata columns are written: the refresh can take a while, and the user may have changed the
+            // game's or a release's monitoring, profile or tags meanwhile (adding a game queues a refresh at once).
+            _platformReleaseService.UpdateReleaseDates(releases);
 
             AddExternalIds(game, metadata);
 
-            _gameService.UpdateGame(game);
-            _eventAggregator.PublishEvent(new GameRefreshedEvent(game, new List<PlatformRelease>()));
+            var updated = _gameService.UpdateGameMetadata(game);
+            _eventAggregator.PublishEvent(new GameRefreshedEvent(updated, new List<PlatformRelease>()));
         }
 
         private void AddExternalIds(Game game, GameMetadataResult metadata)

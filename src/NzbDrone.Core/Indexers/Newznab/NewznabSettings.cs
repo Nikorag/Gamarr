@@ -59,6 +59,7 @@ namespace NzbDrone.Core.Indexers.Newznab
             Categories = new[] { NewznabStandardCategory.Console, NewznabStandardCategory.PcGames };
             MultiLanguages = Array.Empty<int>();
             FailDownloads = Array.Empty<int>();
+            AnimeCategories = Array.Empty<int>();
         }
 
         [FieldDefinition(0, Label = "URL")]
@@ -73,6 +74,11 @@ namespace NzbDrone.Core.Indexers.Newznab
 
         [FieldDefinition(3, Label = "IndexerSettingsCategories", Type = FieldType.Select, SelectOptionsProviderAction = "newznabCategories", HelpText = "IndexerSettingsCategoriesHelpText")]
         public IEnumerable<int> Categories { get; set; }
+
+        // Not used by Gamarr. Prowlarr's Sonarr application sets this field on every indexer it syncs and fails if
+        // the field is missing, so it is kept, hidden, to let Prowlarr sync indexers to Gamarr.
+        [FieldDefinition(4, Label = "AnimeCategories", Hidden = HiddenType.Hidden)]
+        public IEnumerable<int> AnimeCategories { get; set; }
 
         [FieldDefinition(6, Label = "IndexerSettingsAdditionalParameters", HelpText = "IndexerSettingsAdditionalNewznabParametersHelpText", Advanced = true)]
         public string AdditionalParameters { get; set; }

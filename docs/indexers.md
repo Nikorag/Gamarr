@@ -57,17 +57,25 @@ DS release even if its title does not say so.
 
 ## Prowlarr
 
-Prowlarr's application sync is **not available** for Gamarr: Prowlarr has no Gamarr application type, so it cannot
-push indexers to Gamarr automatically.
+Prowlarr has no Gamarr application type, but its **Sonarr** application type works with Gamarr: Gamarr serves the
+same API, and Prowlarr then adds, updates and removes Gamarr's indexers itself.
 
-You can still use indexers managed by Prowlarr by adding each one to Gamarr by hand:
+1. In Gamarr, copy the API key from **Settings > General**.
+2. In Prowlarr, go to **Settings > Apps**, add a **Sonarr** application and fill in:
+   - **Prowlarr Server**: Prowlarr's address as Gamarr reaches it, such as `http://prowlarr:9696`.
+   - **Sonarr Server**: Gamarr's address as Prowlarr reaches it, such as `http://gamarr:6464`.
+   - **API Key**: Gamarr's API key.
+   - **Sync Categories** (shown with **Show Advanced**): replace the TV categories with the game ones you want,
+     such as **Console** (1000) and its subcategories, and **PC/Games** (4050).
+   - **Anime Sync Categories**: clear them. Gamarr ignores this setting.
+3. **Test**, then **Save**. Prowlarr syncs every indexer that has at least one of the sync categories.
 
-1. In Prowlarr, open the indexer and copy its Torznab (torrent) or Newznab (usenet) feed URL.
-2. In Gamarr, add a **Torznab** or **Newznab** indexer, paste the feed URL as **URL**, and use Prowlarr's API key as
-   **API Key**.
-3. Choose the categories and **Test**.
+Prowlarr's screens call the application "Sonarr"; name it "Gamarr" to tell it apart from a real Sonarr. The synced
+indexers appear in Gamarr as "<indexer> (Prowlarr)".
 
-Changes in Prowlarr are not synced; update or remove the indexer in Gamarr yourself.
+To use only some Prowlarr indexers, add each one by hand instead: copy its Torznab (torrent) or Newznab (usenet) feed
+URL from Prowlarr, add a **Torznab** or **Newznab** indexer in Gamarr with that URL and Prowlarr's API key, choose
+the categories and **Test**. Indexers added this way are not synced.
 
 ## Indexer options
 

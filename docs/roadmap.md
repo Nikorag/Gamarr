@@ -31,9 +31,9 @@ Phase 1 turned Sonarr into a game library manager:
 
 These are not available in the current version:
 
-- **Prowlarr sync.** Prowlarr has no Gamarr application type, so it can't push indexers to Gamarr automatically.
-  You can still add each Prowlarr indexer to Gamarr by hand as a Newznab or Torznab feed. See
-  [Indexers](indexers.md).
+- **A Gamarr application in Prowlarr.** Prowlarr syncs indexers to Gamarr through its Sonarr application type, so
+  its screens call Gamarr "Sonarr" and offer TV-only options (anime categories) that Gamarr ignores. See
+  [Prowlarr](indexers.md#prowlarr).
 - **DAT status in scoring.** Verification labels (Verified, Bad dump, Not in DAT) are not used in quality or custom
   format scores. A release can only be checked after it has been downloaded, so this could only rank files already
   in the library. It is left for review.

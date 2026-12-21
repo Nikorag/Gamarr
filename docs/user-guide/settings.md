@@ -249,8 +249,8 @@ Custom formats can be exported and imported as JSON (**Custom Format JSON**).
 ## Indexers
 
 Your Newznab (usenet) and Torznab (torrent) indexers, and the options that control searching. See
-[Indexers](../indexers.md) for adding indexers and how releases are matched. Prowlarr has no Gamarr application type,
-so Prowlarr can't sync indexers to Gamarr; add each indexer from Prowlarr as its own Newznab or Torznab feed.
+[Indexers](../indexers.md) for adding indexers and how releases are matched. Prowlarr can sync its indexers to Gamarr
+through its **Sonarr** application type; see [Prowlarr](../indexers.md#prowlarr).
 
 ### Options
 

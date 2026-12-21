@@ -12,6 +12,9 @@ namespace NzbDrone.Core.GameMetadata
         // Enabled for search, not in back-off, ordered by priority.
         List<IGameMetadataSource> SearchEnabled();
         List<IGameMetadataSource> RefreshEnabled();
+
+        // Enabled for search, including sources that are backing off after failures.
+        List<IGameMetadataSource> SearchConfigured();
     }
 
     public class GameMetadataSourceFactory : ProviderFactory<IGameMetadataSource, GameMetadataSourceDefinition>, IGameMetadataSourceFactory
@@ -51,6 +54,13 @@ namespace NzbDrone.Core.GameMetadata
         public List<IGameMetadataSource> RefreshEnabled()
         {
             return Available(d => d.EnableRefresh);
+        }
+
+        public List<IGameMetadataSource> SearchConfigured()
+        {
+            return GetAvailableProviders()
+                .Where(p => ((GameMetadataSourceDefinition)p.Definition).EnableSearch && p.SupportsSearch)
+                .ToList();
         }
 
         private List<IGameMetadataSource> Available(Func<GameMetadataSourceDefinition, bool> predicate)
