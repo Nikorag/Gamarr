@@ -5,9 +5,9 @@ using Moq;
 using NUnit.Framework;
 using NzbDrone.Common.Disk;
 using NzbDrone.Core.DiskSpace;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
 using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.DiskSpace
@@ -47,9 +47,9 @@ namespace NzbDrone.Core.Test.DiskSpace
 
         private void GivenSeries(params string[] seriesPaths)
         {
-            Mocker.GetMock<ISeriesService>()
-                .Setup(v => v.GetAllSeriesPaths())
-                .Returns(new Dictionary<int, string>(seriesPaths.Select((value, i) => new KeyValuePair<int, string>(i, value))));
+            Mocker.GetMock<IPlatformReleaseService>()
+                .Setup(v => v.GetAllPaths())
+                .Returns(seriesPaths.ToList());
         }
 
         private void GivenRootFolder(string seriesPath, string rootFolderPath)

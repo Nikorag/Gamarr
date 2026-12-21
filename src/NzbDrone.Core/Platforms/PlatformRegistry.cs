@@ -22,6 +22,9 @@ namespace NzbDrone.Core.Platforms
         PlatformDefinition FindByName(string name);
         PlatformDefinition FindByProviderId(string source, string providerPlatformId);
         List<PlatformDefinition> FindByExtension(string extension);
+
+        // Platforms whose games an indexer files under any of these Newznab categories.
+        List<string> FindByNewznabCategories(IEnumerable<int> categories);
         bool IsSupportedFile(string platformId, string path);
     }
 
@@ -80,6 +83,18 @@ namespace NzbDrone.Core.Platforms
             }
 
             return GetIndex().ByProviderId.GetValueOrDefault(ProviderKey(source, providerPlatformId));
+        }
+
+        public List<string> FindByNewznabCategories(IEnumerable<int> categories)
+        {
+            if (categories == null)
+            {
+                return new List<string>();
+            }
+
+            var set = categories.ToHashSet();
+
+            return All().Where(p => p.NewznabCategories.Any(set.Contains)).Select(p => p.Id).ToList();
         }
 
         public List<PlatformDefinition> FindByExtension(string extension)

@@ -138,9 +138,57 @@ function IndexerOptions({
               unit="minutes"
               helpText={translate('RssSyncIntervalHelpText')}
               helpTextWarning={translate('RssSyncIntervalHelpTextWarning')}
-              helpLink="https://wiki.servarr.com/sonarr/faq#how-does-sonarr-find-episodes"
               onChange={handleInputChange}
               {...settings.rssSyncInterval}
+            />
+          </FormGroup>
+
+          <FormGroup advancedSettings={showAdvancedSettings} isAdvanced={true}>
+            <FormLabel>{translate('ScheduledSearchInterval')}</FormLabel>
+
+            <FormInputGroup
+              type={inputTypes.NUMBER}
+              name="scheduledSearchInterval"
+              min={0}
+              max={720}
+              unit="hours"
+              helpText={translate('ScheduledSearchIntervalHelpText')}
+              onChange={handleInputChange}
+              {...settings.scheduledSearchInterval}
+            />
+          </FormGroup>
+
+          <FormGroup>
+            <FormLabel>{translate('MatchConfidenceThreshold')}</FormLabel>
+
+            <FormInputGroup
+              type={inputTypes.NUMBER}
+              name="matchConfidenceThreshold"
+              min={50}
+              max={100}
+              unit="%"
+              helpText={translate('MatchConfidenceThresholdHelpText')}
+              helpTextWarning={
+                settings.matchConfidenceThreshold.value < 80
+                  ? translate('MatchConfidenceThresholdHelpTextWarning')
+                  : undefined
+              }
+              onChange={handleInputChange}
+              {...settings.matchConfidenceThreshold}
+            />
+          </FormGroup>
+
+          <FormGroup advancedSettings={showAdvancedSettings} isAdvanced={true}>
+            <FormLabel>{translate('SearchQueryTemplates')}</FormLabel>
+
+            <FormInputGroup
+              type={inputTypes.TEXT_AREA}
+              name="searchQueryTemplates"
+              helpText={translate('SearchQueryTemplatesHelpText', {
+                tokens: settings.searchQueryTemplateTokens.value.join(' '),
+              })}
+              onChange={handleInputChange}
+              {...settings.searchQueryTemplates}
             />
           </FormGroup>
         </Form>

@@ -6,8 +6,8 @@ namespace NzbDrone.Core.Indexers
 {
     public interface ISeedConfigProvider
     {
-        TorrentSeedConfiguration GetSeedConfiguration(RemoteEpisode release);
-        TorrentSeedConfiguration GetSeedConfiguration(int indexerId, bool fullSeason);
+        TorrentSeedConfiguration GetSeedConfiguration(RemoteGame release);
+        TorrentSeedConfiguration GetSeedConfiguration(int indexerId);
     }
 
     public class SeedConfigProvider : ISeedConfigProvider
@@ -19,22 +19,22 @@ namespace NzbDrone.Core.Indexers
             _cachedIndexerSettingsProvider = cachedIndexerSettingsProvider;
         }
 
-        public TorrentSeedConfiguration GetSeedConfiguration(RemoteEpisode remoteEpisode)
+        public TorrentSeedConfiguration GetSeedConfiguration(RemoteGame remoteGame)
         {
-            if (remoteEpisode.Release.DownloadProtocol != DownloadProtocol.Torrent)
+            if (remoteGame.Release.DownloadProtocol != DownloadProtocol.Torrent)
             {
                 return null;
             }
 
-            if (remoteEpisode.Release.IndexerId == 0)
+            if (remoteGame.Release.IndexerId == 0)
             {
                 return null;
             }
 
-            return GetSeedConfiguration(remoteEpisode.Release.IndexerId, remoteEpisode.ParsedEpisodeInfo.FullSeason);
+            return GetSeedConfiguration(remoteGame.Release.IndexerId);
         }
 
-        public TorrentSeedConfiguration GetSeedConfiguration(int indexerId, bool fullSeason)
+        public TorrentSeedConfiguration GetSeedConfiguration(int indexerId)
         {
             if (indexerId == 0)
             {
@@ -54,7 +54,7 @@ namespace NzbDrone.Core.Indexers
                 Ratio = seedCriteria.SeedRatio
             };
 
-            var seedTime = fullSeason ? seedCriteria.SeasonPackSeedTime : seedCriteria.SeedTime;
+            var seedTime = seedCriteria.SeedTime;
             if (seedTime.HasValue)
             {
                 seedConfig.SeedTime = TimeSpan.FromMinutes(seedTime.Value);

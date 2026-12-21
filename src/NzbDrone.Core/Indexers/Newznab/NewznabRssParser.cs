@@ -88,9 +88,7 @@ namespace NzbDrone.Core.Indexers.Newznab
         {
             releaseInfo = base.ProcessItem(item, releaseInfo);
 
-            releaseInfo.TvdbId = GetTvdbId(item);
-            releaseInfo.TvRageId = GetTvRageId(item);
-            releaseInfo.ImdbId = GetImdbId(item);
+            releaseInfo.Categories = GetCategories(item);
             releaseInfo.IndexerFlags = GetFlags(item);
 
             return releaseInfo;
@@ -160,40 +158,32 @@ namespace NzbDrone.Core.Indexers.Newznab
             return base.GetPublishDate(item);
         }
 
-        protected virtual int GetTvdbId(XElement item)
+        // Newznab category ids from <newznab:attr name="category">, falling back to the plain <category> element.
+        protected List<int> GetCategories(XElement item)
         {
-            var tvdbIdString = TryGetNewznabAttribute(item, "tvdbid");
+            var values = TryGetMultipleNewznabAttributes(item, "category");
 
-            if (!tvdbIdString.IsNullOrWhiteSpace() && int.TryParse(tvdbIdString, out var tvdbId))
+            if (values.Count == 0)
             {
-                return tvdbId;
+                values = item.Elements("category").Select(e => e.Value).ToList();
             }
 
-            return 0;
+            return ParseCategories(values);
         }
 
-        protected virtual int GetTvRageId(XElement item)
+        internal static List<int> ParseCategories(IEnumerable<string> values)
         {
-            var tvRageIdString = TryGetNewznabAttribute(item, "rageid");
+            var categories = new List<int>();
 
-            if (!tvRageIdString.IsNullOrWhiteSpace() && int.TryParse(tvRageIdString, out var tvRageId))
+            foreach (var value in values)
             {
-                return tvRageId;
+                if (int.TryParse(value.Trim(), out var category) && category > 0 && !categories.Contains(category))
+                {
+                    categories.Add(category);
+                }
             }
 
-            return 0;
-        }
-
-        protected virtual string GetImdbId(XElement item)
-        {
-            var imdbIdString = TryGetNewznabAttribute(item, "imdb");
-
-            if (!imdbIdString.IsNullOrWhiteSpace() && int.TryParse(imdbIdString, out var imdbId) && imdbId > 0)
-            {
-                return $"tt{imdbId:D7}";
-            }
-
-            return null;
+            return categories;
         }
 
         protected IndexerFlags GetFlags(XElement item)

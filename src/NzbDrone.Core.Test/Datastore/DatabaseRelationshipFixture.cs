@@ -4,12 +4,11 @@ using System.Linq;
 using FizzWare.NBuilder;
 using FluentAssertions;
 using NUnit.Framework;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.History;
 using NzbDrone.Core.Languages;
-using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.Test.Datastore
 {
@@ -30,41 +29,39 @@ namespace NzbDrone.Core.Test.Datastore
         [Test]
         public void one_to_one()
         {
-            var episodeFile = Builder<EpisodeFile>.CreateNew()
-                .With(c => c.Languages = new List<Language> { Language.English })
-                .With(c => c.Quality = new QualityModel())
+            var game = Builder<Game>.CreateNew()
+                .With(c => c.Id = 0)
                 .BuildNew();
 
-            Db.Insert(episodeFile);
+            Db.Insert(game);
 
-            var episode = Builder<Episode>.CreateNew()
-                                          .With(c => c.EpisodeFileId = episodeFile.Id)
-                                          .BuildNew();
+            var platformRelease = Builder<PlatformRelease>.CreateNew()
+                .With(c => c.Id = 0)
+                .With(c => c.GameId = game.Id)
+                .With(c => c.QualityProfileId = 0)
+                .BuildNew();
 
-            Db.Insert(episode);
+            Db.Insert(platformRelease);
 
-            var loadedEpisodeFile = Db.Single<Episode>().EpisodeFile.Value;
+            var loadedGame = Db.Single<PlatformRelease>().Game.Value;
 
-            loadedEpisodeFile.Should().NotBeNull();
-            loadedEpisodeFile.Should().BeEquivalentTo(episodeFile,
-                options => options
-                    .IncludingAllRuntimeProperties()
-                    .Excluding(c => c.DateAdded)
-                    .Excluding(c => c.Path)
-                    .Excluding(c => c.Series)
-                    .Excluding(c => c.Episodes));
+            loadedGame.Should().NotBeNull();
+            loadedGame.Id.Should().Be(game.Id);
+            loadedGame.Title.Should().Be(game.Title);
         }
 
         [Test]
         public void one_to_one_should_not_query_db_if_foreign_key_is_zero()
         {
-            var episode = Builder<Episode>.CreateNew()
-                                          .With(c => c.EpisodeFileId = 0)
-                                          .BuildNew();
+            var platformRelease = Builder<PlatformRelease>.CreateNew()
+                .With(c => c.Id = 0)
+                .With(c => c.GameId = 0)
+                .With(c => c.QualityProfileId = 0)
+                .BuildNew();
 
-            Db.Insert(episode);
+            Db.Insert(platformRelease);
 
-            Db.Single<Episode>().EpisodeFile.Value.Should().BeNull();
+            Db.Single<PlatformRelease>().Game.Value.Should().BeNull();
         }
 
         [Test]
@@ -72,7 +69,7 @@ namespace NzbDrone.Core.Test.Datastore
         {
             var quality = new QualityModel { Quality = Quality.Bluray720p, Revision = new Revision(version: 2) };
 
-            var history = Builder<EpisodeHistory>.CreateNew()
+            var history = Builder<GameHistory>.CreateNew()
                 .With(c => c.Languages = new List<Language> { Language.English })
                 .With(c => c.Id = 0)
                 .With(c => c.Quality = quality)
@@ -80,14 +77,14 @@ namespace NzbDrone.Core.Test.Datastore
 
             Db.Insert(history);
 
-            var loadedQuality = Db.Single<EpisodeHistory>().Quality;
+            var loadedQuality = Db.Single<GameHistory>().Quality;
             loadedQuality.Should().Be(quality);
         }
 
         [Test]
         public void embedded_list_of_document_with_json()
         {
-            var history = Builder<EpisodeHistory>.CreateListOfSize(2)
+            var history = Builder<GameHistory>.CreateListOfSize(2)
                 .All()
                 .With(c => c.Id = 0)
                 .With(c => c.Languages = new List<Language> { Language.English })
@@ -98,7 +95,7 @@ namespace NzbDrone.Core.Test.Datastore
 
             Db.InsertMany(history);
 
-            var returnedHistory = Db.All<EpisodeHistory>();
+            var returnedHistory = Db.All<GameHistory>();
 
             returnedHistory[0].Quality.Quality.Should().Be(Quality.HDTV1080p);
         }

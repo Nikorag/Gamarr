@@ -8,14 +8,13 @@ import NotFound from 'Components/NotFound';
 import Switch from 'Components/Router/Switch';
 import GameDetailsPage from 'GameDetails/GameDetailsPage';
 import GameIndex from 'GameIndex/GameIndex';
+import { GameCutoffUnmet, GameMissing } from 'GameWanted/GameWanted';
 import LibraryScan from 'LibraryScan/LibraryScan';
 import CustomFormatSettingsPage from 'Settings/CustomFormats/CustomFormatSettingsPage';
 import DownloadClientSettings from 'Settings/DownloadClients/DownloadClientSettings';
 import GeneralSettings from 'Settings/General/GeneralSettings';
-import ImportListSettings from 'Settings/ImportLists/ImportListSettings';
 import IndexerSettings from 'Settings/Indexers/IndexerSettings';
 import MediaManagement from 'Settings/MediaManagement/MediaManagement';
-import MetadataSettings from 'Settings/Metadata/MetadataSettings';
 import MetadataSourcesSettings from 'Settings/MetadataSources/MetadataSourceSettings';
 import NotificationSettings from 'Settings/Notifications/NotificationSettings';
 import Profiles from 'Settings/Profiles/Profiles';
@@ -72,6 +71,14 @@ function AppRoutes() {
       <Route path="/activity/blocklist" component={Blocklist} />
 
       {/*
+        Wanted
+      */}
+
+      <Route path="/wanted/missing" component={GameMissing} />
+
+      <Route path="/wanted/cutoffunmet" component={GameCutoffUnmet} />
+
+      {/*
         Settings
       */}
 
@@ -100,11 +107,7 @@ function AppRoutes() {
         component={DownloadClientSettings}
       />
 
-      <Route path="/settings/importlists" component={ImportListSettings} />
-
       <Route path="/settings/connect" component={NotificationSettings} />
-
-      <Route path="/settings/metadata" component={MetadataSettings} />
 
       <Route path="/settings/tags" component={TagSettings} />
 

@@ -8,7 +8,6 @@ import { kinds } from 'Helpers/Props';
 import {
   fetchDelayProfiles,
   fetchDownloadClients,
-  fetchImportLists,
   fetchIndexers,
   fetchNotifications,
   fetchReleaseProfiles,
@@ -39,7 +38,6 @@ function Tags() {
     dispatch(fetchTags());
     dispatch(fetchTagDetails());
     dispatch(fetchDelayProfiles());
-    dispatch(fetchImportLists());
     dispatch(fetchNotifications());
     dispatch(fetchReleaseProfiles());
     dispatch(fetchIndexers());

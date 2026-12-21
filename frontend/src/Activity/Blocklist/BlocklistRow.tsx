@@ -9,9 +9,9 @@ import TableRow from 'Components/Table/TableRow';
 import EpisodeFormats from 'Episode/EpisodeFormats';
 import EpisodeLanguages from 'Episode/EpisodeLanguages';
 import EpisodeQuality from 'Episode/EpisodeQuality';
+import GameTitleLink from 'Game/GameTitleLink';
+import PlatformName from 'Game/PlatformName';
 import { icons, kinds } from 'Helpers/Props';
-import SeriesTitleLink from 'Series/SeriesTitleLink';
-import useSeries from 'Series/useSeries';
 import { removeBlocklistItem } from 'Store/Actions/blocklistActions';
 import Blocklist from 'typings/Blocklist';
 import { SelectStateInputProps } from 'typings/props';
@@ -28,7 +28,10 @@ interface BlocklistRowProps extends Blocklist {
 function BlocklistRow(props: BlocklistRowProps) {
   const {
     id,
-    seriesId,
+    gameId,
+    gameTitle,
+    platformId,
+    edition,
     sourceTitle,
     languages,
     quality,
@@ -42,7 +45,6 @@ function BlocklistRow(props: BlocklistRowProps) {
     onSelectedChange,
   } = props;
 
-  const series = useSeries(seriesId);
   const dispatch = useDispatch();
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
 
@@ -57,10 +59,6 @@ function BlocklistRow(props: BlocklistRowProps) {
   const handleRemovePress = useCallback(() => {
     dispatch(removeBlocklistItem({ id }));
   }, [id, dispatch]);
-
-  if (!series) {
-    return null;
-  }
 
   return (
     <TableRow>
@@ -77,13 +75,18 @@ function BlocklistRow(props: BlocklistRowProps) {
           return null;
         }
 
-        if (name === 'series.sortTitle') {
+        if (name === 'games.sortTitle') {
           return (
             <TableRowCell key={name}>
-              <SeriesTitleLink
-                titleSlug={series.titleSlug}
-                title={series.title}
-              />
+              <GameTitleLink gameId={gameId} title={gameTitle} />
+            </TableRowCell>
+          );
+        }
+
+        if (name === 'platform') {
+          return (
+            <TableRowCell key={name}>
+              <PlatformName platformId={platformId} edition={edition} />
             </TableRowCell>
           );
         }

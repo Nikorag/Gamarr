@@ -21,27 +21,15 @@ function NotificationEventItems({
 }: NotificationEventItemsProps) {
   const {
     onGrab,
-    onDownload,
-    onUpgrade,
-    onImportComplete,
-    onRename,
-    onSeriesAdd,
-    onSeriesDelete,
-    onEpisodeFileDelete,
-    onEpisodeFileDeleteForUpgrade,
+    onGameAdd,
+    onGameDelete,
     onHealthIssue,
     onHealthRestored,
     onApplicationUpdate,
     onManualInteractionRequired,
     supportsOnGrab,
-    supportsOnDownload,
-    supportsOnUpgrade,
-    supportsOnImportComplete,
-    supportsOnRename,
-    supportsOnSeriesAdd,
-    supportsOnSeriesDelete,
-    supportsOnEpisodeFileDelete,
-    supportsOnEpisodeFileDeleteForUpgrade,
+    supportsOnGameAdd,
+    supportsOnGameDelete,
     supportsOnApplicationUpdate,
     supportsOnManualInteractionRequired,
     supportsOnHealthIssue,
@@ -53,10 +41,7 @@ function NotificationEventItems({
     <FormGroup>
       <FormLabel>{translate('NotificationTriggers')}</FormLabel>
       <div>
-        <FormInputHelpText
-          text={translate('NotificationTriggersHelpText')}
-          link="https://wiki.servarr.com/sonarr/settings#connections"
-        />
+        <FormInputHelpText text={translate('NotificationTriggersHelpText')} />
         <div className={styles.events}>
           <div>
             <FormInputGroup
@@ -72,34 +57,10 @@ function NotificationEventItems({
           <div>
             <FormInputGroup
               type={inputTypes.CHECK}
-              name="onDownload"
-              helpText={translate('OnFileImport')}
-              isDisabled={!supportsOnDownload.value}
-              {...onDownload}
-              onChange={onInputChange}
-            />
-          </div>
-
-          {onDownload.value && (
-            <div>
-              <FormInputGroup
-                type={inputTypes.CHECK}
-                name="onUpgrade"
-                helpText={translate('OnFileUpgrade')}
-                isDisabled={!supportsOnUpgrade.value}
-                {...onUpgrade}
-                onChange={onInputChange}
-              />
-            </div>
-          )}
-
-          <div>
-            <FormInputGroup
-              type={inputTypes.CHECK}
-              name="onImportComplete"
-              helpText={translate('OnImportComplete')}
-              isDisabled={!supportsOnImportComplete.value}
-              {...onImportComplete}
+              name="onGameAdd"
+              helpText={translate('OnGameAdd')}
+              isDisabled={!supportsOnGameAdd.value}
+              {...onGameAdd}
               onChange={onInputChange}
             />
           </div>
@@ -107,59 +68,13 @@ function NotificationEventItems({
           <div>
             <FormInputGroup
               type={inputTypes.CHECK}
-              name="onRename"
-              helpText={translate('OnRename')}
-              isDisabled={!supportsOnRename.value}
-              {...onRename}
+              name="onGameDelete"
+              helpText={translate('OnGameDelete')}
+              isDisabled={!supportsOnGameDelete.value}
+              {...onGameDelete}
               onChange={onInputChange}
             />
           </div>
-
-          <div>
-            <FormInputGroup
-              type={inputTypes.CHECK}
-              name="onSeriesAdd"
-              helpText={translate('OnSeriesAdd')}
-              isDisabled={!supportsOnSeriesAdd.value}
-              {...onSeriesAdd}
-              onChange={onInputChange}
-            />
-          </div>
-
-          <div>
-            <FormInputGroup
-              type={inputTypes.CHECK}
-              name="onSeriesDelete"
-              helpText={translate('OnSeriesDelete')}
-              isDisabled={!supportsOnSeriesDelete.value}
-              {...onSeriesDelete}
-              onChange={onInputChange}
-            />
-          </div>
-
-          <div>
-            <FormInputGroup
-              type={inputTypes.CHECK}
-              name="onEpisodeFileDelete"
-              helpText={translate('OnEpisodeFileDelete')}
-              isDisabled={!supportsOnEpisodeFileDelete.value}
-              {...onEpisodeFileDelete}
-              onChange={onInputChange}
-            />
-          </div>
-
-          {onEpisodeFileDelete.value && (
-            <div>
-              <FormInputGroup
-                type={inputTypes.CHECK}
-                name="onEpisodeFileDeleteForUpgrade"
-                helpText={translate('OnEpisodeFileDeleteForUpgrade')}
-                isDisabled={!supportsOnEpisodeFileDeleteForUpgrade.value}
-                {...onEpisodeFileDeleteForUpgrade}
-                onChange={onInputChange}
-              />
-            </div>
-          )}
 
           <div>
             <FormInputGroup

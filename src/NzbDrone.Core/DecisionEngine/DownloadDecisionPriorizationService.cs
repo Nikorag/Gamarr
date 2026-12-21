@@ -23,13 +23,11 @@ namespace NzbDrone.Core.DecisionEngine
 
         public List<DownloadDecision> PrioritizeDecisions(List<DownloadDecision> decisions)
         {
-            return decisions.Where(c => c.RemoteEpisode.Series != null)
-                            .GroupBy(c => c.RemoteEpisode.Series.Id, (seriesId, downloadDecisions) =>
-                                {
-                                    return downloadDecisions.OrderByDescending(decision => decision, new DownloadDecisionComparer(_configService, _delayProfileService));
-                                })
+            return decisions.Where(c => c.RemoteGame.PlatformRelease != null)
+                            .GroupBy(c => c.RemoteGame.PlatformRelease.Id, (_, downloadDecisions) =>
+                                downloadDecisions.OrderByDescending(decision => decision, new DownloadDecisionComparer(_configService, _delayProfileService)))
                             .SelectMany(c => c)
-                            .Union(decisions.Where(c => c.RemoteEpisode.Series == null))
+                            .Union(decisions.Where(c => c.RemoteGame.PlatformRelease == null))
                             .ToList();
         }
     }

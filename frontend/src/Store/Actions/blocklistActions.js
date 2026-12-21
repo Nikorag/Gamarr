@@ -32,9 +32,15 @@ export const defaultState = {
 
   columns: [
     {
-      name: 'series.sortTitle',
-      label: () => translate('SeriesTitle'),
+      name: 'games.sortTitle',
+      label: () => translate('Game'),
       isSortable: true,
+      isVisible: true
+    },
+    {
+      name: 'platform',
+      label: () => translate('Platform'),
+      isSortable: false,
       isVisible: true
     },
     {
@@ -91,12 +97,6 @@ export const defaultState = {
 
   filterBuilderProps: [
     {
-      name: 'seriesIds',
-      label: () => translate('Series'),
-      type: filterBuilderTypes.EQUAL,
-      valueType: filterBuilderValueTypes.SERIES
-    },
-    {
       name: 'protocols',
       label: () => translate('Protocol'),
       type: filterBuilderTypes.EQUAL,
@@ -143,7 +143,7 @@ export const clearBlocklist = createAction(CLEAR_BLOCKLIST);
 export const actionHandlers = handleThunks({
   ...createServerSideCollectionHandlers(
     section,
-    '/blocklist',
+    '/api/v1/blocklist',
     fetchBlocklist,
     {
       [serverSideCollectionHandlers.FETCH]: FETCH_BLOCKLIST,
@@ -172,7 +172,7 @@ export const actionHandlers = handleThunks({
     ]));
 
     const promise = createAjaxRequest({
-      url: '/blocklist/bulk',
+      url: '/api/v1/blocklist/bulk',
       method: 'DELETE',
       dataType: 'json',
       contentType: 'application/json',

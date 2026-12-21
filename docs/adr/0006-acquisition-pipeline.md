@@ -22,3 +22,15 @@ Unverified, Scene, GoodTools Verified, TOSEC, and No-Intro / Redump (grouped as 
 revision ("Rev 1") is the same quality at a higher revision, so it is an upgrade. Image format and compression
 (CHD, RVZ, CSO...) are preferences rather than trust, so they are custom format conditions alongside region,
 ROM flag (hack, translation, prototype, beta, demo, unlicensed, trainer...) and revision.
+
+## Matching and automation (1C-2)
+
+Every release is matched against the library before any other decision. The decision engine only grabs on its
+own when the match is unambiguous and its confidence reaches the configured threshold (Settings > Indexers,
+default 80%, never below 50%). Anything else is shown in interactive search with the reason; a person can grab it
+for the platform release they are searching, which records the match as overridden.
+
+Gamarr shares download clients with other applications through the "gamarr" category. A download Gamarr did not
+grab is never imported, removed or blocklisted by Gamarr, even if its title happens to match a game: it is shown
+in the queue (unless hidden) as not grabbed. Clients that do not report a download id (blackhole) are linked to
+their grab by title within the last 30 days.

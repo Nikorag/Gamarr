@@ -1,13 +1,11 @@
 using System.Collections.Generic;
-using FizzWare.NBuilder;
 using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.CustomFormats;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.Languages;
-using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.Test.CustomFormats.Specifications.LanguageSpecification
 {
@@ -21,14 +19,13 @@ namespace NzbDrone.Core.Test.CustomFormats.Specifications.LanguageSpecification
         {
             _input = new CustomFormatInput
             {
-                EpisodeInfo = Builder<ParsedEpisodeInfo>.CreateNew().Build(),
-                Series = Builder<Series>.CreateNew().With(s => s.OriginalLanguage = Language.English).Build(),
+                GameRelease = new ParsedGameRelease(),
                 Size = 100.Megabytes(),
                 Languages = new List<Language>
                 {
                     Language.French
                 },
-                Filename = "Series.Title.S01E01"
+                Filename = "Super Mario 64 (USA)"
             };
         }
 

@@ -1,16 +1,16 @@
 using System.Collections.Generic;
 using NzbDrone.Core.Datastore;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Messaging.Events;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.Blocklisting
 {
     public interface IBlocklistRepository : IBasicRepository<Blocklist>
     {
-        List<Blocklist> BlocklistedByTitle(int seriesId, string sourceTitle);
-        List<Blocklist> BlocklistedByTorrentInfoHash(int seriesId, string torrentInfoHash);
-        List<Blocklist> BlocklistedBySeries(int seriesId);
-        void DeleteForSeriesIds(List<int> seriesIds);
+        List<Blocklist> BlocklistedByTitle(int platformReleaseId, string sourceTitle);
+        List<Blocklist> BlocklistedByTorrentInfoHash(int platformReleaseId, string torrentInfoHash);
+        void DeleteForGameIds(List<int> gameIds);
+        void DeleteForPlatformReleaseIds(List<int> platformReleaseIds);
     }
 
     public class BlocklistRepository : BasicRepository<Blocklist>, IBlocklistRepository
@@ -20,24 +20,24 @@ namespace NzbDrone.Core.Blocklisting
         {
         }
 
-        public List<Blocklist> BlocklistedByTitle(int seriesId, string sourceTitle)
+        public List<Blocklist> BlocklistedByTitle(int platformReleaseId, string sourceTitle)
         {
-            return Query(e => e.SeriesId == seriesId && e.SourceTitle.Contains(sourceTitle));
+            return Query(e => e.PlatformReleaseId == platformReleaseId && e.SourceTitle.Contains(sourceTitle));
         }
 
-        public List<Blocklist> BlocklistedByTorrentInfoHash(int seriesId, string torrentInfoHash)
+        public List<Blocklist> BlocklistedByTorrentInfoHash(int platformReleaseId, string torrentInfoHash)
         {
-            return Query(e => e.SeriesId == seriesId && e.TorrentInfoHash.Contains(torrentInfoHash));
+            return Query(e => e.PlatformReleaseId == platformReleaseId && e.TorrentInfoHash.Contains(torrentInfoHash));
         }
 
-        public List<Blocklist> BlocklistedBySeries(int seriesId)
+        public void DeleteForGameIds(List<int> gameIds)
         {
-            return Query(b => b.SeriesId == seriesId);
+            Delete(x => gameIds.Contains(x.GameId));
         }
 
-        public void DeleteForSeriesIds(List<int> seriesIds)
+        public void DeleteForPlatformReleaseIds(List<int> platformReleaseIds)
         {
-            Delete(x => seriesIds.Contains(x.SeriesId));
+            Delete(x => platformReleaseIds.Contains(x.PlatformReleaseId));
         }
 
         public override PagingSpec<Blocklist> GetPaged(PagingSpec<Blocklist> pagingSpec)
@@ -53,15 +53,17 @@ namespace NzbDrone.Core.Blocklisting
         protected override SqlBuilder PagedBuilder()
         {
             var builder = Builder()
-                .Join<Blocklist, Series>((b, m) => b.SeriesId == m.Id);
+                .Join<Blocklist, Game>((b, g) => b.GameId == g.Id)
+                .Join<Blocklist, PlatformRelease>((b, r) => b.PlatformReleaseId == r.Id);
 
             return builder;
         }
 
         protected override IEnumerable<Blocklist> PagedQuery(SqlBuilder builder) =>
-            _database.QueryJoined<Blocklist, Series>(builder, (blocklist, series) =>
+            _database.QueryJoined<Blocklist, Game, PlatformRelease>(builder, (blocklist, game, platformRelease) =>
             {
-                blocklist.Series = series;
+                blocklist.Game = game;
+                blocklist.PlatformRelease = platformRelease;
                 return blocklist;
             });
     }

@@ -4,9 +4,7 @@ import { createSelector } from 'reselect';
 import AppState from 'App/State/AppState';
 import { fetchTranslations } from 'Store/Actions/appActions';
 import { fetchCustomFilters } from 'Store/Actions/customFilterActions';
-import { fetchSeries } from 'Store/Actions/seriesActions';
 import {
-  fetchImportLists,
   fetchIndexerFlags,
   fetchLanguages,
   fetchQualityProfiles,
@@ -17,36 +15,30 @@ import { fetchTags } from 'Store/Actions/tagActions';
 
 const createErrorsSelector = () =>
   createSelector(
-    (state: AppState) => state.series.error,
     (state: AppState) => state.customFilters.error,
     (state: AppState) => state.tags.error,
     (state: AppState) => state.settings.ui.error,
     (state: AppState) => state.settings.qualityProfiles.error,
     (state: AppState) => state.settings.languages.error,
-    (state: AppState) => state.settings.importLists.error,
     (state: AppState) => state.settings.indexerFlags.error,
     (state: AppState) => state.system.status.error,
     (state: AppState) => state.app.translations.error,
     (
-      seriesError,
       customFiltersError,
       tagsError,
       uiSettingsError,
       qualityProfilesError,
       languagesError,
-      importListsError,
       indexerFlagsError,
       systemStatusError,
       translationsError
     ) => {
       const hasError = !!(
-        seriesError ||
         customFiltersError ||
         tagsError ||
         uiSettingsError ||
         qualityProfilesError ||
         languagesError ||
-        importListsError ||
         indexerFlagsError ||
         systemStatusError ||
         translationsError
@@ -55,13 +47,11 @@ const createErrorsSelector = () =>
       return {
         hasError,
         errors: {
-          seriesError,
           customFiltersError,
           tagsError,
           uiSettingsError,
           qualityProfilesError,
           languagesError,
-          importListsError,
           indexerFlagsError,
           systemStatusError,
           translationsError,
@@ -75,13 +65,11 @@ const useAppPage = () => {
 
   const isPopulated = useSelector(
     (state: AppState) =>
-      state.series.isPopulated &&
       state.customFilters.isPopulated &&
       state.tags.isPopulated &&
       state.settings.ui.isPopulated &&
       state.settings.qualityProfiles.isPopulated &&
       state.settings.languages.isPopulated &&
-      state.settings.importLists.isPopulated &&
       state.settings.indexerFlags.isPopulated &&
       state.system.status.isPopulated &&
       state.app.translations.isPopulated
@@ -90,7 +78,7 @@ const useAppPage = () => {
   const { hasError, errors } = useSelector(createErrorsSelector());
 
   const isLocalStorageSupported = useMemo(() => {
-    const key = 'sonarrTest';
+    const key = 'gamarrTest';
 
     try {
       localStorage.setItem(key, key);
@@ -103,12 +91,10 @@ const useAppPage = () => {
   }, []);
 
   useEffect(() => {
-    dispatch(fetchSeries());
     dispatch(fetchCustomFilters());
     dispatch(fetchTags());
     dispatch(fetchQualityProfiles());
     dispatch(fetchLanguages());
-    dispatch(fetchImportLists());
     dispatch(fetchIndexerFlags());
     dispatch(fetchUISettings());
     dispatch(fetchStatus());

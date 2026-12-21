@@ -5,8 +5,8 @@ function createQueueStatusSelector() {
   return createSelector(
     (state: AppState) => state.queue.status.isPopulated,
     (state: AppState) => state.queue.status.item,
-    (state: AppState) => state.queue.options.includeUnknownSeriesItems,
-    (isPopulated, status, includeUnknownSeriesItems) => {
+    (state: AppState) => state.queue.options.includeUnknownGameItems,
+    (isPopulated, status, includeUnknownGameItems) => {
       const {
         errors,
         warnings,
@@ -19,9 +19,9 @@ function createQueueStatusSelector() {
       return {
         ...status,
         isPopulated,
-        count: includeUnknownSeriesItems ? totalCount : count,
-        errors: includeUnknownSeriesItems ? errors || unknownErrors : errors,
-        warnings: includeUnknownSeriesItems
+        count: includeUnknownGameItems ? totalCount : count,
+        errors: includeUnknownGameItems ? errors || unknownErrors : errors,
+        warnings: includeUnknownGameItems
           ? warnings || unknownWarnings
           : warnings,
       };

@@ -6,11 +6,11 @@ using NUnit.Framework;
 using NzbDrone.Common.Disk;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.TrackedDownloads;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.History;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
 using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.Download.FailedDownloadServiceTests
@@ -19,7 +19,7 @@ namespace NzbDrone.Core.Test.Download.FailedDownloadServiceTests
     public class ProcessFixture : CoreTest<FailedDownloadService>
     {
         private TrackedDownload _trackedDownload;
-        private List<EpisodeHistory> _grabHistory;
+        private List<GameHistory> _grabHistory;
 
         [SetUp]
         public void Setup()
@@ -30,30 +30,30 @@ namespace NzbDrone.Core.Test.Download.FailedDownloadServiceTests
                                                     .With(h => h.Title = "Drone.S01E01.HDTV")
                                                     .Build();
 
-            _grabHistory = Builder<EpisodeHistory>.CreateListOfSize(2).BuildList();
+            _grabHistory = Builder<GameHistory>.CreateListOfSize(2).BuildList();
 
-            var remoteEpisode = new RemoteEpisode
+            var remoteGame = new RemoteGame
             {
-                Series = new Series(),
-                Episodes = new List<Episode> { new Episode { Id = 1 } }
+                Game = new Game { Id = 1 },
+                PlatformRelease = new PlatformRelease { Id = 1, GameId = 1 }
             };
 
             _trackedDownload = Builder<TrackedDownload>.CreateNew()
                     .With(c => c.State = TrackedDownloadState.Downloading)
                     .With(c => c.DownloadItem = completed)
-                    .With(c => c.RemoteEpisode = remoteEpisode)
+                    .With(c => c.RemoteGame = remoteGame)
                     .Build();
 
             Mocker.GetMock<IHistoryService>()
-                  .Setup(s => s.Find(_trackedDownload.DownloadItem.DownloadId, EpisodeHistoryEventType.Grabbed))
+                  .Setup(s => s.Find(_trackedDownload.DownloadItem.DownloadId, GameHistoryEventType.Grabbed))
                   .Returns(_grabHistory);
         }
 
         private void GivenNoGrabbedHistory()
         {
             Mocker.GetMock<IHistoryService>()
-                .Setup(s => s.Find(_trackedDownload.DownloadItem.DownloadId, EpisodeHistoryEventType.Grabbed))
-                .Returns(new List<EpisodeHistory>());
+                .Setup(s => s.Find(_trackedDownload.DownloadItem.DownloadId, GameHistoryEventType.Grabbed))
+                .Returns(new List<GameHistory>());
         }
 
         [Test]

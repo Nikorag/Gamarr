@@ -23,6 +23,8 @@ export interface CommandBody {
   lastStartTime: string;
   trigger: string;
   suppressMessages: boolean;
+  gameIds?: number[];
+  platformReleaseIds?: number[];
   seriesId?: number;
   seriesIds?: number[];
   seasonNumber?: number;

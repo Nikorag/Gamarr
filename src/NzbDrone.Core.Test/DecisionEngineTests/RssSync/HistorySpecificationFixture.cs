@@ -9,49 +9,37 @@ using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.DecisionEngine.Specifications;
 using NzbDrone.Core.DecisionEngine.Specifications.RssSync;
+using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.History;
 using NzbDrone.Core.IndexerSearch.Definitions;
-using NzbDrone.Core.Languages;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Profiles.Qualities;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Test.CustomFormats;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.Test.DecisionEngineTests.RssSync
 {
     [TestFixture]
     public class HistorySpecificationFixture : CoreTest<HistorySpecification>
     {
-        private const int FIRST_EPISODE_ID = 1;
-        private const int SECOND_EPISODE_ID = 2;
-
-        private HistorySpecification _upgradeHistory;
-
-        private RemoteEpisode _parseResultMulti;
-        private RemoteEpisode _parseResultSingle;
-        private Tuple<QualityModel, Language> _upgradableQuality;
-        private Tuple<QualityModel, Language> _notupgradableQuality;
-        private Series _fakeSeries;
+        private RemoteGame _remoteGame;
+        private QualityModel _upgradableQuality;
+        private QualityModel _notUpgradableQuality;
+        private PlatformRelease _platformRelease;
+        private List<GameHistory> _history;
 
         [SetUp]
         public void Setup()
         {
             Mocker.Resolve<UpgradableSpecification>();
-            _upgradeHistory = Mocker.Resolve<HistorySpecification>();
 
             CustomFormatsTestHelpers.GivenCustomFormats();
 
-            var singleEpisodeList = new List<Episode> { new Episode { Id = FIRST_EPISODE_ID, SeasonNumber = 12, EpisodeNumber = 3 } };
-            var doubleEpisodeList = new List<Episode>
-            {
-                                                            new Episode { Id = FIRST_EPISODE_ID, SeasonNumber = 12, EpisodeNumber = 3 },
-                                                            new Episode { Id = SECOND_EPISODE_ID, SeasonNumber = 12, EpisodeNumber = 4 },
-                                                            new Episode { Id = 3, SeasonNumber = 12, EpisodeNumber = 5 }
-            };
-
-            _fakeSeries = Builder<Series>.CreateNew()
+            _platformRelease = Builder<PlatformRelease>.CreateNew()
+                .With(c => c.Id = 1)
+                .With(c => c.VariantMonitoring = VariantMonitoring.BestOnly)
                 .With(c => c.QualityProfile = new QualityProfile
                 {
                     UpgradeAllowed = true,
@@ -62,39 +50,47 @@ namespace NzbDrone.Core.Test.DecisionEngineTests.RssSync
                 })
                 .Build();
 
-            _parseResultMulti = new RemoteEpisode
+            _remoteGame = new RemoteGame
             {
-                Series = _fakeSeries,
-                ParsedEpisodeInfo = new ParsedEpisodeInfo { Quality = new QualityModel(Quality.DVD, new Revision(version: 2)), Languages = new List<Language> { Language.English } },
-                Episodes = doubleEpisodeList,
+                PlatformRelease = _platformRelease,
+                ParsedRelease = new ParsedGameRelease { Title = "Super Mario 64" },
+                Quality = new QualityModel(Quality.DVD, new Revision(version: 2)),
                 CustomFormats = new List<CustomFormat>()
             };
 
-            _parseResultSingle = new RemoteEpisode
-            {
-                Series = _fakeSeries,
-                ParsedEpisodeInfo = new ParsedEpisodeInfo { Quality = new QualityModel(Quality.DVD, new Revision(version: 2)), Languages = new List<Language> { Language.English } },
-                Episodes = singleEpisodeList,
-                CustomFormats = new List<CustomFormat>()
-            };
+            _upgradableQuality = new QualityModel(Quality.SDTV, new Revision(version: 1));
+            _notUpgradableQuality = new QualityModel(Quality.HDTV1080p, new Revision(version: 2));
 
-            _upgradableQuality = new Tuple<QualityModel, Language>(new QualityModel(Quality.SDTV, new Revision(version: 1)), Language.English);
-
-            _notupgradableQuality = new Tuple<QualityModel, Language>(new QualityModel(Quality.HDTV1080p, new Revision(version: 2)), Language.English);
+            _history = new List<GameHistory>();
 
             Mocker.GetMock<IConfigService>()
                   .SetupGet(s => s.EnableCompletedDownloadHandling)
                   .Returns(true);
 
             Mocker.GetMock<ICustomFormatCalculationService>()
-                  .Setup(x => x.ParseCustomFormat(It.IsAny<EpisodeHistory>(), It.IsAny<Series>()))
+                  .Setup(x => x.ParseCustomFormat(It.IsAny<GameHistory>()))
                   .Returns(new List<CustomFormat>());
+
+            Mocker.GetMock<IGameReleaseParser>()
+                  .Setup(x => x.Parse(It.IsAny<string>()))
+                  .Returns(new ParsedGameRelease { Title = "Super Mario 64" });
+
+            Mocker.GetMock<IHistoryService>()
+                  .Setup(s => s.FindByPlatformReleaseId(_platformRelease.Id))
+                  .Returns(_history);
         }
 
-        private void GivenMostRecentForEpisode(int episodeId, string downloadId, Tuple<QualityModel, Language> quality, DateTime date, EpisodeHistoryEventType eventType)
+        private void GivenMostRecent(string downloadId, QualityModel quality, DateTime date, GameHistoryEventType eventType)
         {
-            Mocker.GetMock<IHistoryService>().Setup(s => s.MostRecentForEpisode(episodeId))
-                  .Returns(new EpisodeHistory { DownloadId = downloadId, Quality = quality.Item1, Date = date, EventType = eventType, Languages = new List<Language> { quality.Item2 } });
+            _history.Add(new GameHistory
+            {
+                PlatformReleaseId = _platformRelease.Id,
+                SourceTitle = "Super Mario 64 (USA)",
+                DownloadId = downloadId,
+                Quality = quality,
+                Date = date,
+                EventType = eventType
+            });
         }
 
         private void GivenCdhDisabled()
@@ -107,134 +103,84 @@ namespace NzbDrone.Core.Test.DecisionEngineTests.RssSync
         [Test]
         public void should_return_true_if_it_is_a_search()
         {
-            _upgradeHistory.IsSatisfiedBy(_parseResultMulti, new ReleaseDecisionInformation(false, new SeasonSearchCriteria())).Accepted.Should().BeTrue();
+            GivenMostRecent("test", _notUpgradableQuality, DateTime.UtcNow, GameHistoryEventType.Grabbed);
+
+            Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation(false, new GameSearchCriteria())).Accepted.Should().BeTrue();
         }
 
         [Test]
-        public void should_return_true_if_latest_history_item_is_null()
+        public void should_return_true_if_there_is_no_history()
         {
-            Mocker.GetMock<IHistoryService>().Setup(s => s.MostRecentForEpisode(It.IsAny<int>())).Returns((EpisodeHistory)null);
-            _upgradeHistory.IsSatisfiedBy(_parseResultMulti, new()).Accepted.Should().BeTrue();
+            Subject.IsSatisfiedBy(_remoteGame, new()).Accepted.Should().BeTrue();
         }
 
         [Test]
         public void should_return_true_if_latest_history_item_is_not_grabbed()
         {
-            GivenMostRecentForEpisode(FIRST_EPISODE_ID, string.Empty, _notupgradableQuality, DateTime.UtcNow, EpisodeHistoryEventType.DownloadFailed);
-            _upgradeHistory.IsSatisfiedBy(_parseResultMulti, new()).Accepted.Should().BeTrue();
-        }
+            GivenMostRecent(string.Empty, _notUpgradableQuality, DateTime.UtcNow, GameHistoryEventType.DownloadFailed);
 
-// [Test]
-//        public void should_return_true_if_latest_history_has_a_download_id_and_cdh_is_enabled()
-//        {
-//            GivenMostRecentForEpisode(FIRST_EPISODE_ID, "test", _notupgradableQuality, DateTime.UtcNow, HistoryEventType.Grabbed);
-//            _upgradeHistory.IsSatisfiedBy(_parseResultMulti, new()).Accepted.Should().BeTrue();
-//        }
+            Subject.IsSatisfiedBy(_remoteGame, new()).Accepted.Should().BeTrue();
+        }
 
         [Test]
         public void should_return_true_if_latest_history_item_is_older_than_twelve_hours()
         {
-            GivenMostRecentForEpisode(FIRST_EPISODE_ID, string.Empty, _notupgradableQuality, DateTime.UtcNow.AddHours(-13), EpisodeHistoryEventType.Grabbed);
-            _upgradeHistory.IsSatisfiedBy(_parseResultMulti, new()).Accepted.Should().BeTrue();
+            GivenMostRecent(string.Empty, _notUpgradableQuality, DateTime.UtcNow.AddHours(-12).AddMilliseconds(-1), GameHistoryEventType.Grabbed);
+
+            Subject.IsSatisfiedBy(_remoteGame, new()).Accepted.Should().BeTrue();
         }
 
         [Test]
-        public void should_be_upgradable_if_only_episode_is_upgradable()
+        public void should_be_upgradable_if_recent_grab_is_upgradable()
         {
-            GivenMostRecentForEpisode(FIRST_EPISODE_ID, string.Empty, _upgradableQuality, DateTime.UtcNow, EpisodeHistoryEventType.Grabbed);
-            _upgradeHistory.IsSatisfiedBy(_parseResultSingle, new()).Accepted.Should().BeTrue();
+            GivenMostRecent(string.Empty, _upgradableQuality, DateTime.UtcNow, GameHistoryEventType.Grabbed);
+
+            Subject.IsSatisfiedBy(_remoteGame, new()).Accepted.Should().BeTrue();
         }
 
         [Test]
-        public void should_be_upgradable_if_both_episodes_are_upgradable()
+        public void should_not_be_upgradable_if_recent_grab_is_better()
         {
-            GivenMostRecentForEpisode(FIRST_EPISODE_ID, string.Empty, _upgradableQuality, DateTime.UtcNow, EpisodeHistoryEventType.Grabbed);
-            GivenMostRecentForEpisode(SECOND_EPISODE_ID, string.Empty, _upgradableQuality, DateTime.UtcNow, EpisodeHistoryEventType.Grabbed);
-            _upgradeHistory.IsSatisfiedBy(_parseResultMulti, new()).Accepted.Should().BeTrue();
+            GivenMostRecent(string.Empty, _notUpgradableQuality, DateTime.UtcNow, GameHistoryEventType.Grabbed);
+
+            Subject.IsSatisfiedBy(_remoteGame, new()).Accepted.Should().BeFalse();
         }
 
         [Test]
-        public void should_not_be_upgradable_if_both_episodes_are_not_upgradable()
+        public void should_not_be_upgradable_if_recent_grab_is_of_same_quality()
         {
-            GivenMostRecentForEpisode(FIRST_EPISODE_ID, string.Empty, _notupgradableQuality, DateTime.UtcNow, EpisodeHistoryEventType.Grabbed);
-            GivenMostRecentForEpisode(SECOND_EPISODE_ID, string.Empty, _notupgradableQuality, DateTime.UtcNow, EpisodeHistoryEventType.Grabbed);
-            _upgradeHistory.IsSatisfiedBy(_parseResultMulti, new()).Accepted.Should().BeFalse();
-        }
+            GivenMostRecent(string.Empty, new QualityModel(Quality.DVD, new Revision(version: 2)), DateTime.UtcNow, GameHistoryEventType.Grabbed);
 
-        [Test]
-        public void should_be_not_upgradable_if_only_first_episodes_is_upgradable()
-        {
-            GivenMostRecentForEpisode(FIRST_EPISODE_ID, string.Empty, _upgradableQuality, DateTime.UtcNow, EpisodeHistoryEventType.Grabbed);
-            GivenMostRecentForEpisode(FIRST_EPISODE_ID, string.Empty, _notupgradableQuality, DateTime.UtcNow, EpisodeHistoryEventType.Grabbed);
-            _upgradeHistory.IsSatisfiedBy(_parseResultMulti, new()).Accepted.Should().BeFalse();
-        }
-
-        [Test]
-        public void should_be_not_upgradable_if_only_second_episodes_is_upgradable()
-        {
-            GivenMostRecentForEpisode(FIRST_EPISODE_ID, string.Empty, _notupgradableQuality, DateTime.UtcNow, EpisodeHistoryEventType.Grabbed);
-            GivenMostRecentForEpisode(SECOND_EPISODE_ID, string.Empty, _upgradableQuality, DateTime.UtcNow, EpisodeHistoryEventType.Grabbed);
-            _upgradeHistory.IsSatisfiedBy(_parseResultMulti, new()).Accepted.Should().BeFalse();
-        }
-
-        [Test]
-        public void should_not_be_upgradable_if_episode_is_of_same_quality_as_existing()
-        {
-            _fakeSeries.QualityProfile = new QualityProfile { Cutoff = Quality.Bluray1080p.Id, Items = Qualities.QualityFixture.GetDefaultQualities() };
-            _parseResultSingle.ParsedEpisodeInfo.Quality = new QualityModel(Quality.WEBDL1080p, new Revision(version: 1));
-            _upgradableQuality = new Tuple<QualityModel, Language>(new QualityModel(Quality.WEBDL1080p, new Revision(version: 1)), Language.English);
-
-            GivenMostRecentForEpisode(FIRST_EPISODE_ID, string.Empty, _upgradableQuality, DateTime.UtcNow, EpisodeHistoryEventType.Grabbed);
-
-            _upgradeHistory.IsSatisfiedBy(_parseResultSingle, new()).Accepted.Should().BeFalse();
+            Subject.IsSatisfiedBy(_remoteGame, new()).Accepted.Should().BeFalse();
         }
 
         [Test]
         public void should_not_be_upgradable_if_cutoff_already_met()
         {
-            _fakeSeries.QualityProfile = new QualityProfile { Cutoff = Quality.WEBDL1080p.Id, Items = Qualities.QualityFixture.GetDefaultQualities() };
-            _parseResultSingle.ParsedEpisodeInfo.Quality = new QualityModel(Quality.WEBDL1080p, new Revision(version: 1));
-            _upgradableQuality = new Tuple<QualityModel, Language>(new QualityModel(Quality.WEBDL1080p, new Revision(version: 1)), Language.Spanish);
+            _platformRelease.QualityProfile.Value.Cutoff = Quality.WEBDL1080p.Id;
+            _remoteGame.Quality = new QualityModel(Quality.Bluray1080p, new Revision(version: 1));
 
-            GivenMostRecentForEpisode(FIRST_EPISODE_ID, string.Empty, _upgradableQuality, DateTime.UtcNow, EpisodeHistoryEventType.Grabbed);
+            GivenMostRecent(string.Empty, new QualityModel(Quality.WEBDL1080p, new Revision(version: 1)), DateTime.UtcNow, GameHistoryEventType.Grabbed);
 
-            _upgradeHistory.IsSatisfiedBy(_parseResultSingle, new()).Accepted.Should().BeFalse();
+            Subject.IsSatisfiedBy(_remoteGame, new()).Accepted.Should().BeFalse();
         }
 
         [Test]
-        public void should_return_false_if_latest_history_item_is_only_one_hour_old()
-        {
-            GivenMostRecentForEpisode(FIRST_EPISODE_ID, string.Empty, _notupgradableQuality, DateTime.UtcNow.AddHours(-1), EpisodeHistoryEventType.Grabbed);
-            _upgradeHistory.IsSatisfiedBy(_parseResultMulti, new()).Accepted.Should().BeFalse();
-        }
-
-        [Test]
-        public void should_return_false_if_latest_history_has_a_download_id_and_cdh_is_disabled()
+        public void should_return_false_if_older_grab_is_better_and_cdh_is_disabled()
         {
             GivenCdhDisabled();
-            GivenMostRecentForEpisode(FIRST_EPISODE_ID, "test", _upgradableQuality, DateTime.UtcNow.AddDays(-100), EpisodeHistoryEventType.Grabbed);
-            _upgradeHistory.IsSatisfiedBy(_parseResultMulti, new()).Accepted.Should().BeTrue();
+            GivenMostRecent("test", _notUpgradableQuality, DateTime.UtcNow.AddDays(-100), GameHistoryEventType.Grabbed);
+
+            Subject.IsSatisfiedBy(_remoteGame, new()).Accepted.Should().BeFalse();
         }
 
         [Test]
-        public void should_return_false_if_cutoff_already_met_and_cdh_is_disabled()
+        public void should_return_true_if_older_grab_is_upgradable_and_cdh_is_disabled()
         {
             GivenCdhDisabled();
-            _fakeSeries.QualityProfile = new QualityProfile { Cutoff = Quality.WEBDL1080p.Id, Items = Qualities.QualityFixture.GetDefaultQualities() };
-            _parseResultSingle.ParsedEpisodeInfo.Quality = new QualityModel(Quality.Bluray1080p, new Revision(version: 1));
-            _upgradableQuality = new Tuple<QualityModel, Language>(new QualityModel(Quality.WEBDL1080p, new Revision(version: 1)), Language.Spanish);
+            GivenMostRecent("test", _upgradableQuality, DateTime.UtcNow.AddDays(-100), GameHistoryEventType.Grabbed);
 
-            GivenMostRecentForEpisode(FIRST_EPISODE_ID, "test", _upgradableQuality, DateTime.UtcNow.AddDays(-100), EpisodeHistoryEventType.Grabbed);
-
-            _upgradeHistory.IsSatisfiedBy(_parseResultSingle, new()).Accepted.Should().BeFalse();
-        }
-
-        [Test]
-        public void should_return_false_if_only_episode_is_not_upgradable_and_cdh_is_disabled()
-        {
-            GivenCdhDisabled();
-            GivenMostRecentForEpisode(FIRST_EPISODE_ID, "test", _notupgradableQuality, DateTime.UtcNow.AddDays(-100), EpisodeHistoryEventType.Grabbed);
-            _upgradeHistory.IsSatisfiedBy(_parseResultSingle, new()).Accepted.Should().BeFalse();
+            Subject.IsSatisfiedBy(_remoteGame, new()).Accepted.Should().BeTrue();
         }
     }
 }

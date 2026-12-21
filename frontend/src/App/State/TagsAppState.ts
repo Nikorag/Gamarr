@@ -10,14 +10,13 @@ export interface Tag extends ModelBase {
 
 export interface TagDetail extends ModelBase {
   label: string;
-  autoTagIds: number[];
   delayProfileIds: number[];
-  downloadClientIds: [];
-  importListIds: number[];
+  downloadClientIds: number[];
+  gameIds: number[];
   indexerIds: number[];
   notificationIds: number[];
+  platformReleaseIds: number[];
   restrictionIds: number[];
-  seriesIds: number[];
 }
 
 export interface TagDetailAppState

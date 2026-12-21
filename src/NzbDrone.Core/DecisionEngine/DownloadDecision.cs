@@ -6,41 +6,29 @@ namespace NzbDrone.Core.DecisionEngine
 {
     public class DownloadDecision
     {
-        public RemoteEpisode RemoteEpisode { get; private set; }
+        public DownloadDecision(RemoteGame remoteGame, params DownloadRejection[] rejections)
+        {
+            RemoteGame = remoteGame;
+            Rejections = rejections.ToList();
+        }
+
+        public RemoteGame RemoteGame { get; private set; }
         public IEnumerable<DownloadRejection> Rejections { get; private set; }
 
         public bool Approved => !Rejections.Any();
 
-        public bool TemporarilyRejected
-        {
-            get
-            {
-                return Rejections.Any() && Rejections.All(r => r.Type == RejectionType.Temporary);
-            }
-        }
+        public bool TemporarilyRejected => Rejections.Any() && Rejections.All(r => r.Type == RejectionType.Temporary);
 
-        public bool Rejected
-        {
-            get
-            {
-                return Rejections.Any() && Rejections.Any(r => r.Type == RejectionType.Permanent);
-            }
-        }
-
-        public DownloadDecision(RemoteEpisode episode, params DownloadRejection[] rejections)
-        {
-            RemoteEpisode = episode;
-            Rejections = rejections.ToList();
-        }
+        public bool Rejected => Rejections.Any() && Rejections.Any(r => r.Type == RejectionType.Permanent);
 
         public override string ToString()
         {
             if (Approved)
             {
-                return "[OK] " + RemoteEpisode;
+                return "[OK] " + RemoteGame;
             }
 
-            return "[Rejected " + Rejections.Count() + "]" + RemoteEpisode;
+            return "[Rejected " + Rejections.Count() + "]" + RemoteGame;
         }
     }
 }

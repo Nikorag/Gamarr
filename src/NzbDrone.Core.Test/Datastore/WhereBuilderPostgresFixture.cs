@@ -5,8 +5,8 @@ using System.Linq.Expressions;
 using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Core.Datastore;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.Test.Datastore
 {
@@ -22,7 +22,7 @@ namespace NzbDrone.Core.Test.Datastore
             Mocker.Resolve<DbFactory>();
         }
 
-        private WhereBuilderPostgres Where(Expression<Func<Series, bool>> filter)
+        private WhereBuilderPostgres Where(Expression<Func<Game, bool>> filter)
         {
             return new WhereBuilderPostgres(filter, true, 0);
         }
@@ -32,7 +32,7 @@ namespace NzbDrone.Core.Test.Datastore
         {
             _subject = Where(x => x.Id == 10);
 
-            _subject.ToString().Should().Be($"(\"Series\".\"Id\" = @Clause1_P1)");
+            _subject.ToString().Should().Be($"(\"Games\".\"Id\" = @Clause1_P1)");
             _subject.Parameters.Get<int>("Clause1_P1").Should().Be(10);
         }
 
@@ -42,25 +42,26 @@ namespace NzbDrone.Core.Test.Datastore
             var id = 10;
             _subject = Where(x => x.Id == id);
 
-            _subject.ToString().Should().Be($"(\"Series\".\"Id\" = @Clause1_P1)");
+            _subject.ToString().Should().Be($"(\"Games\".\"Id\" = @Clause1_P1)");
             _subject.Parameters.Get<int>("Clause1_P1").Should().Be(id);
         }
 
         [Test]
         public void where_equal_property()
         {
-            var movie = new Series { Id = 10 };
+            var movie = new Game { Id = 10 };
             _subject = Where(x => x.Id == movie.Id);
 
             _subject.Parameters.ParameterNames.Should().HaveCount(1);
-            _subject.ToString().Should().Be($"(\"Series\".\"Id\" = @Clause1_P1)");
+            _subject.ToString().Should().Be($"(\"Games\".\"Id\" = @Clause1_P1)");
             _subject.Parameters.Get<int>("Clause1_P1").Should().Be(movie.Id);
         }
 
         [Test]
         public void where_equal_joined_property()
         {
-            _subject = Where(x => x.QualityProfile.Value.Id == 1);
+            Expression<Func<PlatformRelease, bool>> filter = x => x.QualityProfile.Value.Id == 1;
+            _subject = new WhereBuilderPostgres(filter, true, 0);
 
             _subject.Parameters.ParameterNames.Should().HaveCount(1);
             _subject.ToString().Should().Be($"(\"QualityProfiles\".\"Id\" = @Clause1_P1)");
@@ -70,7 +71,7 @@ namespace NzbDrone.Core.Test.Datastore
         [Test]
         public void where_throws_without_concrete_condition_if_requiresConcreteCondition()
         {
-            Expression<Func<Series, Series, bool>> filter = (x, y) => x.Id == y.Id;
+            Expression<Func<Game, Game, bool>> filter = (x, y) => x.Id == y.Id;
             _subject = new WhereBuilderPostgres(filter, true, 0);
             Assert.Throws<InvalidOperationException>(() => _subject.ToString());
         }
@@ -78,9 +79,9 @@ namespace NzbDrone.Core.Test.Datastore
         [Test]
         public void where_allows_abstract_condition_if_not_requiresConcreteCondition()
         {
-            Expression<Func<Series, Series, bool>> filter = (x, y) => x.Id == y.Id;
+            Expression<Func<Game, Game, bool>> filter = (x, y) => x.Id == y.Id;
             _subject = new WhereBuilderPostgres(filter, false, 0);
-            _subject.ToString().Should().Be($"(\"Series\".\"Id\" = \"Series\".\"Id\")");
+            _subject.ToString().Should().Be($"(\"Games\".\"Id\" = \"Games\".\"Id\")");
         }
 
         [Test]
@@ -88,7 +89,7 @@ namespace NzbDrone.Core.Test.Datastore
         {
             _subject = Where(x => x.CleanTitle == null);
 
-            _subject.ToString().Should().Be($"(\"Series\".\"CleanTitle\" IS NULL)");
+            _subject.ToString().Should().Be($"(\"Games\".\"CleanTitle\" IS NULL)");
         }
 
         [Test]
@@ -97,16 +98,16 @@ namespace NzbDrone.Core.Test.Datastore
             string cleanTitle = null;
             _subject = Where(x => x.CleanTitle == cleanTitle);
 
-            _subject.ToString().Should().Be($"(\"Series\".\"CleanTitle\" IS NULL)");
+            _subject.ToString().Should().Be($"(\"Games\".\"CleanTitle\" IS NULL)");
         }
 
         [Test]
         public void where_equal_null_property()
         {
-            var movie = new Series { CleanTitle = null };
+            var movie = new Game { CleanTitle = null };
             _subject = Where(x => x.CleanTitle == movie.CleanTitle);
 
-            _subject.ToString().Should().Be($"(\"Series\".\"CleanTitle\" IS NULL)");
+            _subject.ToString().Should().Be($"(\"Games\".\"CleanTitle\" IS NULL)");
         }
 
         [Test]
@@ -115,7 +116,7 @@ namespace NzbDrone.Core.Test.Datastore
             var test = "small";
             _subject = Where(x => x.CleanTitle.Contains(test));
 
-            _subject.ToString().Should().Be($"(\"Series\".\"CleanTitle\" ILIKE '%' || @Clause1_P1 || '%')");
+            _subject.ToString().Should().Be($"(\"Games\".\"CleanTitle\" ILIKE '%' || @Clause1_P1 || '%')");
             _subject.Parameters.Get<string>("Clause1_P1").Should().Be(test);
         }
 
@@ -125,7 +126,7 @@ namespace NzbDrone.Core.Test.Datastore
             var test = "small";
             _subject = Where(x => test.Contains(x.CleanTitle));
 
-            _subject.ToString().Should().Be($"(@Clause1_P1 ILIKE '%' || \"Series\".\"CleanTitle\" || '%')");
+            _subject.ToString().Should().Be($"(@Clause1_P1 ILIKE '%' || \"Games\".\"CleanTitle\" || '%')");
             _subject.Parameters.Get<string>("Clause1_P1").Should().Be(test);
         }
 
@@ -135,7 +136,7 @@ namespace NzbDrone.Core.Test.Datastore
             var test = "small";
             _subject = Where(x => x.CleanTitle.StartsWith(test));
 
-            _subject.ToString().Should().Be($"(\"Series\".\"CleanTitle\" ILIKE @Clause1_P1 || '%')");
+            _subject.ToString().Should().Be($"(\"Games\".\"CleanTitle\" ILIKE @Clause1_P1 || '%')");
             _subject.Parameters.Get<string>("Clause1_P1").Should().Be(test);
         }
 
@@ -145,7 +146,7 @@ namespace NzbDrone.Core.Test.Datastore
             var test = "small";
             _subject = Where(x => x.CleanTitle.EndsWith(test));
 
-            _subject.ToString().Should().Be($"(\"Series\".\"CleanTitle\" ILIKE '%' || @Clause1_P1)");
+            _subject.ToString().Should().Be($"(\"Games\".\"CleanTitle\" ILIKE '%' || @Clause1_P1)");
             _subject.Parameters.Get<string>("Clause1_P1").Should().Be(test);
         }
 
@@ -155,7 +156,7 @@ namespace NzbDrone.Core.Test.Datastore
             var list = new List<int> { 1, 2, 3 };
             _subject = Where(x => list.Contains(x.Id));
 
-            _subject.ToString().Should().Be($"(\"Series\".\"Id\" = ANY (('{{1, 2, 3}}')))");
+            _subject.ToString().Should().Be($"(\"Games\".\"Id\" = ANY (('{{1, 2, 3}}')))");
 
             _subject.Parameters.ParameterNames.Should().BeEmpty();
         }
@@ -166,7 +167,7 @@ namespace NzbDrone.Core.Test.Datastore
             var list = new List<int> { 1, 2, 3 };
             _subject = Where(x => x.CleanTitle == "test" && list.Contains(x.Id));
 
-            _subject.ToString().Should().Be($"((\"Series\".\"CleanTitle\" = @Clause1_P1) AND (\"Series\".\"Id\" = ANY (('{{1, 2, 3}}'))))");
+            _subject.ToString().Should().Be($"((\"Games\".\"CleanTitle\" = @Clause1_P1) AND (\"Games\".\"Id\" = ANY (('{{1, 2, 3}}'))))");
         }
 
         [Test]
@@ -176,33 +177,33 @@ namespace NzbDrone.Core.Test.Datastore
 
             _subject = Where(x => list.Contains(x.CleanTitle));
 
-            _subject.ToString().Should().Be($"(\"Series\".\"CleanTitle\" = ANY (@Clause1_P1))");
+            _subject.ToString().Should().Be($"(\"Games\".\"CleanTitle\" = ANY (@Clause1_P1))");
         }
 
         [Test]
         public void enum_as_int()
         {
-            _subject = Where(x => x.Status == SeriesStatusType.Upcoming);
+            _subject = Where(x => x.GameType == GameType.MainGame);
 
-            _subject.ToString().Should().Be($"(\"Series\".\"Status\" = @Clause1_P1)");
+            _subject.ToString().Should().Be($"(\"Games\".\"GameType\" = @Clause1_P1)");
         }
 
         [Test]
         public void enum_in_list()
         {
-            var allowed = new List<SeriesStatusType> { SeriesStatusType.Upcoming, SeriesStatusType.Continuing };
-            _subject = Where(x => allowed.Contains(x.Status));
+            var allowed = new List<GameType> { GameType.MainGame, GameType.Remake };
+            _subject = Where(x => allowed.Contains(x.GameType));
 
-            _subject.ToString().Should().Be($"(\"Series\".\"Status\" = ANY (@Clause1_P1))");
+            _subject.ToString().Should().Be($"(\"Games\".\"GameType\" = ANY (@Clause1_P1))");
         }
 
         [Test]
         public void enum_in_array()
         {
-            var allowed = new SeriesStatusType[] { SeriesStatusType.Upcoming, SeriesStatusType.Continuing };
-            _subject = Where(x => allowed.Contains(x.Status));
+            var allowed = new GameType[] { GameType.MainGame, GameType.Remake };
+            _subject = Where(x => allowed.Contains(x.GameType));
 
-            _subject.ToString().Should().Be($"(\"Series\".\"Status\" = ANY (@Clause1_P1))");
+            _subject.ToString().Should().Be($"(\"Games\".\"GameType\" = ANY (@Clause1_P1))");
         }
     }
 }

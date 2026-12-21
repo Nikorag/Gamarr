@@ -1,42 +1,37 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Download;
-using NzbDrone.Core.MediaFiles;
-using NzbDrone.Core.MediaFiles.Events;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Parser.Model;
-using NzbDrone.Core.Tv.Events;
 
 namespace NzbDrone.Core.History
 {
     public interface IHistoryService
     {
-        PagingSpec<EpisodeHistory> Paged(PagingSpec<EpisodeHistory> pagingSpec, int[] languages, int[] qualities);
-        EpisodeHistory MostRecentForEpisode(int episodeId);
-        List<EpisodeHistory> FindByEpisodeId(int episodeId);
-        EpisodeHistory MostRecentForDownloadId(string downloadId);
-        EpisodeHistory Get(int historyId);
-        List<EpisodeHistory> GetBySeries(int seriesId, EpisodeHistoryEventType? eventType);
-        List<EpisodeHistory> GetBySeason(int seriesId, int seasonNumber, EpisodeHistoryEventType? eventType);
-        List<EpisodeHistory> Find(string downloadId, EpisodeHistoryEventType eventType);
-        List<EpisodeHistory> FindByDownloadId(string downloadId);
-        string FindDownloadId(EpisodeImportedEvent trackedDownload);
-        List<EpisodeHistory> Since(DateTime date, EpisodeHistoryEventType? eventType);
+        PagingSpec<GameHistory> Paged(PagingSpec<GameHistory> pagingSpec, int[] languages, int[] qualities);
+        GameHistory MostRecentForPlatformRelease(int platformReleaseId);
+        List<GameHistory> FindByPlatformReleaseId(int platformReleaseId);
+        GameHistory MostRecentForDownloadId(string downloadId);
+        GameHistory Get(int historyId);
+        List<GameHistory> GetByGame(int gameId, GameHistoryEventType? eventType);
+        List<GameHistory> Find(string downloadId, GameHistoryEventType eventType);
+        List<GameHistory> FindByDownloadId(string downloadId);
+        GameHistory FindGrab(string downloadId, string title);
+        List<GameHistory> Since(DateTime date, GameHistoryEventType? eventType);
+        void Insert(GameHistory history);
     }
 
     public class HistoryService : IHistoryService,
-                                  IHandle<EpisodeGrabbedEvent>,
-                                  IHandle<EpisodeImportedEvent>,
+                                  IHandle<GameGrabbedEvent>,
                                   IHandle<DownloadFailedEvent>,
-                                  IHandle<EpisodeFileDeletedEvent>,
-                                  IHandle<EpisodeFileRenamedEvent>,
-                                  IHandle<SeriesDeletedEvent>,
-                                  IHandle<DownloadIgnoredEvent>
+                                  IHandle<DownloadIgnoredEvent>,
+                                  IHandle<GameDeletedEvent>,
+                                  IHandle<PlatformReleaseDeletedEvent>
     {
         private readonly IHistoryRepository _historyRepository;
         private readonly Logger _logger;
@@ -47,325 +42,176 @@ namespace NzbDrone.Core.History
             _logger = logger;
         }
 
-        public PagingSpec<EpisodeHistory> Paged(PagingSpec<EpisodeHistory> pagingSpec, int[] languages, int[] qualities)
+        public PagingSpec<GameHistory> Paged(PagingSpec<GameHistory> pagingSpec, int[] languages, int[] qualities)
         {
             return _historyRepository.GetPaged(pagingSpec, languages, qualities);
         }
 
-        public EpisodeHistory MostRecentForEpisode(int episodeId)
+        public GameHistory MostRecentForPlatformRelease(int platformReleaseId)
         {
-            return _historyRepository.MostRecentForEpisode(episodeId);
+            return _historyRepository.MostRecentForPlatformRelease(platformReleaseId);
         }
 
-        public List<EpisodeHistory> FindByEpisodeId(int episodeId)
+        public List<GameHistory> FindByPlatformReleaseId(int platformReleaseId)
         {
-            return _historyRepository.FindByEpisodeId(episodeId);
+            return _historyRepository.FindByPlatformReleaseId(platformReleaseId);
         }
 
-        public EpisodeHistory MostRecentForDownloadId(string downloadId)
+        public GameHistory MostRecentForDownloadId(string downloadId)
         {
             return _historyRepository.MostRecentForDownloadId(downloadId);
         }
 
-        public EpisodeHistory Get(int historyId)
+        public GameHistory Get(int historyId)
         {
             return _historyRepository.Get(historyId);
         }
 
-        public List<EpisodeHistory> GetBySeries(int seriesId, EpisodeHistoryEventType? eventType)
+        public List<GameHistory> GetByGame(int gameId, GameHistoryEventType? eventType)
         {
-            return _historyRepository.GetBySeries(seriesId, eventType);
+            return _historyRepository.GetByGame(gameId, eventType);
         }
 
-        public List<EpisodeHistory> GetBySeason(int seriesId, int seasonNumber, EpisodeHistoryEventType? eventType)
-        {
-            return _historyRepository.GetBySeason(seriesId, seasonNumber, eventType);
-        }
-
-        public List<EpisodeHistory> Find(string downloadId, EpisodeHistoryEventType eventType)
+        public List<GameHistory> Find(string downloadId, GameHistoryEventType eventType)
         {
             return _historyRepository.FindByDownloadId(downloadId).Where(c => c.EventType == eventType).ToList();
         }
 
-        public List<EpisodeHistory> FindByDownloadId(string downloadId)
+        public List<GameHistory> FindByDownloadId(string downloadId)
         {
             return _historyRepository.FindByDownloadId(downloadId);
         }
 
-        public string FindDownloadId(EpisodeImportedEvent trackedDownload)
+        // The grab a download came from. Clients that don't return an id when given a release (the blackhole
+        // clients) are matched by the release title they were given, for grabs from the last 30 days.
+        public GameHistory FindGrab(string downloadId, string title)
         {
-            _logger.Debug("Trying to find downloadId for {0} from history", trackedDownload.ImportedEpisode.Path);
+            // A null id would match every grab stored without one (WHERE DownloadId IS NULL), whatever its title.
+            var grab = downloadId.IsNullOrWhiteSpace()
+                ? null
+                : _historyRepository.FindByDownloadId(downloadId)
+                                    .Where(h => h.EventType == GameHistoryEventType.Grabbed)
+                                    .MaxBy(h => h.Date);
 
-            var episodeIds = trackedDownload.EpisodeInfo.Episodes.Select(c => c.Id).ToList();
-            var allHistory = _historyRepository.FindDownloadHistory(trackedDownload.EpisodeInfo.Series.Id, trackedDownload.ImportedEpisode.Quality);
-
-            // Find download related items for these episodes
-            var episodesHistory = allHistory.Where(h => episodeIds.Contains(h.EpisodeId)).ToList();
-
-            var processedDownloadId = episodesHistory
-                .Where(c => c.EventType != EpisodeHistoryEventType.Grabbed && c.DownloadId != null)
-                .Select(c => c.DownloadId);
-
-            var stillDownloading = episodesHistory.Where(c => c.EventType == EpisodeHistoryEventType.Grabbed && !processedDownloadId.Contains(c.DownloadId)).ToList();
-
-            string downloadId = null;
-
-            if (stillDownloading.Any())
+            if (grab != null || title.IsNullOrWhiteSpace())
             {
-                foreach (var matchingHistory in trackedDownload.EpisodeInfo.Episodes.Select(e => stillDownloading.Where(c => c.EpisodeId == e.Id).ToList()))
-                {
-                    if (matchingHistory.Count != 1)
-                    {
-                        return null;
-                    }
-
-                    var newDownloadId = matchingHistory.Single().DownloadId;
-
-                    if (downloadId == null || downloadId == newDownloadId)
-                    {
-                        downloadId = newDownloadId;
-                    }
-                    else
-                    {
-                        return null;
-                    }
-                }
+                return grab;
             }
 
-            return downloadId;
+            return _historyRepository.FindGrabsWithoutDownloadId(title, DateTime.UtcNow.AddDays(-30)).MaxBy(h => h.Date);
         }
 
-        public void Handle(EpisodeGrabbedEvent message)
+        public List<GameHistory> Since(DateTime date, GameHistoryEventType? eventType)
         {
-            foreach (var episode in message.Episode.Episodes)
-            {
-                var history = new EpisodeHistory
-                {
-                    EventType = EpisodeHistoryEventType.Grabbed,
-                    Date = DateTime.UtcNow,
-                    Quality = message.Episode.ParsedEpisodeInfo.Quality,
-                    SourceTitle = message.Episode.Release.Title,
-                    SeriesId = episode.SeriesId,
-                    EpisodeId = episode.Id,
-                    DownloadId = message.DownloadId,
-                    Languages = message.Episode.Languages,
-                };
-
-                history.Data.Add("Indexer", message.Episode.Release.Indexer);
-                history.Data.Add("NzbInfoUrl", message.Episode.Release.InfoUrl);
-                history.Data.Add("ReleaseGroup", message.Episode.ParsedEpisodeInfo.ReleaseGroup);
-                history.Data.Add("Age", message.Episode.Release.Age.ToString());
-                history.Data.Add("AgeHours", message.Episode.Release.AgeHours.ToString());
-                history.Data.Add("AgeMinutes", message.Episode.Release.AgeMinutes.ToString());
-                history.Data.Add("PublishedDate", message.Episode.Release.PublishDate.ToUniversalTime().ToString("s") + "Z");
-                history.Data.Add("DownloadClient", message.DownloadClient);
-                history.Data.Add("DownloadClientName", message.DownloadClientName);
-                history.Data.Add("Size", message.Episode.Release.Size.ToString());
-                history.Data.Add("DownloadUrl", message.Episode.Release.DownloadUrl);
-                history.Data.Add("Guid", message.Episode.Release.Guid);
-                history.Data.Add("TvdbId", message.Episode.Release.TvdbId.ToString());
-                history.Data.Add("TvRageId", message.Episode.Release.TvRageId.ToString());
-                history.Data.Add("ImdbId", message.Episode.Release.ImdbId);
-                history.Data.Add("Protocol", ((int)message.Episode.Release.DownloadProtocol).ToString());
-                history.Data.Add("CustomFormatScore", message.Episode.CustomFormatScore.ToString());
-                history.Data.Add("SeriesMatchType", message.Episode.SeriesMatchType.ToString());
-                history.Data.Add("ReleaseSource", message.Episode.ReleaseSource.ToString());
-                history.Data.Add("IndexerFlags", message.Episode.Release.IndexerFlags.ToString());
-                history.Data.Add("ReleaseType", message.Episode.ParsedEpisodeInfo.ReleaseType.ToString());
-
-                if (!message.Episode.ParsedEpisodeInfo.ReleaseHash.IsNullOrWhiteSpace())
-                {
-                    history.Data.Add("ReleaseHash", message.Episode.ParsedEpisodeInfo.ReleaseHash);
-                }
-
-                if (message.Episode.Release is TorrentInfo torrentRelease)
-                {
-                    history.Data.Add("TorrentInfoHash", torrentRelease.InfoHash);
-                }
-
-                _historyRepository.Insert(history);
-            }
+            return _historyRepository.Since(date, eventType);
         }
 
-        public void Handle(EpisodeImportedEvent message)
+        public void Insert(GameHistory history)
         {
-            if (!message.NewDownload)
+            _historyRepository.Insert(history);
+        }
+
+        public void Handle(GameGrabbedEvent message)
+        {
+            var remoteGame = message.RemoteGame;
+            var release = remoteGame.Release;
+
+            var history = new GameHistory
             {
-                return;
+                EventType = GameHistoryEventType.Grabbed,
+                Date = DateTime.UtcNow,
+                Quality = remoteGame.Quality,
+                SourceTitle = release.Title,
+                GameId = remoteGame.Game.Id,
+                PlatformReleaseId = remoteGame.PlatformRelease.Id,
+                DownloadId = message.DownloadId,
+                Languages = remoteGame.Languages
+            };
+
+            history.Data.Add("indexer", release.Indexer);
+            history.Data.Add("nzbInfoUrl", release.InfoUrl);
+            history.Data.Add("releaseGroup", remoteGame.ParsedRelease?.ReleaseGroup);
+            history.Data.Add("age", release.Age.ToString());
+            history.Data.Add("ageHours", release.AgeHours.ToString());
+            history.Data.Add("ageMinutes", release.AgeMinutes.ToString());
+            history.Data.Add("publishedDate", release.PublishDate.ToUniversalTime().ToString("s") + "Z");
+            history.Data.Add("downloadClient", message.DownloadClient);
+            history.Data.Add("downloadClientName", message.DownloadClientName);
+            history.Data.Add("size", release.Size.ToString());
+            history.Data.Add("downloadUrl", release.DownloadUrl);
+            history.Data.Add("guid", release.Guid);
+            history.Data.Add("protocol", ((int)release.DownloadProtocol).ToString());
+            history.Data.Add("customFormatScore", remoteGame.CustomFormatScore.ToString());
+            history.Data.Add(GameHistory.MATCH_CONFIDENCE, remoteGame.MatchConfidence.ToString());
+            history.Data.Add("matchOverridden", remoteGame.MatchOverridden.ToString());
+            history.Data.Add(GameHistory.RELEASE_SOURCE, remoteGame.ReleaseSource.ToString());
+            history.Data.Add("indexerFlags", release.IndexerFlags.ToString());
+
+            if (release is TorrentInfo torrentRelease)
+            {
+                history.Data.Add("torrentInfoHash", torrentRelease.InfoHash);
             }
 
-            var downloadId = message.DownloadId;
-
-            if (downloadId.IsNullOrWhiteSpace())
-            {
-                downloadId = FindDownloadId(message);
-            }
-
-            foreach (var episode in message.EpisodeInfo.Episodes)
-            {
-                var history = new EpisodeHistory
-                {
-                    EventType = EpisodeHistoryEventType.DownloadFolderImported,
-                    Date = DateTime.UtcNow,
-                    Quality = message.EpisodeInfo.Quality,
-                    SourceTitle = message.ImportedEpisode.SceneName ?? Path.GetFileNameWithoutExtension(message.EpisodeInfo.Path),
-                    SeriesId = message.ImportedEpisode.SeriesId,
-                    EpisodeId = episode.Id,
-                    DownloadId = downloadId,
-                    Languages = message.EpisodeInfo.Languages
-                };
-
-                history.Data.Add("FileId", message.ImportedEpisode.Id.ToString());
-                history.Data.Add("DroppedPath", message.EpisodeInfo.Path);
-                history.Data.Add("ImportedPath", Path.Combine(message.EpisodeInfo.Series.Path, message.ImportedEpisode.RelativePath));
-                history.Data.Add("DownloadClient", message.DownloadClientInfo?.Type);
-                history.Data.Add("DownloadClientName", message.DownloadClientInfo?.Name);
-                history.Data.Add("ReleaseGroup", message.EpisodeInfo.ReleaseGroup);
-                history.Data.Add("CustomFormatScore", message.EpisodeInfo.CustomFormatScore.ToString());
-                history.Data.Add("Size", message.EpisodeInfo.Size.ToString());
-                history.Data.Add("IndexerFlags", message.ImportedEpisode.IndexerFlags.ToString());
-                history.Data.Add("ReleaseType", message.ImportedEpisode.ReleaseType.ToString());
-
-                _historyRepository.Insert(history);
-            }
+            _historyRepository.Insert(history);
         }
 
         public void Handle(DownloadFailedEvent message)
         {
-            foreach (var episodeId in message.EpisodeIds)
+            var history = new GameHistory
             {
-                var history = new EpisodeHistory
-                {
-                    EventType = EpisodeHistoryEventType.DownloadFailed,
-                    Date = DateTime.UtcNow,
-                    Quality = message.Quality,
-                    SourceTitle = message.SourceTitle,
-                    SeriesId = message.SeriesId,
-                    EpisodeId = episodeId,
-                    DownloadId = message.DownloadId,
-                    Languages = message.Languages
-                };
+                EventType = GameHistoryEventType.DownloadFailed,
+                Date = DateTime.UtcNow,
+                Quality = message.Quality,
+                SourceTitle = message.SourceTitle,
+                GameId = message.GameId,
+                PlatformReleaseId = message.PlatformReleaseId,
+                DownloadId = message.DownloadId,
+                Languages = message.Languages
+            };
 
-                history.Data.Add("DownloadClient", message.DownloadClient);
-                history.Data.Add("DownloadClientName", message.TrackedDownload?.DownloadItem.DownloadClientInfo.Name);
-                history.Data.Add("Message", message.Message);
-                history.Data.Add("ReleaseGroup", message.TrackedDownload?.RemoteEpisode?.ParsedEpisodeInfo?.ReleaseGroup ?? message.Data.GetValueOrDefault(EpisodeHistory.RELEASE_GROUP));
-                history.Data.Add("Size", message.TrackedDownload?.DownloadItem.TotalSize.ToString() ?? message.Data.GetValueOrDefault(EpisodeHistory.SIZE));
-                history.Data.Add("Indexer", message.TrackedDownload?.RemoteEpisode?.Release?.Indexer ?? message.Data.GetValueOrDefault(EpisodeHistory.INDEXER));
+            history.Data.Add("downloadClient", message.DownloadClient);
+            history.Data.Add("downloadClientName", message.TrackedDownload?.DownloadItem.DownloadClientInfo.Name);
+            history.Data.Add("message", message.Message);
+            history.Data.Add("releaseGroup", message.TrackedDownload?.RemoteGame?.ParsedRelease?.ReleaseGroup ?? message.Data.GetValueOrDefault(GameHistory.RELEASE_GROUP));
+            history.Data.Add("size", message.TrackedDownload?.DownloadItem.TotalSize.ToString() ?? message.Data.GetValueOrDefault(GameHistory.SIZE));
+            history.Data.Add("indexer", message.TrackedDownload?.RemoteGame?.Release?.Indexer ?? message.Data.GetValueOrDefault(GameHistory.INDEXER));
 
-                _historyRepository.Insert(history);
-            }
-        }
-
-        public void Handle(EpisodeFileDeletedEvent message)
-        {
-            if (message.Reason == DeleteMediaFileReason.NoLinkedEpisodes)
-            {
-                _logger.Debug("Removing episode file from DB as part of cleanup routine, not creating history event.");
-                return;
-            }
-            else if (message.Reason == DeleteMediaFileReason.ManualOverride)
-            {
-                _logger.Debug("Removing episode file from DB as part of manual override of existing file, not creating history event.");
-                return;
-            }
-
-            foreach (var episode in message.EpisodeFile.Episodes.Value)
-            {
-                var history = new EpisodeHistory
-                {
-                    EventType = EpisodeHistoryEventType.EpisodeFileDeleted,
-                    Date = DateTime.UtcNow,
-                    Quality = message.EpisodeFile.Quality,
-                    SourceTitle = message.EpisodeFile.Path,
-                    SeriesId = message.EpisodeFile.SeriesId,
-                    EpisodeId = episode.Id,
-                    Languages = message.EpisodeFile.Languages
-                };
-
-                history.Data.Add("Reason", message.Reason.ToString());
-                history.Data.Add("ReleaseGroup", message.EpisodeFile.ReleaseGroup);
-                history.Data.Add("Size", message.EpisodeFile.Size.ToString());
-                history.Data.Add("IndexerFlags", message.EpisodeFile.IndexerFlags.ToString());
-                history.Data.Add("ReleaseType", message.EpisodeFile.ReleaseType.ToString());
-
-                _historyRepository.Insert(history);
-            }
-        }
-
-        public void Handle(EpisodeFileRenamedEvent message)
-        {
-            var sourcePath = message.OriginalPath;
-            var sourceRelativePath = message.Series.Path.GetRelativePath(message.OriginalPath);
-            var path = Path.Combine(message.Series.Path, message.EpisodeFile.RelativePath);
-            var relativePath = message.EpisodeFile.RelativePath;
-
-            foreach (var episode in message.EpisodeFile.Episodes.Value)
-            {
-                var history = new EpisodeHistory
-                {
-                    EventType = EpisodeHistoryEventType.EpisodeFileRenamed,
-                    Date = DateTime.UtcNow,
-                    Quality = message.EpisodeFile.Quality,
-                    SourceTitle = message.OriginalPath,
-                    SeriesId = message.EpisodeFile.SeriesId,
-                    EpisodeId = episode.Id,
-                    Languages = message.EpisodeFile.Languages
-                };
-
-                history.Data.Add("SourcePath", sourcePath);
-                history.Data.Add("SourceRelativePath", sourceRelativePath);
-                history.Data.Add("Path", path);
-                history.Data.Add("RelativePath", relativePath);
-                history.Data.Add("ReleaseGroup", message.EpisodeFile.ReleaseGroup);
-                history.Data.Add("Size", message.EpisodeFile.Size.ToString());
-                history.Data.Add("IndexerFlags", message.EpisodeFile.IndexerFlags.ToString());
-                history.Data.Add("ReleaseType", message.EpisodeFile.ReleaseType.ToString());
-
-                _historyRepository.Insert(history);
-            }
+            _historyRepository.Insert(history);
         }
 
         public void Handle(DownloadIgnoredEvent message)
         {
-            var historyToAdd = new List<EpisodeHistory>();
-
-            foreach (var episodeId in message.EpisodeIds)
+            var history = new GameHistory
             {
-                var history = new EpisodeHistory
-                {
-                    EventType = EpisodeHistoryEventType.DownloadIgnored,
-                    Date = DateTime.UtcNow,
-                    Quality = message.Quality,
-                    SourceTitle = message.SourceTitle,
-                    SeriesId = message.SeriesId,
-                    EpisodeId = episodeId,
-                    DownloadId = message.DownloadId,
-                    Languages = message.Languages
-                };
+                EventType = GameHistoryEventType.DownloadIgnored,
+                Date = DateTime.UtcNow,
+                Quality = message.Quality,
+                SourceTitle = message.SourceTitle,
+                GameId = message.GameId,
+                PlatformReleaseId = message.PlatformReleaseId,
+                DownloadId = message.DownloadId,
+                Languages = message.Languages
+            };
 
-                history.Data.Add("DownloadClient", message.DownloadClientInfo.Type);
-                history.Data.Add("DownloadClientName", message.DownloadClientInfo.Name);
-                history.Data.Add("Message", message.Message);
-                history.Data.Add("ReleaseGroup", message.TrackedDownload?.RemoteEpisode?.ParsedEpisodeInfo?.ReleaseGroup);
-                history.Data.Add("Size", message.TrackedDownload?.DownloadItem.TotalSize.ToString());
-                history.Data.Add("Indexer", message.TrackedDownload?.RemoteEpisode?.Release?.Indexer);
-                history.Data.Add("ReleaseType", message.TrackedDownload?.RemoteEpisode?.ParsedEpisodeInfo?.ReleaseType.ToString());
+            history.Data.Add("downloadClient", message.DownloadClientInfo.Type);
+            history.Data.Add("downloadClientName", message.DownloadClientInfo.Name);
+            history.Data.Add("message", message.Message);
+            history.Data.Add("releaseGroup", message.TrackedDownload?.RemoteGame?.ParsedRelease?.ReleaseGroup);
+            history.Data.Add("size", message.TrackedDownload?.DownloadItem.TotalSize.ToString());
+            history.Data.Add("indexer", message.TrackedDownload?.RemoteGame?.Release?.Indexer);
 
-                historyToAdd.Add(history);
-            }
-
-            _historyRepository.InsertMany(historyToAdd);
+            _historyRepository.Insert(history);
         }
 
-        public void Handle(SeriesDeletedEvent message)
+        public void Handle(GameDeletedEvent message)
         {
-            _historyRepository.DeleteForSeries(message.Series.Select(m => m.Id).ToList());
+            _logger.Debug("Removing history for {0}", message.Game);
+            _historyRepository.DeleteForGames(new List<int> { message.Game.Id });
         }
 
-        public List<EpisodeHistory> Since(DateTime date, EpisodeHistoryEventType? eventType)
+        public void Handle(PlatformReleaseDeletedEvent message)
         {
-            return _historyRepository.Since(date, eventType);
+            _historyRepository.DeleteForPlatformReleases(new List<int> { message.PlatformRelease.Id });
         }
     }
 }

@@ -1,6 +1,7 @@
 using System.Linq;
 using NLog;
 using NzbDrone.Core.Download.Pending;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
@@ -20,7 +21,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
         public SpecificationPriority Priority => SpecificationPriority.Database;
         public RejectionType Type => RejectionType.Temporary;
 
-        public DownloadSpecDecision IsSatisfiedBy(RemoteEpisode subject, ReleaseDecisionInformation information)
+        public DownloadSpecDecision IsSatisfiedBy(RemoteGame subject, ReleaseDecisionInformation information)
         {
             // Skip this check for RSS sync and interactive searches,
 
@@ -37,15 +38,10 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
 
             var pending = _pendingReleaseService.GetPendingQueue();
 
-            var matchingEpisode = pending.Where(q => q.RemoteEpisode?.Series != null &&
-                                                     q.RemoteEpisode.Series.Id == subject.Series.Id &&
-                                                     q.RemoteEpisode.Episodes.Select(e => e.Id).Intersect(subject.Episodes.Select(e => e.Id)).Any())
-                                       .ToList();
-
-            if (matchingEpisode.Any())
+            if (pending.Any(q => GameVariants.Competes(subject, q.RemoteGame)))
             {
-                _logger.Debug("Release containing at least one matching episode is already pending. Delaying pushed release");
-                return DownloadSpecDecision.Reject(DownloadRejectionReason.MinimumAgeDelayPushed, "Release containing at least one matching episode is already pending, delaying pushed release");
+                _logger.Debug("A release for the same platform release is already pending. Delaying pushed release");
+                return DownloadSpecDecision.Reject(DownloadRejectionReason.MinimumAgeDelayPushed, "A release for the same game and platform is already pending, delaying pushed release");
             }
 
             return DownloadSpecDecision.Accept();

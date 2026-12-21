@@ -34,8 +34,8 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.NzbgetTests
                                               Port = 2222,
                                               Username = "admin",
                                               Password = "pass",
-                                              TvCategory = "tv",
-                                              RecentTvPriority = (int)NzbgetPriority.High
+                                              GameCategory = "tv",
+                                              RecentGamePriority = (int)NzbgetPriority.High
                                           };
 
             _queued = new NzbgetQueueItem
@@ -345,9 +345,9 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.NzbgetTests
         {
             GivenSuccessfulDownload();
 
-            var remoteEpisode = CreateRemoteEpisode();
+            var remoteGame = CreateRemoteGame();
 
-            var id = await Subject.Download(remoteEpisode, CreateIndexer());
+            var id = await Subject.Download(remoteGame, CreateIndexer());
 
             id.Should().NotBeNullOrEmpty();
         }
@@ -357,9 +357,9 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.NzbgetTests
         {
             GivenFailedDownload();
 
-            var remoteEpisode = CreateRemoteEpisode();
+            var remoteGame = CreateRemoteGame();
 
-            Assert.ThrowsAsync<DownloadClientRejectedReleaseException>(async () => await Subject.Download(remoteEpisode, CreateIndexer()));
+            Assert.ThrowsAsync<DownloadClientRejectedReleaseException>(async () => await Subject.Download(remoteGame, CreateIndexer()));
         }
 
         [Test]

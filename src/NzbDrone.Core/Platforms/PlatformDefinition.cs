@@ -14,6 +14,7 @@ namespace NzbDrone.Core.Platforms
             ArchiveExtensions = new List<string>();
             Bios = new List<BiosRequirement>();
             NamingConventions = new List<RomNamingConvention>();
+            NewznabCategories = new List<int>();
         }
 
         // Stable internal identifier, e.g. "n64". Persisted on PlatformRelease; never rename.
@@ -33,6 +34,9 @@ namespace NzbDrone.Core.Platforms
         // Folder under the EmuDeck "roms" directory, and RomM platform slug (folder name). Null when unsupported.
         public string EmuDeckFolder { get; set; }
         public string RomMSlug { get; set; }
+
+        // Newznab/Torznab categories used only for this platform's games (e.g. 1010 Console/NDS).
+        public List<int> NewznabCategories { get; set; }
 
         // Lower-case, with leading dot. Order is preference: the first is the canonical format.
         public List<string> FileExtensions { get; set; }

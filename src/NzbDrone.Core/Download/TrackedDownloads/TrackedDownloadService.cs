@@ -4,15 +4,13 @@ using System.Linq;
 using NLog;
 using NzbDrone.Common.Cache;
 using NzbDrone.Common.Extensions;
-using NzbDrone.Core.CustomFormats;
-using NzbDrone.Core.Download.Aggregation;
 using NzbDrone.Core.Download.History;
+using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.History;
+using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Messaging.Events;
-using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
-using NzbDrone.Core.Tv;
-using NzbDrone.Core.Tv.Events;
 
 namespace NzbDrone.Core.Download.TrackedDownloads
 {
@@ -26,37 +24,45 @@ namespace NzbDrone.Core.Download.TrackedDownloads
         void UpdateTrackable(List<TrackedDownload> trackedDownloads);
     }
 
+    // Follows the downloads in Gamarr's download client category. A download Gamarr grabbed is tied to its
+    // platform release through the grab history. One it did not grab (added to the category by hand) is matched
+    // from its title for display only, and is never treated as something Gamarr asked for.
     public class TrackedDownloadService : ITrackedDownloadService,
-                                          IHandle<EpisodeInfoRefreshedEvent>,
-                                          IHandle<SeriesAddedEvent>,
-                                          IHandle<SeriesEditedEvent>,
-                                          IHandle<SeriesBulkEditedEvent>,
-                                          IHandle<SeriesDeletedEvent>
+                                          IHandle<GameAddedEvent>,
+                                          IHandle<PlatformReleaseAddedEvent>,
+                                          IHandle<GameDeletedEvent>,
+                                          IHandle<PlatformReleaseDeletedEvent>
     {
-        private readonly IParsingService _parsingService;
         private readonly IHistoryService _historyService;
         private readonly IEventAggregator _eventAggregator;
         private readonly IDownloadHistoryService _downloadHistoryService;
-        private readonly IRemoteEpisodeAggregationService _aggregationService;
-        private readonly ICustomFormatCalculationService _formatCalculator;
+        private readonly IGameService _gameService;
+        private readonly IPlatformReleaseService _platformReleaseService;
+        private readonly IGameReleaseParser _releaseParser;
+        private readonly IGameReleaseMatcher _matcher;
+        private readonly IRemoteGameBuilder _remoteGameBuilder;
         private readonly Logger _logger;
         private readonly ICached<TrackedDownload> _cache;
 
-        public TrackedDownloadService(IParsingService parsingService,
-                                      ICacheManager cacheManager,
+        public TrackedDownloadService(ICacheManager cacheManager,
                                       IHistoryService historyService,
-                                      ICustomFormatCalculationService formatCalculator,
                                       IEventAggregator eventAggregator,
                                       IDownloadHistoryService downloadHistoryService,
-                                      IRemoteEpisodeAggregationService aggregationService,
+                                      IGameService gameService,
+                                      IPlatformReleaseService platformReleaseService,
+                                      IGameReleaseParser releaseParser,
+                                      IGameReleaseMatcher matcher,
+                                      IRemoteGameBuilder remoteGameBuilder,
                                       Logger logger)
         {
-            _parsingService = parsingService;
             _historyService = historyService;
-            _formatCalculator = formatCalculator;
             _eventAggregator = eventAggregator;
             _downloadHistoryService = downloadHistoryService;
-            _aggregationService = aggregationService;
+            _gameService = gameService;
+            _platformReleaseService = platformReleaseService;
+            _releaseParser = releaseParser;
+            _matcher = matcher;
+            _remoteGameBuilder = remoteGameBuilder;
             _cache = cacheManager.GetCache<TrackedDownload>(GetType());
             _logger = logger;
         }
@@ -113,94 +119,25 @@ namespace NzbDrone.Core.Download.TrackedDownloads
 
             try
             {
-                var historyItems = _historyService.FindByDownloadId(downloadItem.DownloadId)
-                    .OrderByDescending(h => h.Date)
-                    .ToList();
-
-                var parsedEpisodeInfo = Parser.Parser.ParseTitle(trackedDownload.DownloadItem.Title);
-
-                if (parsedEpisodeInfo != null)
-                {
-                    trackedDownload.RemoteEpisode = _parsingService.Map(parsedEpisodeInfo, 0, 0, null);
-                }
-
                 var downloadHistory = _downloadHistoryService.GetLatestDownloadHistoryItem(downloadItem.DownloadId);
 
                 if (downloadHistory != null)
                 {
-                    var state = GetStateFromHistory(downloadHistory.EventType);
-                    trackedDownload.State = state;
+                    trackedDownload.State = GetStateFromHistory(downloadHistory.EventType);
                 }
 
-                if (historyItems.Any())
+                MapRemoteGame(trackedDownload);
+
+                if (trackedDownload.RemoteGame == null)
                 {
-                    var firstHistoryItem = historyItems.First();
-                    var grabbedEvent = historyItems.FirstOrDefault(v => v.EventType == EpisodeHistoryEventType.Grabbed);
-
-                    trackedDownload.Indexer = grabbedEvent?.Data?.GetValueOrDefault("indexer");
-                    trackedDownload.Added = grabbedEvent?.Date;
-
-                    if (parsedEpisodeInfo == null ||
-                        trackedDownload.RemoteEpisode?.Series == null ||
-                        trackedDownload.RemoteEpisode.Episodes.Empty())
-                    {
-                        // Try parsing the original source title and if that fails, try parsing it as a special
-                        // TODO: Pass the TVDB ID and TVRage IDs in as well so we have a better chance for finding the item
-                        parsedEpisodeInfo = Parser.Parser.ParseTitle(firstHistoryItem.SourceTitle) ??
-                                            _parsingService.ParseSpecialEpisodeTitle(parsedEpisodeInfo, firstHistoryItem.SourceTitle, 0, 0, null);
-
-                        if (parsedEpisodeInfo != null)
-                        {
-                            trackedDownload.RemoteEpisode = _parsingService.Map(parsedEpisodeInfo,
-                                firstHistoryItem.SeriesId,
-                                historyItems.Where(v => v.EventType == EpisodeHistoryEventType.Grabbed)
-                                    .Select(h => h.EpisodeId).Distinct());
-                        }
-                    }
-
-                    if (trackedDownload.RemoteEpisode != null)
-                    {
-                        trackedDownload.RemoteEpisode.Release ??= new ReleaseInfo();
-                        trackedDownload.RemoteEpisode.Release.Indexer = trackedDownload.Indexer;
-                        trackedDownload.RemoteEpisode.Release.Title = trackedDownload.RemoteEpisode.ParsedEpisodeInfo?.ReleaseTitle;
-
-                        if (Enum.TryParse(grabbedEvent?.Data?.GetValueOrDefault("indexerFlags"), true, out IndexerFlags flags))
-                        {
-                            trackedDownload.RemoteEpisode.Release.IndexerFlags = flags;
-                        }
-
-                        if (downloadHistory != null)
-                        {
-                            trackedDownload.RemoteEpisode.Release.IndexerId = downloadHistory.IndexerId;
-                        }
-                    }
+                    _logger.Trace("No game found for download '{0}'", trackedDownload.DownloadItem.Title);
                 }
-
-                if (trackedDownload.RemoteEpisode != null)
-                {
-                    _aggregationService.Augment(trackedDownload.RemoteEpisode);
-
-                    // Calculate custom formats
-                    trackedDownload.RemoteEpisode.CustomFormats = _formatCalculator.ParseCustomFormat(trackedDownload.RemoteEpisode, downloadItem.TotalSize);
-                }
-
-                // Track it so it can be displayed in the queue even though we can't determine which series it is for
-                if (trackedDownload.RemoteEpisode == null)
-                {
-                    _logger.Trace("No Episode found for download '{0}'", trackedDownload.DownloadItem.Title);
-                }
-            }
-            catch (MultipleSeriesFoundException e)
-            {
-                _logger.Debug(e, "Found multiple series for " + downloadItem.Title);
-
-                trackedDownload.Warn("Unable to import automatically, found multiple series: {0}", string.Join(", ", e.Series));
             }
             catch (Exception e)
             {
-                _logger.Debug(e, "Failed to find episode for " + downloadItem.Title);
+                _logger.Debug(e, "Failed to find the game for " + downloadItem.Title);
 
-                trackedDownload.Warn("Unable to parse episodes from title");
+                trackedDownload.Warn("Unable to work out which game this download is");
             }
 
             LogItemChange(trackedDownload, existingItem?.DownloadItem, trackedDownload.DownloadItem);
@@ -224,6 +161,92 @@ namespace NzbDrone.Core.Download.TrackedDownloads
             }
         }
 
+        private void MapRemoteGame(TrackedDownload trackedDownload)
+        {
+            var downloadItem = trackedDownload.DownloadItem;
+
+            var grabbedEvent = _historyService.FindGrab(downloadItem.DownloadId, downloadItem.Title);
+
+            trackedDownload.RemoteGame = null;
+
+            if (grabbedEvent != null)
+            {
+                trackedDownload.Indexer = grabbedEvent.Data.GetValueOrDefault("indexer");
+                trackedDownload.Added = grabbedEvent.Date;
+                trackedDownload.RemoteGame = FromGrabHistory(grabbedEvent, downloadItem);
+
+                return;
+            }
+
+            trackedDownload.RemoteGame = FromTitle(downloadItem);
+        }
+
+        private RemoteGame FromGrabHistory(GameHistory grabbedEvent, DownloadClientItem downloadItem)
+        {
+            var platformRelease = _platformReleaseService.Get(new[] { grabbedEvent.PlatformReleaseId }).FirstOrDefault();
+
+            if (platformRelease == null)
+            {
+                return null;
+            }
+
+            var release = new ReleaseInfo
+            {
+                Title = grabbedEvent.SourceTitle,
+                Indexer = grabbedEvent.Data.GetValueOrDefault("indexer"),
+                Size = downloadItem.TotalSize,
+                DownloadProtocol = Enum.TryParse(grabbedEvent.Data.GetValueOrDefault("protocol"), out DownloadProtocol protocol) ? protocol : DownloadProtocol.Unknown
+            };
+
+            if (Enum.TryParse(grabbedEvent.Data.GetValueOrDefault("indexerFlags"), true, out IndexerFlags flags))
+            {
+                release.IndexerFlags = flags;
+            }
+
+            var downloadHistory = _downloadHistoryService.GetLatestGrab(downloadItem.DownloadId);
+
+            if (downloadHistory != null)
+            {
+                release.IndexerId = downloadHistory.IndexerId;
+            }
+
+            var matchOverridden = bool.TryParse(grabbedEvent.Data.GetValueOrDefault("matchOverridden"), out var overridden) && overridden;
+            var source = Enum.TryParse(grabbedEvent.Data.GetValueOrDefault(GameHistory.RELEASE_SOURCE), out ReleaseSourceType releaseSource) ? releaseSource : ReleaseSourceType.Unknown;
+
+            var remoteGame = _remoteGameBuilder.Build(release, platformRelease, null, source, matchOverridden);
+
+            // The quality recorded at grab time wins: it may have been decided from the indexer's category.
+            remoteGame.Quality = grabbedEvent.Quality ?? remoteGame.Quality;
+            remoteGame.GameRequested = true;
+
+            return remoteGame;
+        }
+
+        private RemoteGame FromTitle(DownloadClientItem downloadItem)
+        {
+            var parsed = _releaseParser.Parse(downloadItem.Title);
+
+            if (parsed == null || parsed.Title.IsNullOrWhiteSpace())
+            {
+                return null;
+            }
+
+            var match = _matcher.Match(parsed, _gameService.GetAllGames(), _platformReleaseService.GetAll());
+
+            if (!match.IsMatch)
+            {
+                return null;
+            }
+
+            var release = new ReleaseInfo { Title = downloadItem.Title, Size = downloadItem.TotalSize };
+            var remoteGame = _remoteGameBuilder.Build(release, match.PlatformRelease, match.Game, ReleaseSourceType.Unknown, false);
+
+            remoteGame.Match = match;
+            remoteGame.GameRequested = false;
+
+            return remoteGame;
+        }
+
         private void LogItemChange(TrackedDownload trackedDownload, DownloadClientItem existingItem, DownloadClientItem downloadItem)
         {
             if (existingItem == null ||
@@ -231,24 +254,39 @@ namespace NzbDrone.Core.Download.TrackedDownloads
                 existingItem.CanBeRemoved != downloadItem.CanBeRemoved ||
                 existingItem.CanMoveFiles != downloadItem.CanMoveFiles)
             {
-                _logger.Debug("Tracking '{0}:{1}': ClientState={2}{3} SonarrStage={4} Episode='{5}' OutputPath={6}.",
+                _logger.Debug("Tracking '{0}:{1}': ClientState={2}{3} GamarrStage={4} Game='{5}' OutputPath={6}.",
                     downloadItem.DownloadClientInfo.Name,
                     downloadItem.Title,
                     downloadItem.Status,
                     downloadItem.CanBeRemoved ? "" : downloadItem.CanMoveFiles ? " (busy)" : " (readonly)",
                     trackedDownload.State,
-                    trackedDownload.RemoteEpisode?.ParsedEpisodeInfo,
+                    trackedDownload.RemoteGame?.PlatformRelease?.ToString(),
                     downloadItem.OutputPath);
             }
         }
 
-        private void UpdateCachedItem(TrackedDownload trackedDownload)
+        private void RefreshItems(Func<TrackedDownload, bool> predicate)
         {
-            var parsedEpisodeInfo = Parser.Parser.ParseTitle(trackedDownload.DownloadItem.Title);
+            var cachedItems = _cache.Values.Where(predicate).ToList();
 
-            trackedDownload.RemoteEpisode = parsedEpisodeInfo == null ? null : _parsingService.Map(parsedEpisodeInfo, 0, 0, null);
+            if (cachedItems.Empty())
+            {
+                return;
+            }
 
-            _aggregationService.Augment(trackedDownload.RemoteEpisode);
+            foreach (var trackedDownload in cachedItems)
+            {
+                try
+                {
+                    MapRemoteGame(trackedDownload);
+                }
+                catch (Exception e)
+                {
+                    _logger.Debug(e, "Failed to refresh the game for " + trackedDownload.DownloadItem.Title);
+                }
+            }
+
+            _eventAggregator.PublishEvent(new TrackedDownloadRefreshedEvent(GetTrackedDownloads()));
         }
 
         private static TrackedDownloadState GetStateFromHistory(DownloadHistoryEventType eventType)
@@ -266,93 +304,24 @@ namespace NzbDrone.Core.Download.TrackedDownloads
             }
         }
 
-        public void Handle(EpisodeInfoRefreshedEvent message)
+        public void Handle(GameAddedEvent message)
         {
-            var needsToUpdate = false;
-
-            foreach (var episode in message.Removed)
-            {
-                var cachedItems = _cache.Values.Where(t =>
-                                            t.RemoteEpisode?.Episodes != null &&
-                                            t.RemoteEpisode.Episodes.Any(e => e.Id == episode.Id))
-                                        .ToList();
-
-                if (cachedItems.Any())
-                {
-                    needsToUpdate = true;
-                }
-
-                cachedItems.ForEach(UpdateCachedItem);
-            }
-
-            if (needsToUpdate)
-            {
-                _eventAggregator.PublishEvent(new TrackedDownloadRefreshedEvent(GetTrackedDownloads()));
-            }
+            RefreshItems(t => t.RemoteGame == null);
         }
 
-        public void Handle(SeriesAddedEvent message)
+        public void Handle(PlatformReleaseAddedEvent message)
         {
-            var cachedItems = _cache.Values
-                .Where(t =>
-                    t.RemoteEpisode?.Series == null ||
-                    message.Series?.TvdbId == t.RemoteEpisode.Series.TvdbId)
-                .ToList();
-
-            if (cachedItems.Any())
-            {
-                cachedItems.ForEach(UpdateCachedItem);
-
-                _eventAggregator.PublishEvent(new TrackedDownloadRefreshedEvent(GetTrackedDownloads()));
-            }
+            RefreshItems(t => t.RemoteGame == null);
         }
 
-        public void Handle(SeriesEditedEvent message)
+        public void Handle(GameDeletedEvent message)
         {
-            var cachedItems = _cache.Values
-                .Where(t =>
-                    t.RemoteEpisode?.Series != null &&
-                    (t.RemoteEpisode.Series.Id == message.Series?.Id || t.RemoteEpisode.Series.TvdbId == message.Series?.TvdbId))
-                .ToList();
-
-            if (cachedItems.Any())
-            {
-                cachedItems.ForEach(UpdateCachedItem);
-
-                _eventAggregator.PublishEvent(new TrackedDownloadRefreshedEvent(GetTrackedDownloads()));
-            }
+            RefreshItems(t => t.RemoteGame?.Game?.Id == message.Game.Id);
         }
 
-        public void Handle(SeriesBulkEditedEvent message)
+        public void Handle(PlatformReleaseDeletedEvent message)
         {
-            var cachedItems = _cache.Values
-                .Where(t =>
-                    t.RemoteEpisode?.Series != null &&
-                    message.Series.Any(s => s.Id == t.RemoteEpisode.Series.Id || s.TvdbId == t.RemoteEpisode.Series.TvdbId))
-                .ToList();
-
-            if (cachedItems.Any())
-            {
-                cachedItems.ForEach(UpdateCachedItem);
-
-                _eventAggregator.PublishEvent(new TrackedDownloadRefreshedEvent(GetTrackedDownloads()));
-            }
-        }
-
-        public void Handle(SeriesDeletedEvent message)
-        {
-            var cachedItems = _cache.Values
-                .Where(t =>
-                    t.RemoteEpisode?.Series != null &&
-                    message.Series.Any(s => s.Id == t.RemoteEpisode.Series.Id || s.TvdbId == t.RemoteEpisode.Series.TvdbId))
-                .ToList();
-
-            if (cachedItems.Any())
-            {
-                cachedItems.ForEach(UpdateCachedItem);
-
-                _eventAggregator.PublishEvent(new TrackedDownloadRefreshedEvent(GetTrackedDownloads()));
-            }
+            RefreshItems(t => t.RemoteGame?.PlatformRelease?.Id == message.PlatformRelease.Id);
         }
     }
 }

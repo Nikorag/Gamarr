@@ -38,15 +38,15 @@ namespace NzbDrone.Core.Download
 
             if (downloadId.IsNullOrWhiteSpace())
             {
-                PublishDownloadFailedEvent(history, new List<int> { history.EpisodeId }, "Manually marked as failed", skipRedownload: skipRedownload);
+                PublishDownloadFailedEvent(history, "Manually marked as failed", skipRedownload: skipRedownload);
 
                 return;
             }
 
-            var grabbedHistory = new List<EpisodeHistory>();
+            var grabbedHistory = new List<GameHistory>();
 
             // If the history item is a grabbed item (it should be, at least from the UI) add it as the first history item
-            if (history.EventType == EpisodeHistoryEventType.Grabbed)
+            if (history.EventType == GameHistoryEventType.Grabbed)
             {
                 grabbedHistory.Add(history);
             }
@@ -55,16 +55,16 @@ namespace NzbDrone.Core.Download
             grabbedHistory.AddRange(GetGrabbedHistory(downloadId));
             grabbedHistory = grabbedHistory.DistinctBy(h => h.Id).ToList();
 
-            PublishDownloadFailedEvent(history, GetEpisodeIds(grabbedHistory), "Manually marked as failed");
+            PublishDownloadFailedEvent(history, "Manually marked as failed");
         }
 
         public void MarkAsFailed(TrackedDownload trackedDownload, bool skipRedownload = false)
         {
-            var history = GetGrabbedHistory(trackedDownload.DownloadItem.DownloadId);
+            var history = GetGrabbedHistory(trackedDownload);
 
             if (history.Any())
             {
-                PublishDownloadFailedEvent(history.First(), GetEpisodeIds(history), "Manually marked as failed", trackedDownload, skipRedownload: skipRedownload);
+                PublishDownloadFailedEvent(history.First(), "Manually marked as failed", trackedDownload, skipRedownload: skipRedownload);
             }
         }
 
@@ -79,11 +79,11 @@ namespace NzbDrone.Core.Download
             if (trackedDownload.DownloadItem.IsEncrypted ||
                 trackedDownload.DownloadItem.Status == DownloadItemStatus.Failed)
             {
-                var grabbedItems = GetGrabbedHistory(trackedDownload.DownloadItem.DownloadId);
+                var grabbedItems = GetGrabbedHistory(trackedDownload);
 
                 if (grabbedItems.Empty())
                 {
-                    trackedDownload.Warn(trackedDownload.DownloadItem.IsEncrypted ? "Download is encrypted and wasn't grabbed by Sonarr, skipping automatic download handling" : "Download has failed wasn't grabbed by Sonarr, skipping automatic download handling");
+                    trackedDownload.Warn(trackedDownload.DownloadItem.IsEncrypted ? "Download is encrypted and wasn't grabbed by Gamarr, skipping automatic download handling" : "Download has failed and wasn't grabbed by Gamarr, skipping automatic download handling");
                     return;
                 }
 
@@ -98,7 +98,7 @@ namespace NzbDrone.Core.Download
                 return;
             }
 
-            var grabbedItems = GetGrabbedHistory(trackedDownload.DownloadItem.DownloadId);
+            var grabbedItems = GetGrabbedHistory(trackedDownload);
 
             if (grabbedItems.Empty())
             {
@@ -117,20 +117,20 @@ namespace NzbDrone.Core.Download
             }
 
             trackedDownload.State = TrackedDownloadState.Failed;
-            PublishDownloadFailedEvent(grabbedItems.First(), GetEpisodeIds(grabbedItems), failure, trackedDownload);
+            PublishDownloadFailedEvent(grabbedItems.First(), failure, trackedDownload);
         }
 
-        private void PublishDownloadFailedEvent(EpisodeHistory historyItem, List<int> episodeIds, string message, TrackedDownload trackedDownload = null, bool skipRedownload = false)
+        private void PublishDownloadFailedEvent(GameHistory historyItem, string message, TrackedDownload trackedDownload = null, bool skipRedownload = false)
         {
-            Enum.TryParse(historyItem.Data.GetValueOrDefault(EpisodeHistory.RELEASE_SOURCE, ReleaseSourceType.Unknown.ToString()), out ReleaseSourceType releaseSource);
+            Enum.TryParse(historyItem.Data.GetValueOrDefault(GameHistory.RELEASE_SOURCE, ReleaseSourceType.Unknown.ToString()), out ReleaseSourceType releaseSource);
 
             var downloadFailedEvent = new DownloadFailedEvent
             {
-                SeriesId = historyItem.SeriesId,
-                EpisodeIds = episodeIds,
+                GameId = historyItem.GameId,
+                PlatformReleaseId = historyItem.PlatformReleaseId,
                 Quality = historyItem.Quality,
                 SourceTitle = historyItem.SourceTitle,
-                DownloadClient = historyItem.Data.GetValueOrDefault(EpisodeHistory.DOWNLOAD_CLIENT),
+                DownloadClient = historyItem.Data.GetValueOrDefault(GameHistory.DOWNLOAD_CLIENT),
                 DownloadId = historyItem.DownloadId,
                 Message = message,
                 Data = historyItem.Data,
@@ -143,15 +143,25 @@ namespace NzbDrone.Core.Download
             _eventAggregator.PublishEvent(downloadFailedEvent);
         }
 
-        private List<int> GetEpisodeIds(List<EpisodeHistory> historyItems)
+        private List<GameHistory> GetGrabbedHistory(TrackedDownload trackedDownload)
         {
-            return historyItems.Select(h => h.EpisodeId).Distinct().ToList();
+            var history = GetGrabbedHistory(trackedDownload.DownloadItem.DownloadId);
+
+            if (history.Any())
+            {
+                return history;
+            }
+
+            // Clients without download ids (blackhole) are tied to their grab by title.
+            var grab = _historyService.FindGrab(trackedDownload.DownloadItem.DownloadId, trackedDownload.DownloadItem.Title);
+
+            return grab == null ? new List<GameHistory>() : new List<GameHistory> { grab };
         }
 
-        private List<EpisodeHistory> GetGrabbedHistory(string downloadId)
+        private List<GameHistory> GetGrabbedHistory(string downloadId)
         {
             // Sort by date so items are always in the same order
-            return _historyService.Find(downloadId, EpisodeHistoryEventType.Grabbed)
+            return _historyService.Find(downloadId, GameHistoryEventType.Grabbed)
                 .OrderByDescending(h => h.Date)
                 .ToList();
         }

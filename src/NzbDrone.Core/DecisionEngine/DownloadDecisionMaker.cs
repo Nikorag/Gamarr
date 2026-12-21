@@ -5,43 +5,51 @@ using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Common.Serializer;
-using NzbDrone.Core.CustomFormats;
-using NzbDrone.Core.DataAugmentation.Scene;
 using NzbDrone.Core.DecisionEngine.Specifications;
-using NzbDrone.Core.Download.Aggregation;
+using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.IndexerSearch.Definitions;
-using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
+using NzbDrone.Core.Platforms;
 
 namespace NzbDrone.Core.DecisionEngine
 {
     public interface IMakeDownloadDecision
     {
         List<DownloadDecision> GetRssDecision(List<ReleaseInfo> reports, bool pushedRelease = false);
-        List<DownloadDecision> GetSearchDecision(List<ReleaseInfo> reports, SearchCriteriaBase searchCriteriaBase);
+        List<DownloadDecision> GetSearchDecision(List<ReleaseInfo> reports, GameSearchCriteria searchCriteria);
+
+        // The user chose the platform release for this release: it is grabbed as that, whatever the match engine says.
+        RemoteGame Override(ReleaseInfo report, PlatformRelease platformRelease, ReleaseSourceType releaseSource);
     }
 
     public class DownloadDecisionMaker : IMakeDownloadDecision
     {
         private readonly IEnumerable<IDownloadDecisionEngineSpecification> _specifications;
-        private readonly IParsingService _parsingService;
-        private readonly ICustomFormatCalculationService _formatCalculator;
-        private readonly IRemoteEpisodeAggregationService _aggregationService;
-        private readonly ISceneMappingService _sceneMappingService;
+        private readonly IGameReleaseParser _releaseParser;
+        private readonly IGameReleaseMatcher _matcher;
+        private readonly IGameService _gameService;
+        private readonly IPlatformReleaseService _platformReleaseService;
+        private readonly IPlatformRegistry _platformRegistry;
+        private readonly IRemoteGameBuilder _remoteGameBuilder;
         private readonly Logger _logger;
 
         public DownloadDecisionMaker(IEnumerable<IDownloadDecisionEngineSpecification> specifications,
-                                     IParsingService parsingService,
-                                     ICustomFormatCalculationService formatService,
-                                     IRemoteEpisodeAggregationService aggregationService,
-                                     ISceneMappingService sceneMappingService,
+                                     IGameReleaseParser releaseParser,
+                                     IGameReleaseMatcher matcher,
+                                     IGameService gameService,
+                                     IPlatformReleaseService platformReleaseService,
+                                     IPlatformRegistry platformRegistry,
+                                     IRemoteGameBuilder remoteGameBuilder,
                                      Logger logger)
         {
             _specifications = specifications;
-            _parsingService = parsingService;
-            _formatCalculator = formatService;
-            _aggregationService = aggregationService;
-            _sceneMappingService = sceneMappingService;
+            _releaseParser = releaseParser;
+            _matcher = matcher;
+            _gameService = gameService;
+            _platformReleaseService = platformReleaseService;
+            _platformRegistry = platformRegistry;
+            _remoteGameBuilder = remoteGameBuilder;
             _logger = logger;
         }
 
@@ -50,12 +58,17 @@ namespace NzbDrone.Core.DecisionEngine
             return GetDecisions(reports, pushedRelease).ToList();
         }
 
-        public List<DownloadDecision> GetSearchDecision(List<ReleaseInfo> reports, SearchCriteriaBase searchCriteriaBase)
+        public List<DownloadDecision> GetSearchDecision(List<ReleaseInfo> reports, GameSearchCriteria searchCriteria)
         {
-            return GetDecisions(reports, false, searchCriteriaBase).ToList();
+            return GetDecisions(reports, false, searchCriteria).ToList();
         }
 
-        private IEnumerable<DownloadDecision> GetDecisions(List<ReleaseInfo> reports, bool pushedRelease, SearchCriteriaBase searchCriteria = null)
+        public RemoteGame Override(ReleaseInfo report, PlatformRelease platformRelease, ReleaseSourceType releaseSource)
+        {
+            return _remoteGameBuilder.Build(report, platformRelease, null, releaseSource, true);
+        }
+
+        private IEnumerable<DownloadDecision> GetDecisions(List<ReleaseInfo> reports, bool pushedRelease, GameSearchCriteria searchCriteria = null)
         {
             if (reports.Any())
             {
@@ -64,126 +77,136 @@ namespace NzbDrone.Core.DecisionEngine
             else
             {
                 _logger.ProgressInfo("No results found");
+                yield break;
             }
+
+            // Every release is matched against the whole library, so a release for a different game the user
+            // also has (or a game sharing the title on another platform) is recognised as such.
+            var platformReleases = _platformReleaseService.GetAll();
+            var gameIds = platformReleases.Select(r => r.GameId).ToHashSet();
+            var games = _gameService.GetAllGames().Where(g => gameIds.Contains(g.Id)).ToList();
+            var gamesById = games.ToDictionary(g => g.Id);
 
             var reportNumber = 1;
 
             foreach (var report in reports)
             {
-                DownloadDecision decision = null;
+                DownloadDecision decision;
                 _logger.ProgressTrace("Processing release {0}/{1}", reportNumber, reports.Count);
                 _logger.Debug("Processing release '{0}' from '{1}'", report.Title, report.Indexer);
 
+                var releaseSource = GetReleaseSource(pushedRelease, searchCriteria);
+
                 try
                 {
-                    var parsedEpisodeInfo = Parser.Parser.ParseTitle(report.Title);
-
-                    if (parsedEpisodeInfo == null || parsedEpisodeInfo.IsPossibleSpecialEpisode)
-                    {
-                        var specialEpisodeInfo = _parsingService.ParseSpecialEpisodeTitle(parsedEpisodeInfo, report.Title, report.TvdbId, report.TvRageId, report.ImdbId, searchCriteria);
-
-                        if (specialEpisodeInfo != null)
-                        {
-                            parsedEpisodeInfo = specialEpisodeInfo;
-                        }
-                    }
-
-                    if (parsedEpisodeInfo != null && !parsedEpisodeInfo.SeriesTitle.IsNullOrWhiteSpace())
-                    {
-                        var remoteEpisode = _parsingService.Map(parsedEpisodeInfo, report.TvdbId, report.TvRageId, report.ImdbId, searchCriteria);
-                        remoteEpisode.Release = report;
-                        remoteEpisode.ReleaseSource = GetReleaseSource(pushedRelease, searchCriteria);
-
-                        if (remoteEpisode.Series == null)
-                        {
-                            var matchingTvdbId = _sceneMappingService.FindTvdbId(parsedEpisodeInfo.SeriesTitle, parsedEpisodeInfo.ReleaseTitle, parsedEpisodeInfo.SeasonNumber);
-
-                            if (matchingTvdbId.HasValue)
-                            {
-                                decision = new DownloadDecision(remoteEpisode, new DownloadRejection(DownloadRejectionReason.MatchesAnotherSeries, $"{parsedEpisodeInfo.SeriesTitle} matches an alias for series with TVDB ID: {matchingTvdbId}"));
-                            }
-                            else
-                            {
-                                decision = new DownloadDecision(remoteEpisode, new DownloadRejection(DownloadRejectionReason.UnknownSeries, "Unknown Series"));
-                            }
-                        }
-                        else if (remoteEpisode.Episodes.Empty())
-                        {
-                            decision = new DownloadDecision(remoteEpisode, new DownloadRejection(DownloadRejectionReason.UnknownEpisode, "Unable to identify correct episode(s) using release name and scene mappings"));
-                        }
-                        else
-                        {
-                            _aggregationService.Augment(remoteEpisode);
-
-                            remoteEpisode.CustomFormats = _formatCalculator.ParseCustomFormat(remoteEpisode, remoteEpisode.Release.Size);
-                            remoteEpisode.CustomFormatScore = remoteEpisode?.Series?.QualityProfile?.Value.CalculateCustomFormatScore(remoteEpisode.CustomFormats) ?? 0;
-
-                            _logger.Trace("Custom Format Score of '{0}' [{1}] calculated for '{2}'", remoteEpisode.CustomFormatScore, remoteEpisode.CustomFormats?.ConcatToString(), report.Title);
-
-                            remoteEpisode.DownloadAllowed = remoteEpisode.Episodes.Any();
-                            decision = GetDecisionForReport(remoteEpisode, new ReleaseDecisionInformation(pushedRelease, searchCriteria));
-                        }
-                    }
-
-                    if (searchCriteria != null)
-                    {
-                        if (parsedEpisodeInfo == null)
-                        {
-                            parsedEpisodeInfo = new ParsedEpisodeInfo
-                            {
-                                Languages = LanguageParser.ParseLanguages(report.Title),
-                                Quality = QualityParser.ParseQuality(report.Title)
-                            };
-                        }
-
-                        if (parsedEpisodeInfo.SeriesTitle.IsNullOrWhiteSpace())
-                        {
-                            var remoteEpisode = new RemoteEpisode
-                            {
-                                Release = report,
-                                ReleaseSource = GetReleaseSource(pushedRelease, searchCriteria),
-                                ParsedEpisodeInfo = parsedEpisodeInfo,
-                                Languages = parsedEpisodeInfo.Languages,
-                            };
-
-                            decision = new DownloadDecision(remoteEpisode, new DownloadRejection(DownloadRejectionReason.UnableToParse, "Unable to parse release"));
-                        }
-                    }
+                    decision = GetDecision(report, releaseSource, games, platformReleases, gamesById, new ReleaseDecisionInformation(pushedRelease, searchCriteria));
                 }
                 catch (Exception e)
                 {
                     _logger.Error(e, "Couldn't process release.");
 
-                    var remoteEpisode = new RemoteEpisode { Release = report, ReleaseSource = GetReleaseSource(pushedRelease, searchCriteria) };
+                    var remoteGame = new RemoteGame { Release = report, ReleaseSource = releaseSource };
 
-                    decision = new DownloadDecision(remoteEpisode, new DownloadRejection(DownloadRejectionReason.Error, "Unexpected error processing release"));
+                    decision = new DownloadDecision(remoteGame, new DownloadRejection(DownloadRejectionReason.Error, "Unexpected error processing release"));
                 }
 
                 reportNumber++;
 
-                if (decision != null)
+                if (decision.Rejections.Any())
                 {
-                    if (decision.Rejections.Any())
-                    {
-                        _logger.Debug("Release '{0}' from '{1}' rejected for the following reasons: {2}", report.Title, report.Indexer, string.Join(", ", decision.Rejections));
-                    }
-                    else
-                    {
-                        _logger.Debug("Release '{0}' from '{1}' accepted", report.Title, report.Indexer);
-                    }
-
-                    yield return decision;
+                    _logger.Debug("Release '{0}' from '{1}' rejected for the following reasons: {2}", report.Title, report.Indexer, string.Join(", ", decision.Rejections));
                 }
+                else
+                {
+                    _logger.Debug("Release '{0}' from '{1}' accepted", report.Title, report.Indexer);
+                }
+
+                yield return decision;
             }
         }
 
-        private DownloadDecision GetDecisionForReport(RemoteEpisode remoteEpisode, ReleaseDecisionInformation information)
+        private DownloadDecision GetDecision(ReleaseInfo report,
+                                             ReleaseSourceType releaseSource,
+                                             List<Game> games,
+                                             List<PlatformRelease> platformReleases,
+                                             Dictionary<int, Game> gamesById,
+                                             ReleaseDecisionInformation information)
+        {
+            var parsed = _releaseParser.Parse(report.Title);
+
+            var remoteGame = new RemoteGame
+            {
+                Release = report,
+                ParsedRelease = parsed,
+                Languages = parsed.Languages,
+                Quality = RomQualityParser.Parse(parsed, parsed.PlatformId),
+                ReleaseSource = releaseSource
+            };
+
+            if (parsed.Title.IsNullOrWhiteSpace())
+            {
+                return new DownloadDecision(remoteGame, new DownloadRejection(DownloadRejectionReason.UnableToParse, "Unable to parse release"));
+            }
+
+            var match = _matcher.Match(parsed, games, platformReleases, KnownPlatforms(report, information.SearchCriteria));
+            remoteGame.Match = match;
+
+            if (!match.IsMatch)
+            {
+                return new DownloadDecision(remoteGame, MatchRejection(match));
+            }
+
+            remoteGame.PlatformRelease = match.PlatformRelease;
+            remoteGame.Game = gamesById.GetValueOrDefault(match.PlatformRelease.GameId) ?? match.Game;
+            remoteGame.GameRequested = information.SearchCriteria?.PlatformRelease?.Id == match.PlatformRelease.Id;
+            remoteGame.DownloadAllowed = true;
+
+            _remoteGameBuilder.Augment(remoteGame);
+
+            _logger.Trace("Custom Format Score of '{0}' [{1}] calculated for '{2}'", remoteGame.CustomFormatScore, remoteGame.CustomFormats?.ConcatToString(), report.Title);
+
+            return GetDecisionForReport(remoteGame, information);
+        }
+
+        private List<string> KnownPlatforms(ReleaseInfo report, GameSearchCriteria searchCriteria)
+        {
+            var platforms = _platformRegistry.FindByNewznabCategories(report.Categories);
+
+            // A search for one platform release only finds releases for its platform when the indexer was asked
+            // for that platform's own category.
+            if (!platforms.Any() && searchCriteria?.Categories.Any() == true && report.Categories.Any(searchCriteria.Categories.Contains))
+            {
+                platforms.Add(searchCriteria.PlatformRelease.PlatformId);
+            }
+
+            return platforms;
+        }
+
+        private static DownloadRejection MatchRejection(GameReleaseMatch match)
+        {
+            var message = match.Rejections.FirstOrDefault() ?? "Unknown game";
+
+            if (match.IsAmbiguous)
+            {
+                return new DownloadRejection(DownloadRejectionReason.AmbiguousMatch, message);
+            }
+
+            if (match.PlatformRelease != null)
+            {
+                // Matched a game, but the release is not the game itself (soundtrack, manual, hack...).
+                return new DownloadRejection(DownloadRejectionReason.NotGameContent, message);
+            }
+
+            return new DownloadRejection(DownloadRejectionReason.UnknownGame, message);
+        }
+
+        private DownloadDecision GetDecisionForReport(RemoteGame remoteGame, ReleaseDecisionInformation information)
         {
             var reasons = Array.Empty<DownloadRejection>();
 
             foreach (var specifications in _specifications.GroupBy(v => v.Priority).OrderBy(v => v.Key))
             {
-                reasons = specifications.Select(c => EvaluateSpec(c, remoteEpisode, information))
+                reasons = specifications.Select(c => EvaluateSpec(c, remoteGame, information))
                                         .Where(c => c != null)
                                         .ToArray();
 
@@ -193,14 +216,14 @@ namespace NzbDrone.Core.DecisionEngine
                 }
             }
 
-            return new DownloadDecision(remoteEpisode, reasons.ToArray());
+            return new DownloadDecision(remoteGame, reasons.ToArray());
         }
 
-        private DownloadRejection EvaluateSpec(IDownloadDecisionEngineSpecification spec, RemoteEpisode remoteEpisode, ReleaseDecisionInformation information)
+        private DownloadRejection EvaluateSpec(IDownloadDecisionEngineSpecification spec, RemoteGame remoteGame, ReleaseDecisionInformation information)
         {
             try
             {
-                var result = spec.IsSatisfiedBy(remoteEpisode, information);
+                var result = spec.IsSatisfiedBy(remoteGame, information);
 
                 if (!result.Accepted)
                 {
@@ -209,16 +232,16 @@ namespace NzbDrone.Core.DecisionEngine
             }
             catch (Exception e)
             {
-                e.Data.Add("report", remoteEpisode.Release.ToJson());
-                e.Data.Add("parsed", remoteEpisode.ParsedEpisodeInfo.ToJson());
-                _logger.Error(e, "Couldn't evaluate decision on {0}", remoteEpisode.Release.Title);
+                e.Data.Add("report", remoteGame.Release.ToJson());
+                e.Data.Add("parsed", remoteGame.ParsedRelease.ToJson());
+                _logger.Error(e, "Couldn't evaluate decision on {0}", remoteGame.Release.Title);
                 return new DownloadRejection(DownloadRejectionReason.DecisionError, $"{spec.GetType().Name}: {e.Message}");
             }
 
             return null;
         }
 
-        private ReleaseSourceType GetReleaseSource(bool pushedRelease, SearchCriteriaBase searchCriteria = null)
+        private static ReleaseSourceType GetReleaseSource(bool pushedRelease, GameSearchCriteria searchCriteria)
         {
             if (searchCriteria == null)
             {
@@ -229,14 +252,8 @@ namespace NzbDrone.Core.DecisionEngine
             {
                 return ReleaseSourceType.InteractiveSearch;
             }
-            else if (searchCriteria.UserInvokedSearch)
-            {
-                return ReleaseSourceType.UserInvokedSearch;
-            }
-            else
-            {
-                return ReleaseSourceType.Search;
-            }
+
+            return searchCriteria.UserInvokedSearch ? ReleaseSourceType.UserInvokedSearch : ReleaseSourceType.Search;
         }
     }
 }

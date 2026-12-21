@@ -1,146 +1,108 @@
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Blocklisting;
+using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.History;
-using NzbDrone.Core.MediaFiles;
+using NzbDrone.Core.Languages;
 using NzbDrone.Core.Parser.Model;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.CustomFormats
 {
     public interface ICustomFormatCalculationService
     {
-        List<CustomFormat> ParseCustomFormat(RemoteEpisode remoteEpisode, long size);
-        List<CustomFormat> ParseCustomFormat(EpisodeFile episodeFile, Series series);
-        List<CustomFormat> ParseCustomFormat(EpisodeFile episodeFile);
-        List<CustomFormat> ParseCustomFormat(Blocklist blocklist, Series series);
-        List<CustomFormat> ParseCustomFormat(EpisodeHistory history, Series series);
-        List<CustomFormat> ParseCustomFormat(LocalEpisode localEpisode);
+        List<CustomFormat> ParseCustomFormat(RemoteGame remoteGame, long size);
+        List<CustomFormat> ParseCustomFormat(GameFile gameFile);
+        List<CustomFormat> ParseCustomFormat(Blocklist blocklist);
+        List<CustomFormat> ParseCustomFormat(GameHistory history);
+        List<CustomFormat> ParseCustomFormat(string releaseTitle, long size, List<Language> languages, IndexerFlags indexerFlags);
     }
 
     public class CustomFormatCalculationService : ICustomFormatCalculationService
     {
         private readonly ICustomFormatService _formatService;
-        private readonly Logger _logger;
+        private readonly IGameReleaseParser _releaseParser;
 
-        public CustomFormatCalculationService(ICustomFormatService formatService, Logger logger)
+        public CustomFormatCalculationService(ICustomFormatService formatService, IGameReleaseParser releaseParser)
         {
             _formatService = formatService;
-            _logger = logger;
+            _releaseParser = releaseParser;
         }
 
-        public List<CustomFormat> ParseCustomFormat(RemoteEpisode remoteEpisode, long size)
+        public List<CustomFormat> ParseCustomFormat(RemoteGame remoteGame, long size)
         {
             var input = new CustomFormatInput
             {
-                EpisodeInfo = remoteEpisode.ParsedEpisodeInfo,
-                Series = remoteEpisode.Series,
+                ReleaseTitle = remoteGame.Release.Title,
+                ReleaseGroup = remoteGame.ParsedRelease?.ReleaseGroup,
+                GameRelease = remoteGame.ParsedRelease,
                 Size = size,
-                Languages = remoteEpisode.Languages,
-                IndexerFlags = remoteEpisode.Release?.IndexerFlags ?? 0,
-                ReleaseType = remoteEpisode.ParsedEpisodeInfo.ReleaseType
+                Languages = remoteGame.Languages,
+                IndexerFlags = remoteGame.Release?.IndexerFlags ?? 0
             };
 
-            return ParseCustomFormat(input);
+            return ParseCustomFormat(input, _formatService.All());
         }
 
-        public List<CustomFormat> ParseCustomFormat(EpisodeFile episodeFile, Series series)
+        public List<CustomFormat> ParseCustomFormat(GameFile gameFile)
         {
-            return ParseCustomFormat(episodeFile, series, _formatService.All());
-        }
+            var releaseTitle = gameFile.ReleaseName;
 
-        public List<CustomFormat> ParseCustomFormat(EpisodeFile episodeFile)
-        {
-            return ParseCustomFormat(episodeFile, episodeFile.Series.Value, _formatService.All());
-        }
-
-        public List<CustomFormat> ParseCustomFormat(Blocklist blocklist, Series series)
-        {
-            var parsed = Parser.Parser.ParseTitle(blocklist.SourceTitle);
-
-            var episodeInfo = new ParsedEpisodeInfo
+            if (releaseTitle.IsNullOrWhiteSpace() && gameFile.OriginalFilePath.IsNotNullOrWhiteSpace())
             {
-                SeriesTitle = series.Title,
-                ReleaseTitle = parsed?.ReleaseTitle ?? blocklist.SourceTitle,
-                Quality = blocklist.Quality,
-                Languages = blocklist.Languages,
-                ReleaseGroup = parsed?.ReleaseGroup
-            };
+                releaseTitle = Path.GetFileName(gameFile.OriginalFilePath);
+            }
+
+            if (releaseTitle.IsNullOrWhiteSpace())
+            {
+                releaseTitle = Path.GetFileName(gameFile.RelativePath ?? string.Empty);
+            }
+
+            var parsed = _releaseParser.Parse(releaseTitle);
 
             var input = new CustomFormatInput
             {
-                EpisodeInfo = episodeInfo,
-                Series = series,
-                Size = blocklist.Size ?? 0,
-                Languages = blocklist.Languages,
-                IndexerFlags = blocklist.IndexerFlags,
-                ReleaseType = blocklist.ReleaseType
+                ReleaseTitle = releaseTitle,
+                ReleaseGroup = gameFile.ReleaseGroup ?? parsed.ReleaseGroup,
+                GameRelease = parsed,
+                Size = gameFile.Size,
+                Languages = gameFile.Languages.Any() ? gameFile.Languages : parsed.Languages,
+                IndexerFlags = gameFile.IndexerFlags,
+                Filename = Path.GetFileName(gameFile.RelativePath ?? string.Empty)
             };
 
-            return ParseCustomFormat(input);
+            return ParseCustomFormat(input, _formatService.All());
         }
 
-        public List<CustomFormat> ParseCustomFormat(EpisodeHistory history, Series series)
+        public List<CustomFormat> ParseCustomFormat(Blocklist blocklist)
         {
-            var parsed = Parser.Parser.ParseTitle(history.SourceTitle);
+            return ParseCustomFormat(blocklist.SourceTitle, blocklist.Size ?? 0, blocklist.Languages, blocklist.IndexerFlags);
+        }
 
+        public List<CustomFormat> ParseCustomFormat(GameHistory history)
+        {
             long.TryParse(history.Data.GetValueOrDefault("size"), out var size);
-            Enum.TryParse(history.Data.GetValueOrDefault("indexerFlags"), true, out IndexerFlags indexerFlags);
-            Enum.TryParse(history.Data.GetValueOrDefault("releaseType"), out ReleaseType releaseType);
+            System.Enum.TryParse(history.Data.GetValueOrDefault("indexerFlags"), true, out IndexerFlags indexerFlags);
 
-            var episodeInfo = new ParsedEpisodeInfo
-            {
-                SeriesTitle = series.Title,
-                ReleaseTitle = parsed?.ReleaseTitle ?? history.SourceTitle,
-                Quality = history.Quality,
-                Languages = history.Languages,
-                ReleaseGroup = parsed?.ReleaseGroup,
-            };
+            return ParseCustomFormat(history.SourceTitle, size, history.Languages, indexerFlags);
+        }
+
+        public List<CustomFormat> ParseCustomFormat(string releaseTitle, long size, List<Language> languages, IndexerFlags indexerFlags)
+        {
+            var parsed = _releaseParser.Parse(releaseTitle);
 
             var input = new CustomFormatInput
             {
-                EpisodeInfo = episodeInfo,
-                Series = series,
+                ReleaseTitle = releaseTitle,
+                ReleaseGroup = parsed.ReleaseGroup,
+                GameRelease = parsed,
                 Size = size,
-                Languages = history.Languages,
-                IndexerFlags = indexerFlags,
-                ReleaseType = releaseType
+                Languages = languages?.Any() == true ? languages : parsed.Languages,
+                IndexerFlags = indexerFlags
             };
 
-            return ParseCustomFormat(input);
-        }
-
-        public List<CustomFormat> ParseCustomFormat(LocalEpisode localEpisode)
-        {
-            var episodeInfo = new ParsedEpisodeInfo
-            {
-                SeriesTitle = localEpisode.Series.Title,
-                ReleaseTitle = localEpisode.SceneName.IsNotNullOrWhiteSpace() ? localEpisode.SceneName : Path.GetFileName(localEpisode.Path),
-                Quality = localEpisode.Quality,
-                Languages = localEpisode.Languages,
-                ReleaseGroup = localEpisode.ReleaseGroup
-            };
-
-            var input = new CustomFormatInput
-            {
-                EpisodeInfo = episodeInfo,
-                Series = localEpisode.Series,
-                Size = localEpisode.Size,
-                Languages = localEpisode.Languages,
-                IndexerFlags = localEpisode.IndexerFlags,
-                ReleaseType = localEpisode.ReleaseType,
-                Filename = Path.GetFileName(localEpisode.Path)
-            };
-
-            return ParseCustomFormat(input);
-        }
-
-        private List<CustomFormat> ParseCustomFormat(CustomFormatInput input)
-        {
             return ParseCustomFormat(input, _formatService.All());
         }
 
@@ -165,49 +127,6 @@ namespace NzbDrone.Core.CustomFormats
             }
 
             return matches.OrderBy(x => x.Name).ToList();
-        }
-
-        private List<CustomFormat> ParseCustomFormat(EpisodeFile episodeFile, Series series, List<CustomFormat> allCustomFormats)
-        {
-            var releaseTitle = string.Empty;
-
-            if (episodeFile.SceneName.IsNotNullOrWhiteSpace())
-            {
-                _logger.Trace("Using scene name for release title: {0}", episodeFile.SceneName);
-                releaseTitle = episodeFile.SceneName;
-            }
-            else if (episodeFile.OriginalFilePath.IsNotNullOrWhiteSpace())
-            {
-                _logger.Trace("Using original file path for release title: {0}", Path.GetFileName(episodeFile.OriginalFilePath));
-                releaseTitle = Path.GetFileName(episodeFile.OriginalFilePath);
-            }
-            else if (episodeFile.RelativePath.IsNotNullOrWhiteSpace())
-            {
-                _logger.Trace("Using relative path for release title: {0}", Path.GetFileName(episodeFile.RelativePath));
-                releaseTitle = Path.GetFileName(episodeFile.RelativePath);
-            }
-
-            var episodeInfo = new ParsedEpisodeInfo
-            {
-                SeriesTitle = series.Title,
-                ReleaseTitle = releaseTitle,
-                Quality = episodeFile.Quality,
-                Languages = episodeFile.Languages,
-                ReleaseGroup = episodeFile.ReleaseGroup,
-            };
-
-            var input = new CustomFormatInput
-            {
-                EpisodeInfo = episodeInfo,
-                Series = series,
-                Size = episodeFile.Size,
-                Languages = episodeFile.Languages,
-                IndexerFlags = episodeFile.IndexerFlags,
-                ReleaseType = episodeFile.ReleaseType,
-                Filename = Path.GetFileName(episodeFile.RelativePath),
-            };
-
-            return ParseCustomFormat(input, allCustomFormats);
         }
     }
 }

@@ -1,6 +1,5 @@
 import ModelBase from 'App/ModelBase';
 import DownloadProtocol from 'DownloadClient/DownloadProtocol';
-import Episode from 'Episode/Episode';
 import Language from 'Language/Language';
 import { QualityModel } from 'Quality/Quality';
 import CustomFormat from 'typings/CustomFormat';
@@ -29,8 +28,8 @@ interface Queue extends ModelBase {
   customFormatScore: number;
   size: number;
   title: string;
-  sizeleft: number;
-  timeleft: string;
+  sizeLeft: number;
+  timeLeft?: string;
   estimatedCompletionTime: string;
   added?: string;
   status: string;
@@ -42,12 +41,15 @@ interface Queue extends ModelBase {
   protocol: DownloadProtocol;
   downloadClient: string;
   outputPath: string;
-  episodeHasFile: boolean;
-  seriesId?: number;
-  episodeId?: number;
-  seasonNumber?: number;
   downloadClientHasPostImportCategory: boolean;
-  episode?: Episode;
+  gameId?: number;
+  gameTitle?: string;
+  platformReleaseId?: number;
+  platformId?: string;
+  edition?: string;
+  gameRequested: boolean;
+  matchConfidence: number;
+  matchOverridden: boolean;
 }
 
 export default Queue;

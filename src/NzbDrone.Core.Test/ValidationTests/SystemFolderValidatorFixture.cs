@@ -4,8 +4,8 @@ using FizzWare.NBuilder;
 using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Common.EnvironmentInfo;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
 using NzbDrone.Core.Validation.Paths;
 using NzbDrone.Test.Common;
 
@@ -13,12 +13,12 @@ namespace NzbDrone.Core.Test.ValidationTests
 {
     public class SystemFolderValidatorFixture : CoreTest<SystemFolderValidator>
     {
-        private TestValidator<Series> _validator;
+        private TestValidator<PlatformRelease> _validator;
 
         [SetUp]
         public void Setup()
         {
-            _validator = new TestValidator<Series>
+            _validator = new TestValidator<PlatformRelease>
                             {
                                 v => v.RuleFor(s => s.Path).SetValidator(Subject)
                             };
@@ -29,7 +29,7 @@ namespace NzbDrone.Core.Test.ValidationTests
         {
             WindowsOnly();
 
-            var series = Builder<Series>.CreateNew()
+            var series = Builder<PlatformRelease>.CreateNew()
                                         .With(s => s.Path = Environment.GetFolderPath(Environment.SpecialFolder.Windows))
                                         .Build();
 
@@ -41,7 +41,7 @@ namespace NzbDrone.Core.Test.ValidationTests
         {
             WindowsOnly();
 
-            var series = Builder<Series>.CreateNew()
+            var series = Builder<PlatformRelease>.CreateNew()
                                         .With(s => s.Path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Test"))
                                         .Build();
 
@@ -54,7 +54,7 @@ namespace NzbDrone.Core.Test.ValidationTests
             PosixOnly();
 
             var bin = OsInfo.IsOsx ? "/System" : "/bin";
-            var series = Builder<Series>.CreateNew()
+            var series = Builder<PlatformRelease>.CreateNew()
                                         .With(s => s.Path = bin)
                                         .Build();
 
@@ -67,7 +67,7 @@ namespace NzbDrone.Core.Test.ValidationTests
             PosixOnly();
 
             var bin = OsInfo.IsOsx ? "/System" : "/bin";
-            var series = Builder<Series>.CreateNew()
+            var series = Builder<PlatformRelease>.CreateNew()
                                         .With(s => s.Path = Path.Combine(bin, "test"))
                                         .Build();
 

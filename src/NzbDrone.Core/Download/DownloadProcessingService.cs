@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using NLog;
-using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Download.TrackedDownloads;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
@@ -10,22 +9,16 @@ namespace NzbDrone.Core.Download
 {
     public class DownloadProcessingService : IExecute<ProcessMonitoredDownloadsCommand>
     {
-        private readonly IConfigService _configService;
-        private readonly ICompletedDownloadService _completedDownloadService;
         private readonly IFailedDownloadService _failedDownloadService;
         private readonly ITrackedDownloadService _trackedDownloadService;
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
 
-        public DownloadProcessingService(IConfigService configService,
-                                         ICompletedDownloadService completedDownloadService,
-                                         IFailedDownloadService failedDownloadService,
+        public DownloadProcessingService(IFailedDownloadService failedDownloadService,
                                          ITrackedDownloadService trackedDownloadService,
                                          IEventAggregator eventAggregator,
                                          Logger logger)
         {
-            _configService = configService;
-            _completedDownloadService = completedDownloadService;
             _failedDownloadService = failedDownloadService;
             _trackedDownloadService = trackedDownloadService;
             _eventAggregator = eventAggregator;
@@ -46,7 +39,6 @@ namespace NzbDrone.Core.Download
 
         public void Execute(ProcessMonitoredDownloadsCommand message)
         {
-            var enableCompletedDownloadHandling = _configService.EnableCompletedDownloadHandling;
             var trackedDownloads = _trackedDownloadService.GetTrackedDownloads()
                                                           .Where(t => t.IsTrackable)
                                                           .ToList();
@@ -55,14 +47,7 @@ namespace NzbDrone.Core.Download
             {
                 try
                 {
-                    // Process completed items followed by failed, this allows failed imports to have
-                    // their state changed and be processed immediately instead of the next execution.
-
-                    if (enableCompletedDownloadHandling && trackedDownload.State == TrackedDownloadState.ImportPending)
-                    {
-                        _completedDownloadService.Import(trackedDownload);
-                    }
-
+                    // Downloads that are ImportPending wait for the import pipeline (milestone 1D).
                     if (trackedDownload.State == TrackedDownloadState.FailedPending)
                     {
                         _failedDownloadService.ProcessFailed(trackedDownload);

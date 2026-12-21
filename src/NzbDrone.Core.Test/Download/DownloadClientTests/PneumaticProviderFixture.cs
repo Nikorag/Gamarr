@@ -12,7 +12,6 @@ using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.Clients.Pneumatic;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Localization;
-using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
 using NzbDrone.Core.Test.IndexerTests;
@@ -28,7 +27,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests
         private string _pneumaticFolder;
         private string _strmFolder;
         private string _nzbPath;
-        private RemoteEpisode _remoteEpisode;
+        private RemoteGame _remoteGame;
         private IIndexer _indexer;
         private DownloadClientItem _downloadClientItem;
 
@@ -40,18 +39,14 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests
             _nzbPath = Path.Combine(_pneumaticFolder, _title + ".nzb").AsOsAgnostic();
             _strmFolder = @"d:\unsorted tv\".AsOsAgnostic();
 
-            _remoteEpisode = new RemoteEpisode();
-            _remoteEpisode.Release = new ReleaseInfo();
-            _remoteEpisode.Release.Title = _title;
-            _remoteEpisode.Release.DownloadUrl = _nzbUrl;
-
-            _remoteEpisode.ParsedEpisodeInfo = new ParsedEpisodeInfo();
-            _remoteEpisode.ParsedEpisodeInfo.FullSeason = false;
+            _remoteGame = new RemoteGame();
+            _remoteGame.Release = new ReleaseInfo();
+            _remoteGame.Release.Title = _title;
+            _remoteGame.Release.DownloadUrl = _nzbUrl;
 
             _indexer = new TestIndexer(Mocker.Resolve<IHttpClient>(),
                 Mocker.Resolve<IIndexerStatusService>(),
                 Mocker.Resolve<IConfigService>(),
-                Mocker.Resolve<IParsingService>(),
                 Mocker.Resolve<Logger>(),
                 Mocker.Resolve<ILocalizationService>());
 
@@ -75,7 +70,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests
         [Test]
         public async Task should_download_file_if_it_doesnt_exist()
         {
-            await Subject.Download(_remoteEpisode, _indexer);
+            await Subject.Download(_remoteGame, _indexer);
 
             Mocker.GetMock<IHttpClient>().Verify(c => c.DownloadFileAsync(_nzbUrl, _nzbPath), Times.Once());
         }
@@ -85,16 +80,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests
         {
             WithFailedDownload();
 
-            Assert.ThrowsAsync<WebException>(async () => await Subject.Download(_remoteEpisode, _indexer));
-        }
-
-        [Test]
-        public void should_throw_if_full_season_download()
-        {
-            _remoteEpisode.Release.Title = "30 Rock - Season 1";
-            _remoteEpisode.ParsedEpisodeInfo.FullSeason = true;
-
-            Assert.ThrowsAsync<NotSupportedException>(async () => await Subject.Download(_remoteEpisode, _indexer));
+            Assert.ThrowsAsync<WebException>(async () => await Subject.Download(_remoteGame, _indexer));
         }
 
         [Test]
@@ -108,9 +94,9 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests
         {
             var illegalTitle = "Saturday Night Live - S38E08 - Jeremy Renner/Maroon 5 [SDTV]";
             var expectedFilename = Path.Combine(_pneumaticFolder, "Saturday Night Live - S38E08 - Jeremy Renner+Maroon 5 [SDTV].nzb");
-            _remoteEpisode.Release.Title = illegalTitle;
+            _remoteGame.Release.Title = illegalTitle;
 
-            await Subject.Download(_remoteEpisode, _indexer);
+            await Subject.Download(_remoteGame, _indexer);
 
             Mocker.GetMock<IHttpClient>().Verify(c => c.DownloadFileAsync(It.IsAny<string>(), expectedFilename), Times.Once());
         }

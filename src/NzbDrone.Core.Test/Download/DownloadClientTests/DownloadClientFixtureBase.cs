@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Moq;
@@ -9,14 +8,13 @@ using NzbDrone.Common.Disk;
 using NzbDrone.Common.Http;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Download;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Localization;
-using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.RemotePathMappings;
 using NzbDrone.Core.Test.Framework;
 using NzbDrone.Core.Test.IndexerTests;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.Test.Download.DownloadClientTests
 {
@@ -33,10 +31,6 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests
                 .SetupGet(s => s.DownloadClientHistoryLimit)
                 .Returns(30);
 
-            Mocker.GetMock<IParsingService>()
-                .Setup(s => s.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), null))
-                .Returns(() => CreateRemoteEpisode());
-
             Mocker.GetMock<IHttpClient>()
                   .Setup(s => s.GetAsync(It.IsAny<HttpRequest>()))
                   .Returns<HttpRequest>(r => Task.FromResult(new HttpResponse(r, new HttpHeader(), Array.Empty<byte>())));
@@ -46,22 +40,18 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests
                 .Returns<string, OsPath>((h, r) => r);
         }
 
-        protected virtual RemoteEpisode CreateRemoteEpisode()
+        protected virtual RemoteGame CreateRemoteGame()
         {
-            var remoteEpisode = new RemoteEpisode();
-            remoteEpisode.Release = new ReleaseInfo();
-            remoteEpisode.Release.Title = _title;
-            remoteEpisode.Release.DownloadUrl = _downloadUrl;
-            remoteEpisode.Release.DownloadProtocol = Subject.Protocol;
+            var remoteGame = new RemoteGame();
+            remoteGame.Release = new ReleaseInfo();
+            remoteGame.Release.Title = _title;
+            remoteGame.Release.DownloadUrl = _downloadUrl;
+            remoteGame.Release.DownloadProtocol = Subject.Protocol;
 
-            remoteEpisode.ParsedEpisodeInfo = new ParsedEpisodeInfo();
-            remoteEpisode.ParsedEpisodeInfo.FullSeason = false;
+            remoteGame.Game = new Game();
+            remoteGame.PlatformRelease = new PlatformRelease();
 
-            remoteEpisode.Episodes = new List<Episode>();
-
-            remoteEpisode.Series = new Series();
-
-            return remoteEpisode;
+            return remoteGame;
         }
 
         protected virtual IIndexer CreateIndexer()
@@ -69,7 +59,6 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests
             return new TestIndexer(Mocker.Resolve<IHttpClient>(),
                 Mocker.Resolve<IIndexerStatusService>(),
                 Mocker.Resolve<IConfigService>(),
-                Mocker.Resolve<IParsingService>(),
                 Mocker.Resolve<Logger>(),
                 Mocker.Resolve<ILocalizationService>());
         }

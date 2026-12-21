@@ -3,7 +3,7 @@ import Icon from 'Components/Icon';
 import TableRowCell from 'Components/Table/Cells/TableRowCell';
 import { icons, kinds } from 'Helpers/Props';
 import {
-  EpisodeFileDeletedHistory,
+  GameFileDeletedHistory,
   GrabbedHistoryData,
   HistoryData,
   HistoryEventType,
@@ -15,17 +15,17 @@ function getIconName(eventType: HistoryEventType, data: HistoryData) {
   switch (eventType) {
     case 'grabbed':
       return icons.DOWNLOADING;
-    case 'seriesFolderImported':
+    case 'libraryImported':
       return icons.DRIVE;
     case 'downloadFolderImported':
       return icons.DOWNLOADED;
     case 'downloadFailed':
       return icons.DOWNLOADING;
-    case 'episodeFileDeleted':
-      return (data as EpisodeFileDeletedHistory).reason === 'MissingFromDisk'
+    case 'gameFileDeleted':
+      return (data as GameFileDeletedHistory).reason === 'MissingFromDisk'
         ? icons.FILE_MISSING
         : icons.DELETE;
-    case 'episodeFileRenamed':
+    case 'gameFileRenamed':
       return icons.ORGANIZE;
     case 'downloadIgnored':
       return icons.IGNORE;
@@ -46,24 +46,24 @@ function getIconKind(eventType: HistoryEventType) {
 function getTooltip(eventType: HistoryEventType, data: HistoryData) {
   switch (eventType) {
     case 'grabbed':
-      return translate('EpisodeGrabbedTooltip', {
+      return translate('GameGrabbedTooltip', {
         indexer: (data as GrabbedHistoryData).indexer,
         downloadClient: (data as GrabbedHistoryData).downloadClient,
       });
-    case 'seriesFolderImported':
-      return translate('SeriesFolderImportedTooltip');
+    case 'libraryImported':
+      return translate('GameLibraryImportedTooltip');
     case 'downloadFolderImported':
-      return translate('EpisodeImportedTooltip');
+      return translate('GameImportedTooltip');
     case 'downloadFailed':
-      return translate('DownloadFailedEpisodeTooltip');
-    case 'episodeFileDeleted':
-      return (data as EpisodeFileDeletedHistory).reason === 'MissingFromDisk'
-        ? translate('EpisodeFileMissingTooltip')
-        : translate('EpisodeFileDeletedTooltip');
-    case 'episodeFileRenamed':
-      return translate('EpisodeFileRenamedTooltip');
+      return translate('DownloadFailedGameTooltip');
+    case 'gameFileDeleted':
+      return (data as GameFileDeletedHistory).reason === 'MissingFromDisk'
+        ? translate('GameFileMissingTooltip')
+        : translate('GameFileDeletedTooltip');
+    case 'gameFileRenamed':
+      return translate('GameFileRenamedTooltip');
     case 'downloadIgnored':
-      return translate('DownloadIgnoredEpisodeTooltip');
+      return translate('DownloadIgnoredGameTooltip');
     default:
       return translate('UnknownEventTooltip');
   }

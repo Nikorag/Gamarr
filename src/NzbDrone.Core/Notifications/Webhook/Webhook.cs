@@ -2,11 +2,10 @@ using System.Collections.Generic;
 using FluentValidation.Results;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Localization;
-using NzbDrone.Core.MediaCover;
-using NzbDrone.Core.MediaFiles;
+using NzbDrone.Core.Platforms;
 using NzbDrone.Core.Tags;
-using NzbDrone.Core.Tv;
 using NzbDrone.Core.Validation;
 
 namespace NzbDrone.Core.Notifications.Webhook
@@ -15,8 +14,8 @@ namespace NzbDrone.Core.Notifications.Webhook
     {
         private readonly IWebhookProxy _proxy;
 
-        public Webhook(IWebhookProxy proxy, IConfigFileProvider configFileProvider, IConfigService configService, ILocalizationService localizationService, ITagRepository tagRepository, IMapCoversToLocal mediaCoverService)
-            : base(configFileProvider, configService, localizationService, tagRepository, mediaCoverService)
+        public Webhook(IWebhookProxy proxy, IConfigFileProvider configFileProvider, IConfigService configService, ILocalizationService localizationService, ITagRepository tagRepository, IMapGameCoversToLocal coverMapper, IPlatformRegistry platformRegistry)
+            : base(configFileProvider, configService, localizationService, tagRepository, coverMapper, platformRegistry)
         {
             _proxy = proxy;
         }
@@ -28,34 +27,14 @@ namespace NzbDrone.Core.Notifications.Webhook
             _proxy.SendWebhook(BuildOnGrabPayload(message), Settings);
         }
 
-        public override void OnDownload(DownloadMessage message)
+        public override void OnGameAdd(GameAddMessage message)
         {
-            _proxy.SendWebhook(BuildOnDownloadPayload(message), Settings);
+            _proxy.SendWebhook(BuildOnGameAdd(message), Settings);
         }
 
-        public override void OnImportComplete(ImportCompleteMessage message)
+        public override void OnGameDelete(GameDeleteMessage deleteMessage)
         {
-            _proxy.SendWebhook(BuildOnImportCompletePayload(message), Settings);
-        }
-
-        public override void OnRename(Series series, List<RenamedEpisodeFile> renamedFiles)
-        {
-            _proxy.SendWebhook(BuildOnRenamePayload(series, renamedFiles), Settings);
-        }
-
-        public override void OnEpisodeFileDelete(EpisodeDeleteMessage deleteMessage)
-        {
-            _proxy.SendWebhook(BuildOnEpisodeFileDelete(deleteMessage), Settings);
-        }
-
-        public override void OnSeriesAdd(SeriesAddMessage message)
-        {
-            _proxy.SendWebhook(BuildOnSeriesAdd(message), Settings);
-        }
-
-        public override void OnSeriesDelete(SeriesDeleteMessage deleteMessage)
-        {
-            _proxy.SendWebhook(BuildOnSeriesDelete(deleteMessage), Settings);
+            _proxy.SendWebhook(BuildOnGameDelete(deleteMessage), Settings);
         }
 
         public override void OnHealthIssue(HealthCheck.HealthCheck healthCheck)

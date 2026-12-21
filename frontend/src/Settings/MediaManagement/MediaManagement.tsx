@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import AppState from 'App/State/AppState';
 import Alert from 'Components/Alert';
 import FieldSet from 'Components/FieldSet';
 import Form from 'Components/Form/Form';
@@ -18,39 +17,15 @@ import { clearPendingChanges } from 'Store/Actions/baseActions';
 import {
   fetchMediaManagementSettings,
   saveMediaManagementSettings,
-  saveNamingSettings,
   setMediaManagementSettingsValue,
 } from 'Store/Actions/settingsActions';
 import createSettingsSectionSelector from 'Store/Selectors/createSettingsSectionSelector';
 import useIsWindows from 'System/useIsWindows';
 import { InputChanged } from 'typings/inputs';
-import isEmpty from 'Utilities/Object/isEmpty';
 import translate from 'Utilities/String/translate';
-import Naming from './Naming/Naming';
 import AddRootFolder from './RootFolder/AddRootFolder';
 
 const SECTION = 'mediaManagement';
-
-const episodeTitleRequiredOptions = [
-  {
-    key: 'always',
-    get value() {
-      return translate('Always');
-    },
-  },
-  {
-    key: 'bulkSeasonReleases',
-    get value() {
-      return translate('OnlyForBulkSeasonReleases');
-    },
-  },
-  {
-    key: 'never',
-    get value() {
-      return translate('Never');
-    },
-  },
-];
 
 const rescanAfterRefreshOptions = [
   {
@@ -118,9 +93,6 @@ const fileDateOptions = [
 function MediaManagement() {
   const dispatch = useDispatch();
   const showAdvancedSettings = useShowAdvancedSettings();
-  const hasNamingPendingChanges = !isEmpty(
-    useSelector((state: AppState) => state.settings.naming.pendingChanges)
-  );
   const isWindows = useIsWindows();
   const {
     isFetching,
@@ -136,7 +108,6 @@ function MediaManagement() {
 
   const handleSavePress = useCallback(() => {
     dispatch(saveMediaManagementSettings());
-    dispatch(saveNamingSettings());
   }, [dispatch]);
 
   const handleInputChange = useCallback(
@@ -159,21 +130,19 @@ function MediaManagement() {
     <PageContent title={translate('MediaManagementSettings')}>
       <SettingsToolbar
         isSaving={isSaving}
-        hasPendingChanges={hasNamingPendingChanges || hasPendingChanges}
+        hasPendingChanges={hasPendingChanges}
         onSavePress={handleSavePress}
       />
 
       <PageContentBody>
-        <Naming />
-
         {isFetching ? (
-          <FieldSet legend={translate('NamingSettings')}>
+          <FieldSet legend={translate('MediaManagementSettings')}>
             <LoadingIndicator />
           </FieldSet>
         ) : null}
 
         {!isFetching && error ? (
-          <FieldSet legend={translate('NamingSettings')}>
+          <FieldSet legend={translate('MediaManagementSettings')}>
             <Alert kind={kinds.DANGER}>
               {translate('MediaManagementSettingsLoadError')}
             </Alert>
@@ -224,23 +193,6 @@ function MediaManagement() {
 
             {showAdvancedSettings ? (
               <FieldSet legend={translate('Importing')}>
-                <FormGroup
-                  advancedSettings={showAdvancedSettings}
-                  isAdvanced={true}
-                  size={sizes.SMALL}
-                >
-                  <FormLabel>{translate('EpisodeTitleRequired')}</FormLabel>
-
-                  <FormInputGroup
-                    type={inputTypes.SELECT}
-                    name="episodeTitleRequired"
-                    helpText={translate('EpisodeTitleRequiredHelpText')}
-                    values={episodeTitleRequiredOptions}
-                    onChange={handleInputChange}
-                    {...settings.episodeTitleRequired}
-                  />
-                </FormGroup>
-
                 <FormGroup
                   advancedSettings={showAdvancedSettings}
                   isAdvanced={true}

@@ -16,27 +16,15 @@ function Notification({
   id,
   name,
   onGrab,
-  onDownload,
-  onUpgrade,
-  onImportComplete,
-  onRename,
-  onSeriesAdd,
-  onSeriesDelete,
-  onEpisodeFileDelete,
-  onEpisodeFileDeleteForUpgrade,
+  onGameAdd,
+  onGameDelete,
   onHealthIssue,
   onHealthRestored,
   onApplicationUpdate,
   onManualInteractionRequired,
   supportsOnGrab,
-  supportsOnDownload,
-  supportsOnUpgrade,
-  supportsOnImportComplete,
-  supportsOnRename,
-  supportsOnSeriesAdd,
-  supportsOnSeriesDelete,
-  supportsOnEpisodeFileDelete,
-  supportsOnEpisodeFileDeleteForUpgrade,
+  supportsOnGameAdd,
+  supportsOnGameDelete,
   supportsOnHealthIssue,
   supportsOnHealthRestored,
   supportsOnApplicationUpdate,
@@ -84,22 +72,6 @@ function Notification({
         <Label kind={kinds.SUCCESS}>{translate('OnGrab')}</Label>
       ) : null}
 
-      {supportsOnDownload && onDownload ? (
-        <Label kind={kinds.SUCCESS}>{translate('OnFileImport')}</Label>
-      ) : null}
-
-      {supportsOnUpgrade && onDownload && onUpgrade ? (
-        <Label kind={kinds.SUCCESS}>{translate('OnFileUpgrade')}</Label>
-      ) : null}
-
-      {supportsOnImportComplete && onImportComplete ? (
-        <Label kind={kinds.SUCCESS}>{translate('OnImportComplete')}</Label>
-      ) : null}
-
-      {supportsOnRename && onRename ? (
-        <Label kind={kinds.SUCCESS}>{translate('OnRename')}</Label>
-      ) : null}
-
       {supportsOnHealthIssue && onHealthIssue ? (
         <Label kind={kinds.SUCCESS}>{translate('OnHealthIssue')}</Label>
       ) : null}
@@ -112,24 +84,12 @@ function Notification({
         <Label kind={kinds.SUCCESS}>{translate('OnApplicationUpdate')}</Label>
       ) : null}
 
-      {supportsOnSeriesAdd && onSeriesAdd ? (
-        <Label kind={kinds.SUCCESS}>{translate('OnSeriesAdd')}</Label>
+      {supportsOnGameAdd && onGameAdd ? (
+        <Label kind={kinds.SUCCESS}>{translate('OnGameAdd')}</Label>
       ) : null}
 
-      {supportsOnSeriesDelete && onSeriesDelete ? (
-        <Label kind={kinds.SUCCESS}>{translate('OnSeriesDelete')}</Label>
-      ) : null}
-
-      {supportsOnEpisodeFileDelete && onEpisodeFileDelete ? (
-        <Label kind={kinds.SUCCESS}>{translate('OnEpisodeFileDelete')}</Label>
-      ) : null}
-
-      {supportsOnEpisodeFileDeleteForUpgrade &&
-      onEpisodeFileDelete &&
-      onEpisodeFileDeleteForUpgrade ? (
-        <Label kind={kinds.SUCCESS}>
-          {translate('OnEpisodeFileDeleteForUpgrade')}
-        </Label>
+      {supportsOnGameDelete && onGameDelete ? (
+        <Label kind={kinds.SUCCESS}>{translate('OnGameDelete')}</Label>
       ) : null}
 
       {supportsOnManualInteractionRequired && onManualInteractionRequired ? (
@@ -139,15 +99,11 @@ function Notification({
       ) : null}
 
       {!onGrab &&
-      !onDownload &&
-      !onRename &&
-      !onImportComplete &&
       !onHealthIssue &&
       !onHealthRestored &&
       !onApplicationUpdate &&
-      !onSeriesAdd &&
-      !onSeriesDelete &&
-      !onEpisodeFileDelete &&
+      !onGameAdd &&
+      !onGameDelete &&
       !onManualInteractionRequired ? (
         <Label kind={kinds.DISABLED} outline={true}>
           {translate('Disabled')}

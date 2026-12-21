@@ -28,7 +28,7 @@ const paged = `${section}.paged`;
 
 export const defaultState = {
   options: {
-    includeUnknownSeriesItems: true
+    includeUnknownGameItems: true
   },
 
   status: {
@@ -66,28 +66,22 @@ export const defaultState = {
         isModifiable: false
       },
       {
-        name: 'series.sortTitle',
-        label: () => translate('Series'),
+        name: 'game.sortTitle',
+        label: () => translate('Game'),
         isSortable: true,
         isVisible: true
       },
       {
-        name: 'episode',
-        label: () => translate('Episode'),
+        name: 'platform',
+        label: () => translate('Platform'),
         isSortable: true,
         isVisible: true
       },
       {
-        name: 'episodes.title',
-        label: () => translate('EpisodeTitle'),
-        isSortable: true,
+        name: 'matchConfidence',
+        label: () => translate('MatchConfidence'),
+        isSortable: false,
         isVisible: true
-      },
-      {
-        name: 'episodes.airDateUtc',
-        label: () => translate('EpisodeAirDate'),
-        isSortable: true,
-        isVisible: false
       },
       {
         name: 'languages',
@@ -190,12 +184,6 @@ export const defaultState = {
 
     filterBuilderProps: [
       {
-        name: 'seriesIds',
-        label: () => translate('Series'),
-        type: filterBuilderTypes.EQUAL,
-        valueType: filterBuilderValueTypes.SERIES
-      },
-      {
         name: 'quality',
         label: () => translate('Quality'),
         type: filterBuilderTypes.EQUAL,
@@ -236,7 +224,7 @@ export const persistState = [
 // Helpers
 
 function fetchDataAugmenter(getState, payload, data) {
-  data.includeUnknownSeriesItems = getState().queue.options.includeUnknownSeriesItems;
+  data.includeUnknownGameItems = getState().queue.options.includeUnknownGameItems;
 }
 
 //
@@ -292,14 +280,14 @@ export const removeQueueItems = createThunk(REMOVE_QUEUE_ITEMS);
 //
 // Helpers
 
-const fetchQueueDetailsHelper = createFetchHandler(details, '/queue/details');
+const fetchQueueDetailsHelper = createFetchHandler(details, '/api/v1/queue/details');
 
 //
 // Action Handlers
 
 export const actionHandlers = handleThunks({
 
-  [FETCH_QUEUE_STATUS]: createFetchHandler(status, '/queue/status'),
+  [FETCH_QUEUE_STATUS]: createFetchHandler(status, '/api/v1/queue/status'),
 
   [FETCH_QUEUE_DETAILS]: function(getState, payload, dispatch) {
     let params = payload;
@@ -322,7 +310,7 @@ export const actionHandlers = handleThunks({
 
   ...createServerSideCollectionHandlers(
     paged,
-    '/queue',
+    '/api/v1/queue',
     fetchQueue,
     {
       [serverSideCollectionHandlers.FETCH]: FETCH_QUEUE,
@@ -343,7 +331,7 @@ export const actionHandlers = handleThunks({
     dispatch(updateItem({ section: paged, id, isGrabbing: true }));
 
     const promise = createAjaxRequest({
-      url: `/queue/grab/${id}`,
+      url: `/api/v1/queue/grab/${id}`,
       method: 'POST'
     }).request;
 
@@ -388,7 +376,7 @@ export const actionHandlers = handleThunks({
     ]));
 
     const promise = createAjaxRequest({
-      url: '/queue/grab/bulk',
+      url: '/api/v1/queue/grab/bulk',
       method: 'POST',
       dataType: 'json',
       data: JSON.stringify(payload)
@@ -443,7 +431,7 @@ export const actionHandlers = handleThunks({
     dispatch(updateItem({ section: paged, id, isRemoving: true }));
 
     const promise = createAjaxRequest({
-      url: `/queue/${id}?removeFromClient=${remove}&blocklist=${blocklist}&skipRedownload=${skipRedownload}&changeCategory=${changeCategory}`,
+      url: `/api/v1/queue/${id}?removeFromClient=${remove}&blocklist=${blocklist}&skipRedownload=${skipRedownload}&changeCategory=${changeCategory}`,
       method: 'DELETE'
     }).request;
 
@@ -478,7 +466,7 @@ export const actionHandlers = handleThunks({
     ]));
 
     const promise = createAjaxRequest({
-      url: `/queue/bulk?removeFromClient=${remove}&blocklist=${blocklist}&skipRedownload=${skipRedownload}&changeCategory=${changeCategory}`,
+      url: `/api/v1/queue/bulk?removeFromClient=${remove}&blocklist=${blocklist}&skipRedownload=${skipRedownload}&changeCategory=${changeCategory}`,
       method: 'DELETE',
       dataType: 'json',
       contentType: 'application/json',

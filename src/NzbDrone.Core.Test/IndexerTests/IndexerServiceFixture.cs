@@ -3,8 +3,8 @@ using FizzWare.NBuilder;
 using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Core.Indexers;
-using NzbDrone.Core.Indexers.FileList;
 using NzbDrone.Core.Indexers.Newznab;
+using NzbDrone.Core.Indexers.Torrentleech;
 using NzbDrone.Core.Lifecycle;
 using NzbDrone.Core.Test.Framework;
 using NzbDrone.Test.Common;
@@ -21,7 +21,7 @@ namespace NzbDrone.Core.Test.IndexerTests
             _indexers = new List<IIndexer>();
 
             _indexers.Add(Mocker.Resolve<Newznab>());
-            _indexers.Add(Mocker.Resolve<FileList>());
+            _indexers.Add(Mocker.Resolve<Torrentleech>());
 
             Mocker.SetConstant<IEnumerable<IIndexer>>(_indexers);
         }

@@ -28,7 +28,7 @@ using NzbDrone.Host.AccessControl;
 using NzbDrone.Http.Authentication;
 using NzbDrone.SignalR;
 using Sonarr.Api.V3.System;
-using Sonarr.Api.V5.Series;
+using Sonarr.Api.V5.Logs;
 using Sonarr.Http;
 using Sonarr.Http.Authentication;
 using Sonarr.Http.ClientSchema;
@@ -94,7 +94,7 @@ namespace NzbDrone.Host
 
             // Register all controllers from the API and HTTP projects
             .AddApplicationPart(typeof(SystemController).Assembly)
-            .AddApplicationPart(typeof(SeriesLookupController).Assembly)
+            .AddApplicationPart(typeof(LogController).Assembly)
             .AddApplicationPart(typeof(GameController).Assembly)
             .AddApplicationPart(typeof(StaticResourceController).Assembly)
             .AddJsonOptions(options =>

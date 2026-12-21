@@ -11,8 +11,8 @@ namespace NzbDrone.Core.Notifications.Webhook
 
         public WebhookDownloadClientItem(QualityModel quality, DownloadClientItem downloadClientItem)
         {
-            Quality = quality.Quality.Name;
-            QualityVersion = quality.Revision.Version;
+            Quality = quality?.Quality.Name;
+            QualityVersion = quality?.Revision.Version ?? 0;
             Title = downloadClientItem.Title;
             Size = downloadClientItem.TotalSize;
         }

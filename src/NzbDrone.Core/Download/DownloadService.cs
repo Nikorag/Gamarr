@@ -17,7 +17,7 @@ namespace NzbDrone.Core.Download
 {
     public interface IDownloadService
     {
-        Task DownloadReport(RemoteEpisode remoteEpisode, int? downloadClientId);
+        Task DownloadReport(RemoteGame remoteGame, int? downloadClientId);
     }
 
     public class DownloadService : IDownloadService
@@ -50,96 +50,96 @@ namespace NzbDrone.Core.Download
             _logger = logger;
         }
 
-        public async Task DownloadReport(RemoteEpisode remoteEpisode, int? downloadClientId)
+        public async Task DownloadReport(RemoteGame remoteGame, int? downloadClientId)
         {
-            var filterBlockedClients = remoteEpisode.Release.PendingReleaseReason == PendingReleaseReason.DownloadClientUnavailable;
+            var filterBlockedClients = remoteGame.Release.PendingReleaseReason == PendingReleaseReason.DownloadClientUnavailable;
 
-            var tags = remoteEpisode.Series?.Tags;
+            var tags = remoteGame.Tags;
 
             var downloadClient = downloadClientId.HasValue
                 ? _downloadClientProvider.Get(downloadClientId.Value)
-                : _downloadClientProvider.GetDownloadClient(remoteEpisode.Release.DownloadProtocol, remoteEpisode.Release.IndexerId, filterBlockedClients, tags);
+                : _downloadClientProvider.GetDownloadClient(remoteGame.Release.DownloadProtocol, remoteGame.Release.IndexerId, filterBlockedClients, tags);
 
-            await DownloadReport(remoteEpisode, downloadClient);
+            await DownloadReport(remoteGame, downloadClient);
         }
 
-        private async Task DownloadReport(RemoteEpisode remoteEpisode, IDownloadClient downloadClient)
+        private async Task DownloadReport(RemoteGame remoteGame, IDownloadClient downloadClient)
         {
-            Ensure.That(remoteEpisode.Series, () => remoteEpisode.Series).IsNotNull();
-            Ensure.That(remoteEpisode.Episodes, () => remoteEpisode.Episodes).HasItems();
+            Ensure.That(remoteGame.Game, () => remoteGame.Game).IsNotNull();
+            Ensure.That(remoteGame.PlatformRelease, () => remoteGame.PlatformRelease).IsNotNull();
 
-            var downloadTitle = remoteEpisode.Release.Title;
+            var downloadTitle = remoteGame.Release.Title;
 
             if (downloadClient == null)
             {
-                throw new DownloadClientUnavailableException($"{remoteEpisode.Release.DownloadProtocol} Download client isn't configured yet");
+                throw new DownloadClientUnavailableException($"{remoteGame.Release.DownloadProtocol} Download client isn't configured yet");
             }
 
             // Get the seed configuration for this release.
-            remoteEpisode.SeedConfiguration = _seedConfigProvider.GetSeedConfiguration(remoteEpisode);
+            remoteGame.SeedConfiguration = _seedConfigProvider.GetSeedConfiguration(remoteGame);
 
             // Limit grabs to 2 per second.
-            if (remoteEpisode.Release.DownloadUrl.IsNotNullOrWhiteSpace() && !remoteEpisode.Release.DownloadUrl.StartsWith("magnet:"))
+            if (remoteGame.Release.DownloadUrl.IsNotNullOrWhiteSpace() && !remoteGame.Release.DownloadUrl.StartsWith("magnet:"))
             {
-                var url = new HttpUri(remoteEpisode.Release.DownloadUrl);
+                var url = new HttpUri(remoteGame.Release.DownloadUrl);
                 await _rateLimitService.WaitAndPulseAsync(url.Host, TimeSpan.FromSeconds(2));
             }
 
             IIndexer indexer = null;
 
-            if (remoteEpisode.Release.IndexerId > 0)
+            if (remoteGame.Release.IndexerId > 0)
             {
-                indexer = _indexerFactory.GetInstance(_indexerFactory.Get(remoteEpisode.Release.IndexerId));
+                indexer = _indexerFactory.GetInstance(_indexerFactory.Get(remoteGame.Release.IndexerId));
             }
 
             string downloadClientId;
             try
             {
-                downloadClientId = await downloadClient.Download(remoteEpisode, indexer);
+                downloadClientId = await downloadClient.Download(remoteGame, indexer);
                 _downloadClientStatusService.RecordSuccess(downloadClient.Definition.Id);
-                _indexerStatusService.RecordSuccess(remoteEpisode.Release.IndexerId);
+                _indexerStatusService.RecordSuccess(remoteGame.Release.IndexerId);
             }
             catch (ReleaseUnavailableException)
             {
-                _logger.Trace("Release {0} no longer available on indexer.", remoteEpisode);
+                _logger.Trace("Release {0} no longer available on indexer.", remoteGame);
                 throw;
             }
             catch (ReleaseBlockedException)
             {
-                _logger.Trace("Release {0} previously added to blocklist, not sending to download client again.", remoteEpisode);
+                _logger.Trace("Release {0} previously added to blocklist, not sending to download client again.", remoteGame);
                 throw;
             }
             catch (DownloadClientRejectedReleaseException)
             {
-                _logger.Trace("Release {0} rejected by download client, possible duplicate.", remoteEpisode);
+                _logger.Trace("Release {0} rejected by download client, possible duplicate.", remoteGame);
                 throw;
             }
             catch (ReleaseDownloadException ex)
             {
                 if (ex.InnerException is TooManyRequestsException http429)
                 {
-                    _indexerStatusService.RecordFailure(remoteEpisode.Release.IndexerId, http429.RetryAfter);
+                    _indexerStatusService.RecordFailure(remoteGame.Release.IndexerId, http429.RetryAfter);
                 }
                 else
                 {
-                    _indexerStatusService.RecordFailure(remoteEpisode.Release.IndexerId);
+                    _indexerStatusService.RecordFailure(remoteGame.Release.IndexerId);
                 }
 
                 throw;
             }
 
-            var episodeGrabbedEvent = new EpisodeGrabbedEvent(remoteEpisode);
-            episodeGrabbedEvent.DownloadClient = downloadClient.Name;
-            episodeGrabbedEvent.DownloadClientId = downloadClient.Definition.Id;
-            episodeGrabbedEvent.DownloadClientName = downloadClient.Definition.Name;
+            var gameGrabbedEvent = new GameGrabbedEvent(remoteGame);
+            gameGrabbedEvent.DownloadClient = downloadClient.Name;
+            gameGrabbedEvent.DownloadClientId = downloadClient.Definition.Id;
+            gameGrabbedEvent.DownloadClientName = downloadClient.Definition.Name;
 
             if (downloadClientId.IsNotNullOrWhiteSpace())
             {
-                episodeGrabbedEvent.DownloadId = downloadClientId;
+                gameGrabbedEvent.DownloadId = downloadClientId;
             }
 
-            _logger.ProgressInfo("Report sent to {0}. Indexer {1}. {2}", downloadClient.Definition.Name, remoteEpisode.Release.Indexer, downloadTitle);
-            _eventAggregator.PublishEvent(episodeGrabbedEvent);
+            _logger.ProgressInfo("Report sent to {0}. Indexer {1}. {2}", downloadClient.Definition.Name, remoteGame.Release.Indexer, downloadTitle);
+            _eventAggregator.PublishEvent(gameGrabbedEvent);
         }
     }
 }

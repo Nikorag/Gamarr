@@ -1,6 +1,6 @@
-using System.Linq;
 using NLog;
 using NzbDrone.Core.CustomFormats;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.DecisionEngine.Specifications
@@ -9,25 +9,28 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
     {
         private readonly UpgradableSpecification _upgradableSpecification;
         private readonly ICustomFormatCalculationService _formatService;
+        private readonly IGameFileService _gameFileService;
         private readonly Logger _logger;
 
         public UpgradeDiskSpecification(UpgradableSpecification upgradableSpecification,
                                         ICustomFormatCalculationService formatService,
+                                        IGameFileService gameFileService,
                                         Logger logger)
         {
             _upgradableSpecification = upgradableSpecification;
             _formatService = formatService;
+            _gameFileService = gameFileService;
             _logger = logger;
         }
 
         public SpecificationPriority Priority => SpecificationPriority.Default;
         public RejectionType Type => RejectionType.Permanent;
 
-        public virtual DownloadSpecDecision IsSatisfiedBy(RemoteEpisode subject, ReleaseDecisionInformation information)
+        public virtual DownloadSpecDecision IsSatisfiedBy(RemoteGame subject, ReleaseDecisionInformation information)
         {
-            var qualityProfile = subject.Series.QualityProfile.Value;
+            var qualityProfile = subject.PlatformRelease.QualityProfile.Value;
 
-            foreach (var file in subject.Episodes.Where(c => c.EpisodeFileId != 0).Select(c => c.EpisodeFile.Value))
+            foreach (var file in _gameFileService.GetCompetingFiles(subject))
             {
                 if (file == null)
                 {
@@ -40,7 +43,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                 if (!_upgradableSpecification.CutoffNotMet(qualityProfile,
                         file.Quality,
                         _formatService.ParseCustomFormat(file),
-                        subject.ParsedEpisodeInfo.Quality))
+                        subject.Quality))
                 {
                     _logger.Debug("Cutoff already met, rejecting.");
 
@@ -55,7 +58,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                 var upgradeableRejectReason = _upgradableSpecification.IsUpgradable(qualityProfile,
                     file.Quality,
                     customFormats,
-                    subject.ParsedEpisodeInfo.Quality,
+                    subject.Quality,
                     subject.CustomFormats);
 
                 switch (upgradeableRejectReason)

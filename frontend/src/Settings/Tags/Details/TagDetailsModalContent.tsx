@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { createSelector } from 'reselect';
 import ModelBase from 'App/ModelBase';
@@ -10,8 +10,8 @@ import ModalBody from 'Components/Modal/ModalBody';
 import ModalContent from 'Components/Modal/ModalContent';
 import ModalFooter from 'Components/Modal/ModalFooter';
 import ModalHeader from 'Components/Modal/ModalHeader';
+import { useGames } from 'Game/useGames';
 import { kinds } from 'Helpers/Props';
-import createAllSeriesSelector from 'Store/Selectors/createAllSeriesSelector';
 import translate from 'Utilities/String/translate';
 import TagDetailsDelayProfile from './TagDetailsDelayProfile';
 import styles from './TagDetailsModalContent.css';
@@ -20,32 +20,6 @@ function findMatchingItems<T extends ModelBase>(ids: number[], items: T[]) {
   return items.filter((s) => {
     return ids.includes(s.id);
   });
-}
-
-function createUnorderedMatchingSeriesSelector(seriesIds: number[]) {
-  return createSelector(createAllSeriesSelector(), (series) =>
-    findMatchingItems(seriesIds, series)
-  );
-}
-
-function createMatchingSeriesSelector(seriesIds: number[]) {
-  return createSelector(
-    createUnorderedMatchingSeriesSelector(seriesIds),
-    (series) => {
-      return series.sort((seriesA, seriesB) => {
-        const sortTitleA = seriesA.sortTitle;
-        const sortTitleB = seriesB.sortTitle;
-
-        if (sortTitleA > sortTitleB) {
-          return 1;
-        } else if (sortTitleA < sortTitleB) {
-          return -1;
-        }
-
-        return 0;
-      });
-    }
-  );
 }
 
 function createMatchingItemSelector<T extends ModelBase>(
@@ -59,13 +33,12 @@ export interface TagDetailsModalContentProps {
   label: string;
   isTagUsed: boolean;
   delayProfileIds: number[];
-  importListIds: number[];
   notificationIds: number[];
   restrictionIds: number[];
   indexerIds: number[];
   downloadClientIds: number[];
-  autoTagIds: number[];
-  seriesIds: number[];
+  gameIds: number[];
+  platformReleaseIds: number[];
   onModalClose: () => void;
   onDeleteTagPress: () => void;
 }
@@ -74,29 +47,44 @@ function TagDetailsModalContent({
   label,
   isTagUsed,
   delayProfileIds = [],
-  importListIds = [],
   notificationIds = [],
   restrictionIds = [],
   indexerIds = [],
   downloadClientIds = [],
-  autoTagIds = [],
-  seriesIds = [],
+  gameIds = [],
+  platformReleaseIds = [],
   onModalClose,
   onDeleteTagPress,
 }: TagDetailsModalContentProps) {
-  const series = useSelector(createMatchingSeriesSelector(seriesIds));
+  const { data: allGames } = useGames();
+
+  const games = useMemo(
+    () =>
+      (allGames ?? [])
+        .filter((g) => gameIds.includes(g.id))
+        .sort((a, b) => a.sortTitle.localeCompare(b.sortTitle)),
+    [allGames, gameIds]
+  );
+
+  const platformReleases = useMemo(
+    () =>
+      (allGames ?? []).flatMap((g) =>
+        g.platformReleases
+          .filter((r) => platformReleaseIds.includes(r.id))
+          .map((r) => ({
+            id: r.id,
+            name: `${g.title} (${r.platformName}${
+              r.edition ? ` - ${r.edition}` : ''
+            })`,
+          }))
+      ),
+    [allGames, platformReleaseIds]
+  );
 
   const delayProfiles = useSelector(
     createMatchingItemSelector(
       delayProfileIds,
       (state: AppState) => state.settings.delayProfiles.items
-    )
-  );
-
-  const importLists = useSelector(
-    createMatchingItemSelector(
-      importListIds,
-      (state: AppState) => state.settings.importLists.items
     )
   );
 
@@ -128,13 +116,6 @@ function TagDetailsModalContent({
     )
   );
 
-  const autoTags = useSelector(
-    createMatchingItemSelector(
-      autoTagIds,
-      (state: AppState) => state.settings.autoTaggings.items
-    )
-  );
-
   return (
     <ModalContent onModalClose={onModalClose}>
       <ModalHeader>{translate('TagDetails', { label })}</ModalHeader>
@@ -142,10 +123,18 @@ function TagDetailsModalContent({
       <ModalBody>
         {!isTagUsed && <div>{translate('TagIsNotUsedAndCanBeDeleted')}</div>}
 
-        {series.length ? (
-          <FieldSet legend={translate('Series')}>
-            {series.map((item) => {
+        {games.length ? (
+          <FieldSet legend={translate('Games')}>
+            {games.map((item) => {
               return <div key={item.id}>{item.title}</div>;
+            })}
+          </FieldSet>
+        ) : null}
+
+        {platformReleases.length ? (
+          <FieldSet legend={translate('PlatformReleases')}>
+            {platformReleases.map((item) => {
+              return <div key={item.id}>{item.name}</div>;
             })}
           </FieldSet>
         ) : null}
@@ -179,14 +168,6 @@ function TagDetailsModalContent({
         {notifications.length ? (
           <FieldSet legend={translate('Connections')}>
             {notifications.map((item) => {
-              return <div key={item.id}>{item.name}</div>;
-            })}
-          </FieldSet>
-        ) : null}
-
-        {importLists.length ? (
-          <FieldSet legend={translate('ImportLists')}>
-            {importLists.map((item) => {
               return <div key={item.id}>{item.name}</div>;
             })}
           </FieldSet>
@@ -233,14 +214,6 @@ function TagDetailsModalContent({
         {downloadClients.length ? (
           <FieldSet legend={translate('DownloadClients')}>
             {downloadClients.map((item) => {
-              return <div key={item.id}>{item.name}</div>;
-            })}
-          </FieldSet>
-        ) : null}
-
-        {autoTags.length ? (
-          <FieldSet legend={translate('AutoTagging')}>
-            {autoTags.map((item) => {
               return <div key={item.id}>{item.name}</div>;
             })}
           </FieldSet>

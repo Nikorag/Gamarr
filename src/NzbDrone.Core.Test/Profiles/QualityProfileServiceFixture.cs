@@ -6,12 +6,10 @@ using Moq;
 using NUnit.Framework;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.Games;
-using NzbDrone.Core.ImportLists;
 using NzbDrone.Core.Lifecycle;
 using NzbDrone.Core.Profiles.Qualities;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.Test.Profiles
 {
@@ -21,10 +19,6 @@ namespace NzbDrone.Core.Test.Profiles
         [SetUp]
         public void Setup()
         {
-            Mocker.GetMock<IImportListFactory>()
-                  .Setup(s => s.All())
-                  .Returns(new List<ImportListDefinition>());
-
             Mocker.GetMock<IPlatformReleaseService>().Setup(s => s.GetAll()).Returns(new List<PlatformRelease>());
             Mocker.GetMock<ICustomFormatService>().Setup(s => s.All()).Returns(new List<CustomFormat>());
         }
@@ -107,7 +101,6 @@ namespace NzbDrone.Core.Test.Profiles
             var profile = Builder<QualityProfile>.CreateNew().With(p => p.Id = 2).Build();
 
             Mocker.GetMock<IQualityProfileRepository>().Setup(s => s.Get(2)).Returns(profile);
-            Mocker.GetMock<ISeriesService>().Setup(s => s.GetAllSeries()).Returns(new List<Series>());
             Mocker.GetMock<IPlatformReleaseService>().Setup(s => s.GetAll()).Returns(new List<PlatformRelease> { new() { Id = 1, QualityProfileId = 2 } });
 
             Assert.Throws<QualityProfileInUseException>(() => Subject.Delete(2));
@@ -116,66 +109,18 @@ namespace NzbDrone.Core.Test.Profiles
         }
 
         [Test]
-        public void should_not_be_able_to_delete_profile_if_assigned_to_series()
+        public void should_delete_profile_if_not_assigned_to_a_platform_release()
         {
-            var profile = Builder<QualityProfile>.CreateNew()
-                                          .With(p => p.Id = 2)
-                                          .Build();
-
-            var seriesList = Builder<Series>.CreateListOfSize(3)
-                                            .Random(1)
-                                            .With(c => c.QualityProfileId = profile.Id)
-                                            .Build().ToList();
-
-            Mocker.GetMock<ISeriesService>().Setup(c => c.GetAllSeries()).Returns(seriesList);
-            Mocker.GetMock<IQualityProfileRepository>().Setup(c => c.Get(profile.Id)).Returns(profile);
-
-            Assert.Throws<QualityProfileInUseException>(() => Subject.Delete(profile.Id));
-
-            Mocker.GetMock<IQualityProfileRepository>().Verify(c => c.Delete(It.IsAny<int>()), Times.Never());
-        }
-
-        [Test]
-        public void should_delete_profile_if_not_assigned_to_series()
-        {
-            var seriesList = Builder<Series>.CreateListOfSize(3)
+            var platformReleases = Builder<PlatformRelease>.CreateListOfSize(3)
                                             .All()
                                             .With(c => c.QualityProfileId = 2)
                                             .Build().ToList();
 
-            Mocker.GetMock<ISeriesService>().Setup(c => c.GetAllSeries()).Returns(seriesList);
+            Mocker.GetMock<IPlatformReleaseService>().Setup(c => c.GetAll()).Returns(platformReleases);
 
             Subject.Delete(1);
 
             Mocker.GetMock<IQualityProfileRepository>().Verify(c => c.Delete(1), Times.Once());
-        }
-
-        [Test]
-        public void should_not_be_able_to_delete_profile_if_assigned_to_import_list()
-        {
-            var profile = Builder<QualityProfile>.CreateNew()
-                                                 .With(p => p.Id = 1)
-                                                 .Build();
-
-            var seriesList = Builder<Series>.CreateListOfSize(3)
-                                            .All()
-                                            .With(c => c.QualityProfileId = 2)
-                                            .Build().ToList();
-
-            var importLists = Builder<ImportListDefinition>.CreateListOfSize(3)
-                                                           .Random(1)
-                                                           .Build().ToList();
-
-            Mocker.GetMock<IQualityProfileRepository>().Setup(c => c.Get(profile.Id)).Returns(profile);
-            Mocker.GetMock<ISeriesService>().Setup(c => c.GetAllSeries()).Returns(seriesList);
-
-            Mocker.GetMock<IImportListFactory>()
-                  .Setup(s => s.All())
-                  .Returns(importLists);
-
-            Assert.Throws<QualityProfileInUseException>(() => Subject.Delete(1));
-
-            Mocker.GetMock<IQualityProfileRepository>().Verify(c => c.Delete(It.IsAny<int>()), Times.Never());
         }
     }
 }

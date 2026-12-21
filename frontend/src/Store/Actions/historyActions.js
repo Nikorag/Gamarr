@@ -37,19 +37,15 @@ export const defaultState = {
       isModifiable: false
     },
     {
-      name: 'series.sortTitle',
-      label: () => translate('Series'),
+      name: 'games.sortTitle',
+      label: () => translate('Game'),
       isSortable: true,
       isVisible: true
     },
     {
-      name: 'episode',
-      label: () => translate('Episode'),
-      isVisible: true
-    },
-    {
-      name: 'episodes.title',
-      label: () => translate('EpisodeTitle'),
+      name: 'platform',
+      label: () => translate('Platform'),
+      isSortable: false,
       isVisible: true
     },
     {
@@ -195,12 +191,6 @@ export const defaultState = {
       valueType: filterBuilderValueTypes.HISTORY_EVENT_TYPE
     },
     {
-      name: 'seriesIds',
-      label: () => translate('Series'),
-      type: filterBuilderTypes.EQUAL,
-      valueType: filterBuilderValueTypes.SERIES
-    },
-    {
       name: 'quality',
       label: () => translate('Quality'),
       type: filterBuilderTypes.EQUAL,
@@ -260,7 +250,7 @@ export const markAsFailed = createThunk(MARK_AS_FAILED);
 export const actionHandlers = handleThunks({
   ...createServerSideCollectionHandlers(
     section,
-    '/history',
+    '/api/v1/history',
     fetchHistory,
     {
       [serverSideCollectionHandlers.FETCH]: FETCH_HISTORY,
@@ -283,7 +273,7 @@ export const actionHandlers = handleThunks({
     }));
 
     const promise = createAjaxRequest({
-      url: `/history/failed/${id}`,
+      url: `/api/v1/history/failed/${id}`,
       method: 'POST',
       dataType: 'json'
     }).request;

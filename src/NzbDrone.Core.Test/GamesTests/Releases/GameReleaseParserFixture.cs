@@ -127,9 +127,26 @@ namespace NzbDrone.Core.Test.GamesTests.Releases
         [TestCase("Star Fox 2 (Japan) (Proto)", RomReleaseFlags.Prototype)]
         [TestCase("Super.Mario.World.HACK.SNES-GROUP", RomReleaseFlags.Hack)]
         [TestCase("Some Game (USA) (Demo)", RomReleaseFlags.Demo)]
+        [TestCase("Super Mario World (USA) [Hack by Someone]", RomReleaseFlags.Hack)]
+        [TestCase("Super Mario World (USA) (ROM Hack v1.2)", RomReleaseFlags.Hack)]
         public void should_read_flags(string releaseTitle, RomReleaseFlags flag)
         {
             Subject.Parse(releaseTitle).Flags.Should().HaveFlag(flag);
+        }
+
+        [Test]
+        public void should_keep_title_of_hack_credited_in_brackets()
+        {
+            var result = Subject.Parse("Super Mario World (USA) [Hack by Someone]");
+
+            result.Title.Should().Be("Super Mario World");
+            result.Flags.Should().HaveFlag(RomReleaseFlags.Hack);
+        }
+
+        [Test]
+        public void should_not_flag_title_containing_hack_as_a_word()
+        {
+            Subject.Parse(".hack Infection (USA)").Flags.Should().NotHaveFlag(RomReleaseFlags.Hack);
         }
 
         [Test]

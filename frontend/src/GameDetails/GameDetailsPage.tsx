@@ -112,6 +112,23 @@ function GameDetailsPage() {
     }
   }, [dispatch, game]);
 
+  const monitoredReleaseIds = useMemo(
+    () =>
+      game?.monitored
+        ? game.platformReleases.filter((r) => r.monitored).map((r) => r.id)
+        : [],
+    [game]
+  );
+
+  const handleSearchMonitoredPress = useCallback(() => {
+    dispatch(
+      executeCommand({
+        name: commandNames.GAME_SEARCH,
+        platformReleaseIds: monitoredReleaseIds,
+      })
+    );
+  }, [dispatch, monitoredReleaseIds]);
+
   const handleGameMonitoredPress = useCallback(
     (monitored: boolean) => {
       if (game) {
@@ -207,6 +224,12 @@ function GameDetailsPage() {
             iconName={icons.REFRESH}
             isSpinning={isRefreshing}
             onPress={handleRefreshPress}
+          />
+          <PageToolbarButton
+            label={translate('SearchMonitored')}
+            iconName={icons.SEARCH}
+            isDisabled={!monitoredReleaseIds.length}
+            onPress={handleSearchMonitoredPress}
           />
           <PageToolbarSeparator />
           <PageToolbarButton
@@ -323,6 +346,7 @@ function GameDetailsPage() {
                 <PlatformReleaseRow
                   key={release.id}
                   release={release}
+                  gameTitle={game.title}
                   isSaving={isSettingMonitored}
                   onMonitoredPress={handleReleaseMonitoredPress}
                   onEditPress={setEditRelease}

@@ -1,406 +1,240 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using FluentAssertions;
 using Moq;
 using NUnit.Framework;
+using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.Download;
+using NzbDrone.Core.Download.History;
 using NzbDrone.Core.Download.TrackedDownloads;
+using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.History;
 using NzbDrone.Core.Indexers;
-using NzbDrone.Core.Indexers.TorrentRss;
-using NzbDrone.Core.Languages;
-using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
+using NzbDrone.Core.Platforms;
+using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
-using NzbDrone.Core.Tv.Events;
 
 namespace NzbDrone.Core.Test.Download.TrackedDownloads
 {
     [TestFixture]
     public class TrackedDownloadServiceFixture : CoreTest<TrackedDownloadService>
     {
-        private void GivenDownloadHistory()
+        private Game _game;
+        private PlatformRelease _platformRelease;
+        private DownloadClientDefinition _client;
+
+        [SetUp]
+        public void Setup()
         {
-            Mocker.GetMock<IHistoryService>()
-                .Setup(s => s.FindByDownloadId(It.Is<string>(sr => sr == "35238")))
-                .Returns(new List<EpisodeHistory>()
-                {
-                 new EpisodeHistory()
-                {
-                     DownloadId = "35238",
-                     SourceTitle = "TV Series S01",
-                     SeriesId = 5,
-                     EpisodeId = 4
-                }
-                });
-        }
+            Mocker.GetMock<IPlatformMappingRepository>().Setup(s => s.All()).Returns(new List<PlatformMapping>());
 
-        [Test]
-        public void should_track_downloads_using_the_source_title_if_it_cannot_be_found_using_the_download_title()
-        {
-            GivenDownloadHistory();
+            var registry = Mocker.Resolve<PlatformRegistry>();
+            Mocker.SetConstant<IPlatformRegistry>(registry);
+            Mocker.SetConstant<IGameReleaseParser>(new GameReleaseParser(registry));
+            Mocker.SetConstant<IGameReleaseMatcher>(new GameReleaseMatcher());
 
-            var remoteEpisode = new RemoteEpisode
-            {
-                Series = new Series() { Id = 5 },
-                Episodes = new List<Episode> { new Episode { Id = 4 } },
-                ParsedEpisodeInfo = new ParsedEpisodeInfo()
-                {
-                    SeriesTitle = "TV Series",
-                    SeasonNumber = 1
-                },
-                MappedSeasonNumber = 1
-            };
+            Mocker.GetMock<ICustomFormatCalculationService>()
+                  .Setup(s => s.ParseCustomFormat(It.IsAny<RemoteGame>(), It.IsAny<long>()))
+                  .Returns(new List<CustomFormat>());
 
-            Mocker.GetMock<IParsingService>()
-                  .Setup(s => s.Map(It.Is<ParsedEpisodeInfo>(i => i.SeasonNumber == 1 && i.SeriesTitle == "TV Series"), It.IsAny<int>(), It.IsAny<IEnumerable<int>>()))
-                  .Returns(remoteEpisode);
+            Mocker.SetConstant<IRemoteGameBuilder>(Mocker.Resolve<RemoteGameBuilder>());
 
-            var client = new DownloadClientDefinition()
+            _game = new Game { Id = 5, Title = "Super Mario 64", CleanTitle = GameTitleNormalizer.Clean("Super Mario 64"), GameType = GameType.MainGame };
+            _platformRelease = new PlatformRelease { Id = 50, GameId = 5, PlatformId = "n64" };
+
+            Mocker.GetMock<IGameService>()
+                  .Setup(s => s.GetAllGames())
+                  .Returns(new List<Game> { _game });
+
+            Mocker.GetMock<IGameService>()
+                  .Setup(s => s.GetGame(_game.Id))
+                  .Returns(_game);
+
+            Mocker.GetMock<IPlatformReleaseService>()
+                  .Setup(s => s.GetAll())
+                  .Returns(new List<PlatformRelease> { _platformRelease });
+
+            Mocker.GetMock<IPlatformReleaseService>()
+                  .Setup(s => s.Get(It.IsAny<IEnumerable<int>>()))
+                  .Returns<IEnumerable<int>>(ids => ids.Contains(_platformRelease.Id) ? new List<PlatformRelease> { _platformRelease } : new List<PlatformRelease>());
+
+            _client = new DownloadClientDefinition
             {
                 Id = 1,
+                Name = "Client",
                 Protocol = DownloadProtocol.Torrent
             };
-
-            var item = new DownloadClientItem()
-            {
-                Title = "The torrent release folder",
-                DownloadId = "35238",
-                DownloadClientInfo = new DownloadClientItemClientInfo
-                {
-                    Protocol = client.Protocol,
-                    Id = client.Id,
-                    Name = client.Name
-                }
-            };
-
-            var trackedDownload = Subject.TrackDownload(client, item);
-
-            trackedDownload.Should().NotBeNull();
-            trackedDownload.RemoteEpisode.Should().NotBeNull();
-            trackedDownload.RemoteEpisode.Series.Should().NotBeNull();
-            trackedDownload.RemoteEpisode.Series.Id.Should().Be(5);
-            trackedDownload.RemoteEpisode.Episodes.First().Id.Should().Be(4);
-            trackedDownload.RemoteEpisode.ParsedEpisodeInfo.SeasonNumber.Should().Be(1);
-            trackedDownload.RemoteEpisode.MappedSeasonNumber.Should().Be(1);
         }
 
-        [Test]
-        public void should_set_indexer()
+        private DownloadClientItem GivenDownloadItem(string title, string downloadId)
         {
-            var episodeHistory = new EpisodeHistory()
+            return new DownloadClientItem
             {
-                DownloadId = "35238",
-                SourceTitle = "TV Series S01",
-                SeriesId = 5,
-                EpisodeId = 4,
-                EventType = EpisodeHistoryEventType.Grabbed,
-            };
-            episodeHistory.Data.Add("indexer", "MyIndexer (Prowlarr)");
-            Mocker.GetMock<IHistoryService>()
-                .Setup(s => s.FindByDownloadId(It.Is<string>(sr => sr == "35238")))
-                .Returns(new List<EpisodeHistory>()
-                {
-                    episodeHistory
-                });
-
-            var indexerDefinition = new IndexerDefinition
-            {
-                Id = 1,
-                Name = "MyIndexer (Prowlarr)",
-                Settings = new TorrentRssIndexerSettings { MultiLanguages = new List<int> { Language.Original.Id, Language.French.Id } }
-            };
-            Mocker.GetMock<IIndexerFactory>()
-                .Setup(v => v.Get(indexerDefinition.Id))
-                .Returns(indexerDefinition);
-            Mocker.GetMock<IIndexerFactory>()
-                .Setup(v => v.All())
-                .Returns(new List<IndexerDefinition>() { indexerDefinition });
-
-            var remoteEpisode = new RemoteEpisode
-            {
-                Series = new Series() { Id = 5 },
-                Episodes = new List<Episode> { new Episode { Id = 4 } },
-                ParsedEpisodeInfo = new ParsedEpisodeInfo()
-                {
-                    SeriesTitle = "TV Series",
-                    SeasonNumber = 1
-                },
-                MappedSeasonNumber = 1
-            };
-
-            Mocker.GetMock<IParsingService>()
-                .Setup(s => s.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), null))
-                .Returns(remoteEpisode);
-
-            var client = new DownloadClientDefinition()
-            {
-                Id = 1,
-                Protocol = DownloadProtocol.Torrent
-            };
-
-            var item = new DownloadClientItem()
-            {
-                Title = "TV.Series.S01.MULTi.1080p.WEB.H265-RlsGroup",
-                DownloadId = "35238",
+                Title = title,
+                DownloadId = downloadId,
+                TotalSize = 1000,
                 DownloadClientInfo = new DownloadClientItemClientInfo
                 {
-                    Protocol = client.Protocol,
-                    Id = client.Id,
-                    Name = client.Name
+                    Protocol = _client.Protocol,
+                    Id = _client.Id,
+                    Name = _client.Name
                 }
             };
-
-            var trackedDownload = Subject.TrackDownload(client, item);
-
-            trackedDownload.Should().NotBeNull();
-            trackedDownload.RemoteEpisode.Should().NotBeNull();
-            trackedDownload.RemoteEpisode.Release.Should().NotBeNull();
-            trackedDownload.RemoteEpisode.Release.Indexer.Should().Be("MyIndexer (Prowlarr)");
         }
 
-        [Test]
-        public void should_parse_as_special_when_source_title_parsing_fails()
+        private GameHistory GivenGrab(string downloadId, string title, bool matchOverridden = false)
         {
-            var remoteEpisode = new RemoteEpisode
+            var grab = new GameHistory
             {
-                Series = new Series() { Id = 5 },
-                Episodes = new List<Episode> { new Episode { Id = 4 } },
-                ParsedEpisodeInfo = new ParsedEpisodeInfo()
+                GameId = _game.Id,
+                PlatformReleaseId = _platformRelease.Id,
+                DownloadId = downloadId,
+                SourceTitle = title,
+                EventType = GameHistoryEventType.Grabbed,
+                Date = DateTime.UtcNow.AddHours(-1),
+                Quality = new QualityModel(Quality.NoIntro),
+                Data = new Dictionary<string, string>
                 {
-                    SeriesTitle = "TV Series",
-                    SeasonNumber = 0,
-                    EpisodeNumbers = new[] { 1 }
-                },
-                MappedSeasonNumber = 0
+                    { "indexer", "My Indexer" },
+                    { "protocol", "Torrent" },
+                    { "matchOverridden", matchOverridden.ToString() },
+                    { GameHistory.RELEASE_SOURCE, ReleaseSourceType.InteractiveSearch.ToString() }
+                }
             };
 
             Mocker.GetMock<IHistoryService>()
-                .Setup(s => s.FindByDownloadId(It.Is<string>(sr => sr == "35238")))
-                .Returns(new List<EpisodeHistory>()
-                {
-                 new EpisodeHistory()
-                {
-                     DownloadId = "35238",
-                     SourceTitle = "TV Series Special",
-                     SeriesId = 5,
-                     EpisodeId = 4
-                }
-                });
+                  .Setup(s => s.FindGrab(downloadId, It.IsAny<string>()))
+                  .Returns(grab);
 
-            Mocker.GetMock<IParsingService>()
-                  .Setup(s => s.Map(It.Is<ParsedEpisodeInfo>(i => i.SeasonNumber == 0 && i.SeriesTitle == "TV Series"), It.IsAny<int>(), It.IsAny<IEnumerable<int>>()))
-                  .Returns(remoteEpisode);
-
-            Mocker.GetMock<IParsingService>()
-                  .Setup(s => s.ParseSpecialEpisodeTitle(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), null))
-                  .Returns(remoteEpisode.ParsedEpisodeInfo);
-
-            var client = new DownloadClientDefinition()
-            {
-                Id = 1,
-                Protocol = DownloadProtocol.Torrent
-            };
-
-            var item = new DownloadClientItem()
-            {
-                Title = "The torrent release folder",
-                DownloadId = "35238",
-                DownloadClientInfo = new DownloadClientItemClientInfo
-                {
-                    Protocol = client.Protocol,
-                    Id = client.Id,
-                    Name = client.Name
-                }
-            };
-
-            var trackedDownload = Subject.TrackDownload(client, item);
-
-            trackedDownload.Should().NotBeNull();
-            trackedDownload.RemoteEpisode.Should().NotBeNull();
-            trackedDownload.RemoteEpisode.Series.Should().NotBeNull();
-            trackedDownload.RemoteEpisode.Series.Id.Should().Be(5);
-            trackedDownload.RemoteEpisode.Episodes.First().Id.Should().Be(4);
-            trackedDownload.RemoteEpisode.ParsedEpisodeInfo.SeasonNumber.Should().Be(0);
-            trackedDownload.RemoteEpisode.MappedSeasonNumber.Should().Be(0);
+            return grab;
         }
 
         [Test]
-        public void should_unmap_tracked_download_if_episode_deleted()
+        public void should_map_remote_game_from_grab_history()
         {
-            GivenDownloadHistory();
+            GivenGrab("hash1", "Super Mario 64 (USA) [N64]");
 
-            var remoteEpisode = new RemoteEpisode
-                                {
-                                    Series = new Series() { Id = 5 },
-                                    Episodes = new List<Episode> { new Episode { Id = 4 } },
-                                    ParsedEpisodeInfo = new ParsedEpisodeInfo()
-                                                        {
-                                                            SeriesTitle = "TV Series",
-                                                            SeasonNumber = 1,
-                                                            EpisodeNumbers = new[] { 1 }
-                                                        },
-                                    MappedSeasonNumber = 0
-                                };
+            var trackedDownload = Subject.TrackDownload(_client, GivenDownloadItem("some folder name", "hash1"));
 
-            Mocker.GetMock<IParsingService>()
-                  .Setup(s => s.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), null))
-                  .Returns(remoteEpisode);
+            trackedDownload.RemoteGame.Should().NotBeNull();
+            trackedDownload.RemoteGame.Game.Should().Be(_game);
+            trackedDownload.RemoteGame.PlatformRelease.Should().Be(_platformRelease);
+            trackedDownload.RemoteGame.GameRequested.Should().BeTrue();
+            trackedDownload.RemoteGame.MatchOverridden.Should().BeFalse();
+            trackedDownload.RemoteGame.Quality.Quality.Should().Be(Quality.NoIntro);
+            trackedDownload.RemoteGame.Release.Title.Should().Be("Super Mario 64 (USA) [N64]");
+            trackedDownload.RemoteGame.Release.DownloadProtocol.Should().Be(DownloadProtocol.Torrent);
+            trackedDownload.RemoteGame.ReleaseSource.Should().Be(ReleaseSourceType.InteractiveSearch);
+            trackedDownload.Indexer.Should().Be("My Indexer");
+        }
+
+        [Test]
+        public void should_preserve_overridden_match_from_grab_history()
+        {
+            GivenGrab("hash1", "Some Unrecognisable Release", true);
+
+            var trackedDownload = Subject.TrackDownload(_client, GivenDownloadItem("Some Unrecognisable Release", "hash1"));
+
+            trackedDownload.RemoteGame.Should().NotBeNull();
+            trackedDownload.RemoteGame.PlatformRelease.Should().Be(_platformRelease);
+            trackedDownload.RemoteGame.MatchOverridden.Should().BeTrue();
+            trackedDownload.RemoteGame.MatchConfidence.Should().Be(100);
+            trackedDownload.RemoteGame.GameRequested.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_set_indexer_id_from_download_history()
+        {
+            GivenGrab("hash1", "Super Mario 64 (USA) [N64]");
+
+            Mocker.GetMock<IDownloadHistoryService>()
+                  .Setup(s => s.GetLatestGrab("hash1"))
+                  .Returns(new DownloadHistory { IndexerId = 7, DownloadId = "hash1" });
+
+            var trackedDownload = Subject.TrackDownload(_client, GivenDownloadItem("some folder name", "hash1"));
+
+            trackedDownload.RemoteGame.Release.IndexerId.Should().Be(7);
+        }
+
+        [Test]
+        public void should_link_download_without_download_id_by_title()
+        {
+            // Blackhole clients return no id when grabbing, so the grab is stored without one; the watch folder
+            // item gets a synthetic id that no history has, and the history service falls back to the title.
+            var grab = GivenGrab(null, "Super Mario 64 (USA) [N64]");
 
             Mocker.GetMock<IHistoryService>()
-                  .Setup(s => s.FindByDownloadId(It.IsAny<string>()))
-                  .Returns(new List<EpisodeHistory>());
+                  .Setup(s => s.FindGrab("Blackhole_Super Mario 64 (USA) [N64]_123", "Super Mario 64 (USA) [N64]"))
+                  .Returns(grab);
 
-            var client = new DownloadClientDefinition()
-            {
-                Id = 1,
-                Protocol = DownloadProtocol.Torrent
-            };
+            var trackedDownload = Subject.TrackDownload(_client, GivenDownloadItem("Super Mario 64 (USA) [N64]", "Blackhole_Super Mario 64 (USA) [N64]_123"));
 
-            var item = new DownloadClientItem()
-            {
-                Title = "TV Series - S01E01",
-                DownloadId = "12345",
-                DownloadClientInfo = new DownloadClientItemClientInfo
-                                     {
-                                         Id = 1,
-                                         Type = "Blackhole",
-                                         Name = "Blackhole Client",
-                                         Protocol = DownloadProtocol.Torrent
-                                     }
-            };
+            Mocker.GetMock<IHistoryService>()
+                  .Verify(s => s.FindGrab("Blackhole_Super Mario 64 (USA) [N64]_123", "Super Mario 64 (USA) [N64]"), Times.Once());
 
-            Subject.TrackDownload(client, item);
-            Subject.GetTrackedDownloads().Should().HaveCount(1);
+            trackedDownload.RemoteGame.Should().NotBeNull();
+            trackedDownload.RemoteGame.PlatformRelease.Should().Be(_platformRelease);
+            trackedDownload.RemoteGame.GameRequested.Should().BeTrue();
+        }
 
-            Mocker.GetMock<IParsingService>()
-                  .Setup(s => s.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), null))
-                  .Returns(default(RemoteEpisode));
+        [Test]
+        public void should_match_download_without_history_by_title_for_display_only()
+        {
+            var trackedDownload = Subject.TrackDownload(_client, GivenDownloadItem("Super Mario 64 (USA) [N64]", "hash2"));
 
-            Subject.Handle(new EpisodeInfoRefreshedEvent(remoteEpisode.Series, new List<Episode>(), new List<Episode>(), remoteEpisode.Episodes));
+            trackedDownload.RemoteGame.Should().NotBeNull();
+            trackedDownload.RemoteGame.PlatformRelease.Should().Be(_platformRelease);
+            trackedDownload.RemoteGame.Game.Should().Be(_game);
+            trackedDownload.RemoteGame.GameRequested.Should().BeFalse();
+            trackedDownload.RemoteGame.MatchOverridden.Should().BeFalse();
+            trackedDownload.RemoteGame.Match.Should().NotBeNull();
+        }
+
+        [Test]
+        public void should_not_map_download_without_history_that_does_not_match_a_game()
+        {
+            var trackedDownload = Subject.TrackDownload(_client, GivenDownloadItem("Banjo-Kazooie (USA) [N64]", "hash3"));
+
+            trackedDownload.RemoteGame.Should().BeNull();
+        }
+
+        [Test]
+        public void should_set_state_from_download_history()
+        {
+            GivenGrab("hash1", "Super Mario 64 (USA) [N64]");
+
+            Mocker.GetMock<IDownloadHistoryService>()
+                  .Setup(s => s.GetLatestDownloadHistoryItem("hash1"))
+                  .Returns(new DownloadHistory { EventType = DownloadHistoryEventType.DownloadImported, DownloadId = "hash1" });
+
+            var trackedDownload = Subject.TrackDownload(_client, GivenDownloadItem("some folder name", "hash1"));
+
+            trackedDownload.State.Should().Be(TrackedDownloadState.Imported);
+        }
+
+        [Test]
+        public void should_unmap_tracked_download_when_platform_release_deleted()
+        {
+            GivenGrab("hash1", "Super Mario 64 (USA) [N64]");
+
+            Subject.TrackDownload(_client, GivenDownloadItem("some folder name", "hash1"));
+
+            Mocker.GetMock<IHistoryService>()
+                  .Setup(s => s.FindGrab(It.IsAny<string>(), It.IsAny<string>()))
+                  .Returns((GameHistory)null);
+
+            Mocker.GetMock<IPlatformReleaseService>()
+                  .Setup(s => s.GetAll())
+                  .Returns(new List<PlatformRelease>());
+
+            Subject.Handle(new PlatformReleaseDeletedEvent(_platformRelease, false));
 
             var trackedDownloads = Subject.GetTrackedDownloads();
             trackedDownloads.Should().HaveCount(1);
-            trackedDownloads.First().RemoteEpisode.Should().BeNull();
-        }
-
-        [Test]
-        public void should_not_throw_when_processing_deleted_episodes()
-        {
-            GivenDownloadHistory();
-
-            var remoteEpisode = new RemoteEpisode
-            {
-                Series = new Series() { Id = 5 },
-                Episodes = new List<Episode> { new Episode { Id = 4 } },
-                ParsedEpisodeInfo = new ParsedEpisodeInfo()
-                {
-                    SeriesTitle = "TV Series",
-                    SeasonNumber = 1,
-                    EpisodeNumbers = new[] { 1 }
-                },
-                MappedSeasonNumber = 0
-            };
-
-            Mocker.GetMock<IParsingService>()
-                  .Setup(s => s.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), null))
-                  .Returns(default(RemoteEpisode));
-
-            Mocker.GetMock<IHistoryService>()
-                  .Setup(s => s.FindByDownloadId(It.IsAny<string>()))
-                  .Returns(new List<EpisodeHistory>());
-
-            var client = new DownloadClientDefinition()
-            {
-                Id = 1,
-                Protocol = DownloadProtocol.Torrent
-            };
-
-            var item = new DownloadClientItem()
-            {
-                Title = "TV Series - S01E01",
-                DownloadId = "12345",
-                DownloadClientInfo = new DownloadClientItemClientInfo
-                {
-                    Id = 1,
-                    Type = "Blackhole",
-                    Name = "Blackhole Client",
-                    Protocol = DownloadProtocol.Torrent
-                }
-            };
-
-            Subject.TrackDownload(client, item);
-            Subject.GetTrackedDownloads().Should().HaveCount(1);
-
-            Mocker.GetMock<IParsingService>()
-                  .Setup(s => s.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), null))
-                  .Returns(default(RemoteEpisode));
-
-            Subject.Handle(new EpisodeInfoRefreshedEvent(remoteEpisode.Series, new List<Episode>(), new List<Episode>(), remoteEpisode.Episodes));
-
-            var trackedDownloads = Subject.GetTrackedDownloads();
-            trackedDownloads.Should().HaveCount(1);
-            trackedDownloads.First().RemoteEpisode.Should().BeNull();
-        }
-
-        [Test]
-        public void should_not_throw_when_processing_deleted_series()
-        {
-            GivenDownloadHistory();
-
-            var remoteEpisode = new RemoteEpisode
-            {
-                Series = new Series() { Id = 5 },
-                Episodes = new List<Episode> { new Episode { Id = 4 } },
-                ParsedEpisodeInfo = new ParsedEpisodeInfo()
-                {
-                    SeriesTitle = "TV Series",
-                    SeasonNumber = 1,
-                    EpisodeNumbers = new[] { 1 }
-                },
-                MappedSeasonNumber = 0
-            };
-
-            Mocker.GetMock<IParsingService>()
-                  .Setup(s => s.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), null))
-                  .Returns(default(RemoteEpisode));
-
-            Mocker.GetMock<IHistoryService>()
-                  .Setup(s => s.FindByDownloadId(It.IsAny<string>()))
-                  .Returns(new List<EpisodeHistory>());
-
-            var client = new DownloadClientDefinition()
-            {
-                Id = 1,
-                Protocol = DownloadProtocol.Torrent
-            };
-
-            var item = new DownloadClientItem()
-            {
-                Title = "TV Series - S01E01",
-                DownloadId = "12345",
-                DownloadClientInfo = new DownloadClientItemClientInfo
-                {
-                    Id = 1,
-                    Type = "Blackhole",
-                    Name = "Blackhole Client",
-                    Protocol = DownloadProtocol.Torrent
-                }
-            };
-
-            Subject.TrackDownload(client, item);
-            Subject.GetTrackedDownloads().Should().HaveCount(1);
-
-            Mocker.GetMock<IParsingService>()
-                  .Setup(s => s.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), null))
-                  .Returns(default(RemoteEpisode));
-
-            Subject.Handle(new SeriesDeletedEvent(new List<Series> { remoteEpisode.Series }, true, true));
-
-            var trackedDownloads = Subject.GetTrackedDownloads();
-            trackedDownloads.Should().HaveCount(1);
-            trackedDownloads.First().RemoteEpisode.Should().BeNull();
+            trackedDownloads.First().RemoteGame.Should().BeNull();
         }
     }
 }

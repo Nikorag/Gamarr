@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.CustomFormats;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.History;
 using NzbDrone.Core.Parser.Model;
 
@@ -11,18 +14,21 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
     public class HistorySpecification : IDownloadDecisionEngineSpecification
     {
         private readonly IHistoryService _historyService;
+        private readonly IGameReleaseParser _releaseParser;
         private readonly UpgradableSpecification _upgradableSpecification;
         private readonly ICustomFormatCalculationService _formatService;
         private readonly IConfigService _configService;
         private readonly Logger _logger;
 
         public HistorySpecification(IHistoryService historyService,
+                                    IGameReleaseParser releaseParser,
                                     UpgradableSpecification upgradableSpecification,
                                     ICustomFormatCalculationService formatService,
                                     IConfigService configService,
                                     Logger logger)
         {
             _historyService = historyService;
+            _releaseParser = releaseParser;
             _upgradableSpecification = upgradableSpecification;
             _formatService = formatService;
             _configService = configService;
@@ -32,7 +38,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
         public SpecificationPriority Priority => SpecificationPriority.Database;
         public RejectionType Type => RejectionType.Permanent;
 
-        public virtual DownloadSpecDecision IsSatisfiedBy(RemoteEpisode subject, ReleaseDecisionInformation information)
+        public virtual DownloadSpecDecision IsSatisfiedBy(RemoteGame subject, ReleaseDecisionInformation information)
         {
             if (information.SearchCriteria != null)
             {
@@ -41,16 +47,13 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
             }
 
             var cdhEnabled = _configService.EnableCompletedDownloadHandling;
-            var qualityProfile = subject.Series.QualityProfile.Value;
+            var qualityProfile = subject.PlatformRelease.QualityProfile.Value;
 
             _logger.Debug("Performing history status check on report");
 
-            foreach (var episode in subject.Episodes)
+            foreach (var mostRecent in MostRecentInSlot(subject))
             {
-                _logger.Debug("Checking current status of episode [{0}] in history", episode.Id);
-                var mostRecent = _historyService.MostRecentForEpisode(episode.Id);
-
-                if (mostRecent != null && mostRecent.EventType == EpisodeHistoryEventType.Grabbed)
+                if (mostRecent != null && mostRecent.EventType == GameHistoryEventType.Grabbed)
                 {
                     var recent = mostRecent.Date.After(DateTime.UtcNow.AddHours(-12));
 
@@ -59,21 +62,19 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
                         continue;
                     }
 
-                    var customFormats = _formatService.ParseCustomFormat(mostRecent, subject.Series);
+                    var customFormats = _formatService.ParseCustomFormat(mostRecent);
 
-                    // The series will be the same as the one in history since it's the same episode.
-                    // Instead of fetching the series from the DB reuse the known series.
                     var cutoffUnmet = _upgradableSpecification.CutoffNotMet(
-                        subject.Series.QualityProfile,
+                        subject.PlatformRelease.QualityProfile,
                         mostRecent.Quality,
                         customFormats,
-                        subject.ParsedEpisodeInfo.Quality);
+                        subject.Quality);
 
                     var upgradeableRejectReason = _upgradableSpecification.IsUpgradable(
-                        subject.Series.QualityProfile,
+                        subject.PlatformRelease.QualityProfile,
                         mostRecent.Quality,
                         customFormats,
-                        subject.ParsedEpisodeInfo.Quality,
+                        subject.Quality,
                         subject.CustomFormats);
 
                     if (!cutoffUnmet)
@@ -118,6 +119,20 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
             }
 
             return DownloadSpecDecision.Accept();
+        }
+
+        // The latest history event for the platform release that concerns the same copy (variant slot) as this release.
+        private IEnumerable<GameHistory> MostRecentInSlot(RemoteGame subject)
+        {
+            var slot = GameVariants.SlotFor(subject.PlatformRelease, subject.ParsedRelease);
+            var history = _historyService.FindByPlatformReleaseId(subject.PlatformRelease.Id);
+
+            var mostRecent = history.FirstOrDefault(h => GameVariants.SlotFor(subject.PlatformRelease, _releaseParser.Parse(h.SourceTitle)) == slot);
+
+            if (mostRecent != null)
+            {
+                yield return mostRecent;
+            }
         }
     }
 }

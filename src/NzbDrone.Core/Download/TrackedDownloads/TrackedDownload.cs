@@ -11,7 +11,7 @@ namespace NzbDrone.Core.Download.TrackedDownloads
         public DownloadClientItem ImportItem { get; set; }
         public TrackedDownloadState State { get; set; }
         public TrackedDownloadStatus Status { get; private set; }
-        public RemoteEpisode RemoteEpisode { get; set; }
+        public RemoteGame RemoteGame { get; set; }
         public TrackedDownloadStatusMessage[] StatusMessages { get; private set; }
         public DownloadProtocol Protocol { get; set; }
         public string Indexer { get; set; }
@@ -34,6 +34,12 @@ namespace NzbDrone.Core.Download.TrackedDownloads
         {
             Status = TrackedDownloadStatus.Warning;
             StatusMessages = statusMessages;
+        }
+
+        public void ClearWarnings()
+        {
+            Status = TrackedDownloadStatus.Ok;
+            StatusMessages = Array.Empty<TrackedDownloadStatusMessage>();
         }
 
         public void Fail()

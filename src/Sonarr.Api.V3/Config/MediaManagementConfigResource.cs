@@ -1,6 +1,5 @@
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.MediaFiles;
-using NzbDrone.Core.MediaFiles.EpisodeImport;
 using NzbDrone.Core.Qualities;
 using Sonarr.Http.REST;
 
@@ -21,7 +20,6 @@ namespace Sonarr.Api.V3.Config
         public string ChmodFolder { get; set; }
         public string ChownGroup { get; set; }
 
-        public EpisodeTitleRequiredType EpisodeTitleRequired { get; set; }
         public bool SkipFreeSpaceCheckWhenImporting { get; set; }
         public int MinimumFreeSpaceWhenImporting { get; set; }
         public bool CopyUsingHardlinks { get; set; }
@@ -51,7 +49,6 @@ namespace Sonarr.Api.V3.Config
                 ChmodFolder = model.ChmodFolder,
                 ChownGroup = model.ChownGroup,
 
-                EpisodeTitleRequired = model.EpisodeTitleRequired,
                 SkipFreeSpaceCheckWhenImporting = model.SkipFreeSpaceCheckWhenImporting,
                 MinimumFreeSpaceWhenImporting = model.MinimumFreeSpaceWhenImporting,
                 CopyUsingHardlinks = model.CopyUsingHardlinks,

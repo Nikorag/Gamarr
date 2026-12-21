@@ -33,42 +33,21 @@ namespace NzbDrone.Core.Notifications.Email
         {
             var body = $"{grabMessage.Message} sent to queue.";
 
-            SendEmail(Settings, EPISODE_GRABBED_TITLE_BRANDED, body);
+            SendEmail(Settings, GAME_GRABBED_TITLE_BRANDED, body);
         }
 
-        public override void OnDownload(DownloadMessage message)
-        {
-            var body = $"{message.Message} Downloaded and sorted.";
-
-            SendEmail(Settings, EPISODE_DOWNLOADED_TITLE_BRANDED, body);
-        }
-
-        public override void OnImportComplete(ImportCompleteMessage message)
-        {
-            var body = $"All expected episode files in {message.Message} downloaded and sorted.";
-
-            SendEmail(Settings, IMPORT_COMPLETE_TITLE, body);
-        }
-
-        public override void OnEpisodeFileDelete(EpisodeDeleteMessage deleteMessage)
-        {
-            var body = $"{deleteMessage.Message} deleted.";
-
-            SendEmail(Settings, EPISODE_DELETED_TITLE_BRANDED, body);
-        }
-
-        public override void OnSeriesAdd(SeriesAddMessage message)
+        public override void OnGameAdd(GameAddMessage message)
         {
             var body = $"{message.Message}";
 
-            SendEmail(Settings, SERIES_ADDED_TITLE_BRANDED, body);
+            SendEmail(Settings, GAME_ADDED_TITLE_BRANDED, body);
         }
 
-        public override void OnSeriesDelete(SeriesDeleteMessage deleteMessage)
+        public override void OnGameDelete(GameDeleteMessage deleteMessage)
         {
             var body = $"{deleteMessage.Message}";
 
-            SendEmail(Settings, SERIES_DELETED_TITLE_BRANDED, body);
+            SendEmail(Settings, GAME_DELETED_TITLE_BRANDED, body);
         }
 
         public override void OnHealthIssue(HealthCheck.HealthCheck message)

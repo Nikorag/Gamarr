@@ -4,25 +4,24 @@ using System.Linq;
 using System.Text;
 using FluentValidation.Results;
 using NLog;
-using NzbDrone.Common.Extensions;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Localization;
 using NzbDrone.Core.MediaCover;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.Notifications.Gotify
 {
     public class Gotify : NotificationBase<GotifySettings>
     {
-        private const string SonarrImageUrl = "https://raw.githubusercontent.com/Sonarr/Sonarr/develop/Logo/128.png";
-
         private readonly IGotifyProxy _proxy;
         private readonly ILocalizationService _localizationService;
+        private readonly INotificationMetadataLinkGenerator _linkGenerator;
         private readonly Logger _logger;
 
-        public Gotify(IGotifyProxy proxy, ILocalizationService localizationService, Logger logger)
+        public Gotify(IGotifyProxy proxy, ILocalizationService localizationService, INotificationMetadataLinkGenerator linkGenerator, Logger logger)
         {
             _proxy = proxy;
             _localizationService = localizationService;
+            _linkGenerator = linkGenerator;
             _logger = logger;
         }
 
@@ -31,32 +30,17 @@ namespace NzbDrone.Core.Notifications.Gotify
 
         public override void OnGrab(GrabMessage message)
         {
-            SendNotification(EPISODE_GRABBED_TITLE, message.Message, message.Series);
+            SendNotification(GAME_GRABBED_TITLE, message.Message, message.Game);
         }
 
-        public override void OnDownload(DownloadMessage message)
+        public override void OnGameAdd(GameAddMessage message)
         {
-            SendNotification(EPISODE_DOWNLOADED_TITLE, message.Message, message.Series);
+            SendNotification(GAME_ADDED_TITLE, message.Message, message.Game);
         }
 
-        public override void OnImportComplete(ImportCompleteMessage message)
+        public override void OnGameDelete(GameDeleteMessage message)
         {
-            SendNotification(IMPORT_COMPLETE_TITLE, message.Message, message.Series);
-        }
-
-        public override void OnEpisodeFileDelete(EpisodeDeleteMessage message)
-        {
-            SendNotification(EPISODE_DELETED_TITLE, message.Message, message.Series);
-        }
-
-        public override void OnSeriesAdd(SeriesAddMessage message)
-        {
-            SendNotification(SERIES_ADDED_TITLE, message.Message, message.Series);
-        }
-
-        public override void OnSeriesDelete(SeriesDeleteMessage message)
-        {
-            SendNotification(SERIES_DELETED_TITLE, message.Message, message.Series);
+            SendNotification(GAME_DELETED_TITLE, message.Message, message.Game);
         }
 
         public override void OnHealthIssue(HealthCheck.HealthCheck healthCheck)
@@ -76,7 +60,7 @@ namespace NzbDrone.Core.Notifications.Gotify
 
         public override void OnManualInteractionRequired(ManualInteractionRequiredMessage message)
         {
-            SendNotification(MANUAL_INTERACTION_REQUIRED_TITLE, message.Message, message.Series);
+            SendNotification(MANUAL_INTERACTION_REQUIRED_TITLE, message.Message, message.Game);
         }
 
         public override ValidationResult Test()
@@ -89,30 +73,13 @@ namespace NzbDrone.Core.Notifications.Gotify
                 const string title = "Test Notification";
 
                 var sb = new StringBuilder();
-                sb.AppendLine("This is a test message from Sonarr");
+                sb.AppendLine("This is a test message from Gamarr");
 
                 var payload = new GotifyMessage
                 {
                     Title = title,
                     Priority = Settings.Priority
                 };
-
-                if (Settings.IncludeSeriesPoster)
-                {
-                    isMarkdown = true;
-
-                    sb.AppendLine($"\r![]({SonarrImageUrl})");
-                    payload.SetImage(SonarrImageUrl);
-                }
-
-                if (Settings.MetadataLinks.Any())
-                {
-                    isMarkdown = true;
-
-                    sb.AppendLine("");
-                    sb.AppendLine("[Sonarr.tv](https://sonarr.tv)");
-                    payload.SetClickUrl("https://sonarr.tv");
-                }
 
                 payload.Message = sb.ToString();
                 payload.SetContentType(isMarkdown);
@@ -128,7 +95,7 @@ namespace NzbDrone.Core.Notifications.Gotify
             return new ValidationResult(failures);
         }
 
-        private void SendNotification(string title, string message, Series series)
+        private void SendNotification(string title, string message, Game game)
         {
             var isMarkdown = false;
             var sb = new StringBuilder();
@@ -141,11 +108,11 @@ namespace NzbDrone.Core.Notifications.Gotify
                 Priority = Settings.Priority
             };
 
-            if (series != null)
+            if (game != null)
             {
                 if (Settings.IncludeSeriesPoster)
                 {
-                    var poster = series.Images.FirstOrDefault(x => x.CoverType == MediaCoverTypes.Poster)?.RemoteUrl;
+                    var poster = game.Images.FirstOrDefault(x => x.CoverType == MediaCoverTypes.Poster)?.RemoteUrl;
 
                     if (poster != null)
                     {
@@ -155,46 +122,20 @@ namespace NzbDrone.Core.Notifications.Gotify
                     }
                 }
 
-                if (Settings.MetadataLinks.Any())
+                var links = _linkGenerator.GenerateLinks(game, Settings.MetadataLinks);
+
+                if (links.Any())
                 {
                     isMarkdown = true;
                     sb.AppendLine("");
 
-                    foreach (var link in Settings.MetadataLinks)
+                    foreach (var link in links)
                     {
-                        var linkType = (MetadataLinkType)link;
-                        var linkText = "";
-                        var linkUrl = "";
+                        sb.AppendLine($"[{link.Label}]({link.Link})");
 
-                        if (linkType == MetadataLinkType.Imdb && series.ImdbId.IsNotNullOrWhiteSpace())
+                        if ((int?)link.Type == Settings.PreferredMetadataLink)
                         {
-                            linkText = "IMDb";
-                            linkUrl = $"https://www.imdb.com/title/{series.ImdbId}";
-                        }
-
-                        if (linkType == MetadataLinkType.Tvdb && series.TvdbId > 0)
-                        {
-                            linkText = "TVDb";
-                            linkUrl = $"http://www.thetvdb.com/?tab=series&id={series.TvdbId}";
-                        }
-
-                        if (linkType == MetadataLinkType.Trakt && series.TvdbId > 0)
-                        {
-                            linkText = "Trakt";
-                            linkUrl = $"http://trakt.tv/search/tvdb/{series.TvdbId}?id_type=show";
-                        }
-
-                        if (linkType == MetadataLinkType.Tvmaze && series.TvMazeId > 0)
-                        {
-                            linkText = "TVMaze";
-                            linkUrl = $"http://www.tvmaze.com/shows/{series.TvMazeId}/_";
-                        }
-
-                        sb.AppendLine($"[{linkText}]({linkUrl})");
-
-                        if (link == Settings.PreferredMetadataLink)
-                        {
-                            payload.SetClickUrl(linkUrl);
+                            payload.SetClickUrl(link.Link);
                         }
                     }
                 }

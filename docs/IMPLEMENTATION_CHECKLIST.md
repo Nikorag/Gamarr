@@ -42,7 +42,7 @@ Gamarr is built from Sonarr (GPL-3.0); upstream copyright and licence notices ar
       games need a choice; import adds the game and records its files; deleting a release never recycles a shared
       platform folder
 - [x] Series/season/episode UI routes, sidebar entries and settings links removed
-- [ ] V3 series/episode API controllers and the TV backend (parser, decision engine, episode import) go in 1C,
+- [x] V3 series/episode API controllers and the TV backend (parser, decision engine, episode import) removed in 1C-2,
       where the game release pipeline replaces them
 
 Notes:
@@ -66,12 +66,40 @@ Notes:
 - [x] Quality profiles in use by platform releases cannot be deleted
 
 ## Phase 1C-2: Release acquisition
-- [ ] RemoteGame through indexers, decision engine, download clients, queue, history, blocklist, pending releases
-- [ ] Search query generation; Newznab/Torznab game categories (platform from category); Prowlarr
-- [ ] Decision specifications: match confidence, quality and custom format score, preferred regions and languages,
-      variant monitoring, upgrades, size, blocklist, already queued
-- [ ] Download client category "gamarr"; RSS sync, scheduled and manual search, interactive search
-- [ ] Remove TV acquisition code, TV qualities and the V3 series/episode APIs; profile and quality UI wording for games
+- [x] RemoteGame through indexers, decision engine, download clients, queue, history, blocklist, pending releases;
+      migration 220 recreates History, Blocklist, PendingReleases and DownloadHistory keyed by game and platform
+      release and drops the TV tables
+- [x] Search query generation from configurable templates ({Title}, {Platform}, {PlatformShort}, {Region}, {Year};
+      unknown tokens rejected); Newznab/Torznab categories per platform (platforms.json), platform inferred from a
+      release's category
+- [x] Decision specifications: match confidence (configurable threshold, default 80%, never below 50%), quality and
+      custom format score, preferred regions (ranking, and "unwanted region" once a copy is held), variant monitoring,
+      upgrades, size, blocklist, already queued, delay profiles, release profiles
+- [x] Ambiguous or low-confidence matches are never grabbed automatically; interactive search can grab them only by
+      overriding the match onto the platform release being searched (recorded in history as a manual match)
+- [x] Download client category "gamarr" by default; downloads Gamarr did not grab are shown (optionally) but never
+      imported, removed or blocklisted automatically; blackhole downloads (no download id) are linked to their grab by title
+- [x] RSS sync, scheduled search (configurable interval, default 24h), automatic search per platform release or
+      monitored releases of a game, Wanted (missing / cutoff unmet) with search all, interactive search
+- [x] /api/v1: release (search, grab, push), queue (+ details, status, actions), history (+ mark failed), blocklist,
+      wanted, parse; V3 TV controllers removed
+- [x] Frontend: queue, history, blocklist and their details for games; interactive search with match confidence,
+      ambiguity, rejections and manual override; Wanted pages; indexer options (threshold, templates, interval);
+      game notification triggers; Test Parsing for game releases; tags show games and platform releases
+- [x] Notifications: on grab, game added, game deleted, health, update, manual interaction (Discord, Slack, Telegram,
+      Gotify, Pushcut, Notifiarr, Webhook, custom script with Gamarr_* variables)
+- [x] TV UI and state removed from reachable code: series, episodes, calendar, import lists, metadata (Kodi etc.),
+      auto tagging, episode naming, interactive import (game import UI comes with 1D)
+- [ ] Prowlarr: indexers can be added from Prowlarr as individual Torznab/Newznab feeds. Prowlarr's application sync
+      has no Gamarr app type, so automatic sync is not available
+- [ ] Remaining TV Redux slices that nothing dispatches (Store/Actions series, episode, calendar...) to delete with
+      the 1E UI work
+- [ ] Help links still point at the Sonarr wiki (17 places) until Gamarr's own docs exist (1E)
+
+Notes:
+- Downloads that complete are left in the queue as "import pending": importing them is 1D.
+- Verified against a stub Torznab indexer serving fixture titles (no ROM content) and a blackhole client; no real
+  indexer or download client has been exercised.
 
 ## Phase 1D: Import and organisation
 - [ ] Safe archive inspection and extraction

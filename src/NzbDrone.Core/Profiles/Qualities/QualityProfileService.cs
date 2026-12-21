@@ -5,11 +5,9 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.CustomFormats.Events;
 using NzbDrone.Core.Games;
-using NzbDrone.Core.ImportLists;
 using NzbDrone.Core.Lifecycle;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Qualities;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.Profiles.Qualities
 {
@@ -34,24 +32,18 @@ namespace NzbDrone.Core.Profiles.Qualities
         private static readonly HashSet<string> SonarrDefaultProfileNames = new() { "Any", "SD", "HD-720p", "HD-1080p", "Ultra-HD", "HD - 720p/1080p" };
 
         private readonly IQualityProfileRepository _qualityProfileRepository;
-        private readonly IImportListFactory _importListFactory;
         private readonly ICustomFormatService _formatService;
-        private readonly ISeriesService _seriesService;
         private readonly IPlatformReleaseService _platformReleaseService;
         private readonly Logger _logger;
 
         public QualityProfileService(IQualityProfileRepository qualityProfileRepository,
-                                     IImportListFactory importListFactory,
                                      ICustomFormatService formatService,
-                                     ISeriesService seriesService,
                                      IPlatformReleaseService platformReleaseService,
                                      Logger logger)
         {
             _platformReleaseService = platformReleaseService;
             _qualityProfileRepository = qualityProfileRepository;
-            _importListFactory = importListFactory;
             _formatService = formatService;
-            _seriesService = seriesService;
             _logger = logger;
         }
 
@@ -67,9 +59,7 @@ namespace NzbDrone.Core.Profiles.Qualities
 
         public void Delete(int id)
         {
-            if (_seriesService.GetAllSeries().Any(c => c.QualityProfileId == id) ||
-                _platformReleaseService.GetAll().Any(r => r.QualityProfileId == id) ||
-                _importListFactory.All().Any(c => c.QualityProfileId == id))
+            if (_platformReleaseService.GetAll().Any(r => r.QualityProfileId == id))
             {
                 var profile = _qualityProfileRepository.Get(id);
                 throw new QualityProfileInUseException(profile.Name);
@@ -114,9 +104,7 @@ namespace NzbDrone.Core.Profiles.Qualities
             // Profiles from before ROM qualities existed allow nothing a game release can be. Sonarr's own TV
             // defaults that nothing uses are removed; the rest get the Retro Standard qualities, keeping their id
             // so the releases using them keep working.
-            var inUse = _platformReleaseService.GetAll().Select(r => r.QualityProfileId)
-                                               .Concat(_importListFactory.All().Select(l => l.QualityProfileId))
-                                               .ToHashSet();
+            var inUse = _platformReleaseService.GetAll().Select(r => r.QualityProfileId).ToHashSet();
 
             foreach (var legacy in All())
             {

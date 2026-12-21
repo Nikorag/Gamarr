@@ -19,11 +19,11 @@ function getHeaderTitle(eventType: HistoryEventType) {
     case 'downloadFailed':
       return translate('DownloadFailed');
     case 'downloadFolderImported':
-      return translate('EpisodeImported');
-    case 'episodeFileDeleted':
-      return translate('EpisodeFileDeleted');
-    case 'episodeFileRenamed':
-      return translate('EpisodeFileRenamed');
+      return translate('GameImported');
+    case 'gameFileDeleted':
+      return translate('GameFileDeleted');
+    case 'gameFileRenamed':
+      return translate('GameFileRenamed');
     case 'downloadIgnored':
       return translate('DownloadIgnored');
     default:

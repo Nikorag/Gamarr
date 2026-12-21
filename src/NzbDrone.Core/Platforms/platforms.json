@@ -285,6 +285,7 @@
     },
     "emuDeckFolder": "nds",
     "romMSlug": "nds",
+    "newznabCategories": [1010],
     "fileExtensions": [
       ".nds",
       ".dsi"
@@ -342,6 +343,7 @@
     },
     "emuDeckFolder": "n3ds",
     "romMSlug": "3ds",
+    "newznabCategories": [1110],
     "fileExtensions": [
       ".3ds",
       ".cci",
@@ -424,6 +426,7 @@
     },
     "emuDeckFolder": "wii",
     "romMSlug": "wii",
+    "newznabCategories": [1030],
     "fileExtensions": [
       ".rvz",
       ".wbfs",
@@ -463,6 +466,7 @@
     },
     "emuDeckFolder": "wiiu",
     "romMSlug": "wiiu",
+    "newznabCategories": [1130],
     "fileExtensions": [
       ".wua",
       ".wud",
@@ -657,6 +661,7 @@
     },
     "emuDeckFolder": "ps3",
     "romMSlug": "ps3",
+    "newznabCategories": [1080],
     "fileExtensions": [
       ".iso",
       ".pkg",
@@ -699,6 +704,7 @@
     },
     "emuDeckFolder": "psp",
     "romMSlug": "psp",
+    "newznabCategories": [1020],
     "fileExtensions": [
       ".iso",
       ".cso",
@@ -738,6 +744,7 @@
     },
     "emuDeckFolder": "psvita",
     "romMSlug": "psvita",
+    "newznabCategories": [1120],
     "fileExtensions": [
       ".vpk",
       ".psvita"

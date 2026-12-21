@@ -2,141 +2,126 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Core.Datastore;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Qualities;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.History
 {
-    public interface IHistoryRepository : IBasicRepository<EpisodeHistory>
+    public interface IHistoryRepository : IBasicRepository<GameHistory>
     {
-        EpisodeHistory MostRecentForEpisode(int episodeId);
-        List<EpisodeHistory> FindByEpisodeId(int episodeId);
-        EpisodeHistory MostRecentForDownloadId(string downloadId);
-        List<EpisodeHistory> FindByDownloadId(string downloadId);
-        List<EpisodeHistory> GetBySeries(int seriesId, EpisodeHistoryEventType? eventType);
-        List<EpisodeHistory> GetBySeason(int seriesId, int seasonNumber, EpisodeHistoryEventType? eventType);
-        List<EpisodeHistory> FindDownloadHistory(int idSeriesId, QualityModel quality);
-        void DeleteForSeries(List<int> seriesIds);
-        List<EpisodeHistory> Since(DateTime date, EpisodeHistoryEventType? eventType);
-        PagingSpec<EpisodeHistory> GetPaged(PagingSpec<EpisodeHistory> pagingSpec, int[] languages, int[] qualities);
+        GameHistory MostRecentForPlatformRelease(int platformReleaseId);
+        List<GameHistory> FindByPlatformReleaseId(int platformReleaseId);
+        GameHistory MostRecentForDownloadId(string downloadId);
+        List<GameHistory> FindByDownloadId(string downloadId);
+        List<GameHistory> FindGrabsWithoutDownloadId(string sourceTitle, DateTime since);
+        List<GameHistory> GetByGame(int gameId, GameHistoryEventType? eventType);
+        List<GameHistory> FindDownloadHistory(int platformReleaseId, QualityModel quality);
+        void DeleteForGames(List<int> gameIds);
+        void DeleteForPlatformReleases(List<int> platformReleaseIds);
+        List<GameHistory> Since(DateTime date, GameHistoryEventType? eventType);
+        PagingSpec<GameHistory> GetPaged(PagingSpec<GameHistory> pagingSpec, int[] languages, int[] qualities);
     }
 
-    public class HistoryRepository : BasicRepository<EpisodeHistory>, IHistoryRepository
+    public class HistoryRepository : BasicRepository<GameHistory>, IHistoryRepository
     {
         public HistoryRepository(IMainDatabase database, IEventAggregator eventAggregator)
             : base(database, eventAggregator)
         {
         }
 
-        public EpisodeHistory MostRecentForEpisode(int episodeId)
+        private static string Table => TableMapping.Mapper.TableNameMapping(typeof(GameHistory));
+
+        public GameHistory MostRecentForPlatformRelease(int platformReleaseId)
         {
-            return Query(h => h.EpisodeId == episodeId).MaxBy(h => h.Date);
+            return Query(h => h.PlatformReleaseId == platformReleaseId).MaxBy(h => h.Date);
         }
 
-        public List<EpisodeHistory> FindByEpisodeId(int episodeId)
+        public List<GameHistory> FindByPlatformReleaseId(int platformReleaseId)
         {
-            return Query(h => h.EpisodeId == episodeId)
-                        .OrderByDescending(h => h.Date)
-                        .ToList();
+            return Query(h => h.PlatformReleaseId == platformReleaseId).OrderByDescending(h => h.Date).ToList();
         }
 
-        public EpisodeHistory MostRecentForDownloadId(string downloadId)
+        public GameHistory MostRecentForDownloadId(string downloadId)
         {
             return Query(h => h.DownloadId == downloadId).MaxBy(h => h.Date);
         }
 
-        public List<EpisodeHistory> FindByDownloadId(string downloadId)
+        public List<GameHistory> FindByDownloadId(string downloadId)
         {
             return Query(h => h.DownloadId == downloadId);
         }
 
-        public List<EpisodeHistory> GetBySeries(int seriesId, EpisodeHistoryEventType? eventType)
+        public List<GameHistory> FindGrabsWithoutDownloadId(string sourceTitle, DateTime since)
         {
-            var builder = Builder().Join<EpisodeHistory, Series>((h, a) => h.SeriesId == a.Id)
-                                   .Join<EpisodeHistory, Episode>((h, a) => h.EpisodeId == a.Id)
-                                   .Where<EpisodeHistory>(h => h.SeriesId == seriesId);
+            return Query(h => h.EventType == GameHistoryEventType.Grabbed && h.DownloadId == null && h.SourceTitle == sourceTitle && h.Date >= since);
+        }
+
+        public List<GameHistory> GetByGame(int gameId, GameHistoryEventType? eventType)
+        {
+            var builder = JoinedBuilder().Where<GameHistory>(h => h.GameId == gameId);
 
             if (eventType.HasValue)
             {
-                builder.Where<EpisodeHistory>(h => h.EventType == eventType);
+                builder.Where<GameHistory>(h => h.EventType == eventType);
             }
 
-            return Query(builder).OrderByDescending(h => h.Date).ToList();
+            return PagedQuery(builder).OrderByDescending(h => h.Date).ToList();
         }
 
-        public List<EpisodeHistory> GetBySeason(int seriesId, int seasonNumber, EpisodeHistoryEventType? eventType)
-        {
-            var builder = Builder()
-                .Join<EpisodeHistory, Episode>((h, a) => h.EpisodeId == a.Id)
-                .Join<EpisodeHistory, Series>((h, a) => h.SeriesId == a.Id)
-                .Where<EpisodeHistory>(h => h.SeriesId == seriesId && h.Episode.SeasonNumber == seasonNumber);
-
-            if (eventType.HasValue)
-            {
-                builder.Where<EpisodeHistory>(h => h.EventType == eventType);
-            }
-
-            return _database.QueryJoined<EpisodeHistory, Episode>(
-                builder,
-                (history, episode) =>
-                {
-                    history.Episode = episode;
-                    return history;
-                }).OrderByDescending(h => h.Date).ToList();
-        }
-
-        public List<EpisodeHistory> FindDownloadHistory(int idSeriesId, QualityModel quality)
+        public List<GameHistory> FindDownloadHistory(int platformReleaseId, QualityModel quality)
         {
             return Query(h =>
-                 h.SeriesId == idSeriesId &&
-                 h.Quality == quality &&
-                 (h.EventType == EpisodeHistoryEventType.Grabbed ||
-                 h.EventType == EpisodeHistoryEventType.DownloadFailed ||
-                 h.EventType == EpisodeHistoryEventType.DownloadFolderImported))
-                 .ToList();
+                h.PlatformReleaseId == platformReleaseId &&
+                h.Quality == quality &&
+                (h.EventType == GameHistoryEventType.Grabbed ||
+                 h.EventType == GameHistoryEventType.DownloadFailed ||
+                 h.EventType == GameHistoryEventType.DownloadFolderImported))
+                .ToList();
         }
 
-        public void DeleteForSeries(List<int> seriesIds)
+        public void DeleteForGames(List<int> gameIds)
         {
-            Delete(c => seriesIds.Contains(c.SeriesId));
+            Delete(c => gameIds.Contains(c.GameId));
         }
 
-        public List<EpisodeHistory> Since(DateTime date, EpisodeHistoryEventType? eventType)
+        public void DeleteForPlatformReleases(List<int> platformReleaseIds)
         {
-            var builder = Builder()
-                .Join<EpisodeHistory, Series>((h, a) => h.SeriesId == a.Id)
-                .Join<EpisodeHistory, Episode>((h, a) => h.EpisodeId == a.Id)
-                .Where<EpisodeHistory>(x => x.Date >= date);
+            Delete(c => platformReleaseIds.Contains(c.PlatformReleaseId));
+        }
+
+        public List<GameHistory> Since(DateTime date, GameHistoryEventType? eventType)
+        {
+            var builder = JoinedBuilder().Where<GameHistory>(x => x.Date >= date);
 
             if (eventType.HasValue)
             {
-                builder.Where<EpisodeHistory>(h => h.EventType == eventType);
+                builder.Where<GameHistory>(h => h.EventType == eventType);
             }
 
-            return _database.QueryJoined<EpisodeHistory, Series, Episode>(builder, (history, series, episode) =>
-            {
-                history.Series = series;
-                history.Episode = episode;
-                return history;
-            }).OrderBy(h => h.Date).ToList();
+            return PagedQuery(builder).OrderBy(h => h.Date).ToList();
         }
 
-        public PagingSpec<EpisodeHistory> GetPaged(PagingSpec<EpisodeHistory> pagingSpec, int[] languages, int[] qualities)
+        public PagingSpec<GameHistory> GetPaged(PagingSpec<GameHistory> pagingSpec, int[] languages, int[] qualities)
         {
             pagingSpec.Records = GetPagedRecords(PagedBuilder(languages, qualities), pagingSpec, PagedQuery);
 
-            var countTemplate = $"SELECT COUNT(*) FROM (SELECT /**select**/ FROM \"{TableMapping.Mapper.TableNameMapping(typeof(EpisodeHistory))}\" /**join**/ /**innerjoin**/ /**leftjoin**/ /**where**/ /**groupby**/ /**having**/) AS \"Inner\"";
-            pagingSpec.TotalRecords = GetPagedRecordCount(PagedBuilder(languages, qualities).Select(typeof(EpisodeHistory)), pagingSpec, countTemplate);
+            var countTemplate = $"SELECT COUNT(*) FROM (SELECT /**select**/ FROM \"{Table}\" /**join**/ /**innerjoin**/ /**leftjoin**/ /**where**/ /**groupby**/ /**having**/) AS \"Inner\"";
+            pagingSpec.TotalRecords = GetPagedRecordCount(PagedBuilder(languages, qualities).Select(typeof(GameHistory)), pagingSpec, countTemplate);
 
             return pagingSpec;
         }
 
+        private SqlBuilder JoinedBuilder()
+        {
+            return Builder()
+                .Join<GameHistory, Game>((h, g) => h.GameId == g.Id)
+                .Join<GameHistory, PlatformRelease>((h, r) => h.PlatformReleaseId == r.Id);
+        }
+
         private SqlBuilder PagedBuilder(int[] languages, int[] qualities)
         {
-            var builder = Builder()
-                .Join<EpisodeHistory, Series>((h, a) => h.SeriesId == a.Id)
-                .Join<EpisodeHistory, Episode>((h, a) => h.EpisodeId == a.Id);
+            var builder = JoinedBuilder();
 
             if (languages is { Length: > 0 })
             {
@@ -151,41 +136,37 @@ namespace NzbDrone.Core.History
             return builder;
         }
 
-        protected override IEnumerable<EpisodeHistory> PagedQuery(SqlBuilder builder) =>
-            _database.QueryJoined<EpisodeHistory, Series, Episode>(builder, (history, series, episode) =>
+        protected override IEnumerable<GameHistory> PagedQuery(SqlBuilder builder) =>
+            _database.QueryJoined<GameHistory, Game, PlatformRelease>(builder, (history, game, platformRelease) =>
             {
-                history.Series = series;
-                history.Episode = episode;
+                history.Game = game;
+                history.PlatformRelease = platformRelease;
                 return history;
             });
 
-        private string BuildLanguageWhereClause(int[] languages)
+        private static string BuildLanguageWhereClause(int[] languages)
         {
             var clauses = new List<string>();
 
             foreach (var language in languages)
             {
-                // There are 4 different types of values we should see:
-                // - Not the last value in the array
-                // - When it's the last value in the array and on different OSes
-                // - When it was converted from a single language
-
-                clauses.Add($"\"{TableMapping.Mapper.TableNameMapping(typeof(EpisodeHistory))}\".\"Languages\" LIKE '[% {language},%]'");
-                clauses.Add($"\"{TableMapping.Mapper.TableNameMapping(typeof(EpisodeHistory))}\".\"Languages\" LIKE '[% {language}' || CHAR(13) || '%]'");
-                clauses.Add($"\"{TableMapping.Mapper.TableNameMapping(typeof(EpisodeHistory))}\".\"Languages\" LIKE '[% {language}' || CHAR(10) || '%]'");
-                clauses.Add($"\"{TableMapping.Mapper.TableNameMapping(typeof(EpisodeHistory))}\".\"Languages\" LIKE '[{language}]'");
+                // Languages are stored as a JSON array; match the id wherever it sits in it.
+                clauses.Add($"\"{Table}\".\"Languages\" LIKE '[% {language},%]'");
+                clauses.Add($"\"{Table}\".\"Languages\" LIKE '[% {language}' || CHAR(13) || '%]'");
+                clauses.Add($"\"{Table}\".\"Languages\" LIKE '[% {language}' || CHAR(10) || '%]'");
+                clauses.Add($"\"{Table}\".\"Languages\" LIKE '[{language}]'");
             }
 
             return $"({string.Join(" OR ", clauses)})";
         }
 
-        private string BuildQualityWhereClause(int[] qualities)
+        private static string BuildQualityWhereClause(int[] qualities)
         {
             var clauses = new List<string>();
 
             foreach (var quality in qualities)
             {
-                clauses.Add($"\"{TableMapping.Mapper.TableNameMapping(typeof(EpisodeHistory))}\".\"Quality\" LIKE '%_quality_: {quality},%'");
+                clauses.Add($"\"{Table}\".\"Quality\" LIKE '%_quality_: {quality},%'");
             }
 
             return $"({string.Join(" OR ", clauses)})";

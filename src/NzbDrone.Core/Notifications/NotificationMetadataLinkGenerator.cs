@@ -1,42 +1,57 @@
 using System.Collections.Generic;
+using System.Linq;
 using NzbDrone.Common.Extensions;
-using NzbDrone.Core.Tv;
+using NzbDrone.Core.Games;
 
 namespace NzbDrone.Core.Notifications;
 
-public static class NotificationMetadataLinkGenerator
+// Links to a game's page on the metadata sources it is known to, for notifications that show links.
+public interface INotificationMetadataLinkGenerator
 {
-    public static List<NotificationMetadataLink> GenerateLinks(Series series, IEnumerable<int> metadataLinks)
+    List<NotificationMetadataLink> GenerateLinks(Game game, IEnumerable<int> metadataLinks);
+}
+
+public class NotificationMetadataLinkGenerator : INotificationMetadataLinkGenerator
+{
+    private static readonly Dictionary<MetadataLinkType, (string Source, string Label)> Sources = new()
+    {
+        { MetadataLinkType.Igdb, (ExternalIdSources.Igdb, "IGDB") },
+        { MetadataLinkType.ScreenScraper, (ExternalIdSources.ScreenScraper, "ScreenScraper") },
+        { MetadataLinkType.TheGamesDb, (ExternalIdSources.TheGamesDb, "TheGamesDB") }
+    };
+
+    private readonly IGameExternalIdRepository _externalIdRepository;
+
+    public NotificationMetadataLinkGenerator(IGameExternalIdRepository externalIdRepository)
+    {
+        _externalIdRepository = externalIdRepository;
+    }
+
+    public List<NotificationMetadataLink> GenerateLinks(Game game, IEnumerable<int> metadataLinks)
     {
         var links = new List<NotificationMetadataLink>();
 
-        if (series == null)
+        if (game == null || game.Id == 0)
         {
             return links;
         }
+
+        var externalIds = _externalIdRepository.GetByGameId(game.Id);
 
         foreach (var link in metadataLinks)
         {
             var linkType = (MetadataLinkType)link;
 
-            if (linkType == MetadataLinkType.Imdb && series.ImdbId.IsNotNullOrWhiteSpace())
+            if (!Sources.TryGetValue(linkType, out var source))
             {
-                links.Add(new NotificationMetadataLink(MetadataLinkType.Imdb, "IMDb", $"https://www.imdb.com/title/{series.ImdbId}"));
+                continue;
             }
 
-            if (linkType == MetadataLinkType.Tvdb && series.TvdbId > 0)
-            {
-                links.Add(new NotificationMetadataLink(MetadataLinkType.Tvdb, "TVDb", $"http://www.thetvdb.com/?tab=series&id={series.TvdbId}"));
-            }
+            var url = externalIds.FirstOrDefault(e => e.Source == source.Source && e.Url.IsNotNullOrWhiteSpace())?.Url;
 
-            if (linkType == MetadataLinkType.Trakt && series.TvdbId > 0)
+            if (url != null)
             {
-                links.Add(new NotificationMetadataLink(MetadataLinkType.Trakt, "Trakt", $"http://trakt.tv/search/tvdb/{series.TvdbId}?id_type=show"));
-            }
-
-            if (linkType == MetadataLinkType.Tvmaze && series.TvMazeId > 0)
-            {
-                links.Add(new NotificationMetadataLink(MetadataLinkType.Tvmaze, "TVMaze", $"http://www.tvmaze.com/shows/{series.TvMazeId}/_"));
+                links.Add(new NotificationMetadataLink(linkType, source.Label, url));
             }
         }
 

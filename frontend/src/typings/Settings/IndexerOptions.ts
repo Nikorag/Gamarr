@@ -3,4 +3,8 @@ export default interface IndexerOptions {
   retention: number;
   maximumSize: number;
   rssSyncInterval: number;
+  matchConfidenceThreshold: number;
+  searchQueryTemplates: string;
+  searchQueryTemplateTokens: string[];
+  scheduledSearchInterval: number;
 }

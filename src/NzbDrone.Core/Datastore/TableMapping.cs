@@ -4,33 +4,23 @@ using System.Linq;
 using Dapper;
 using NzbDrone.Common.Reflection;
 using NzbDrone.Core.Authentication;
-using NzbDrone.Core.AutoTagging.Specifications;
 using NzbDrone.Core.Blocklisting;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.CustomFilters;
 using NzbDrone.Core.CustomFormats;
-using NzbDrone.Core.DataAugmentation.Scene;
 using NzbDrone.Core.Datastore.Converters;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.History;
 using NzbDrone.Core.Download.Pending;
-using NzbDrone.Core.Extras.Metadata;
-using NzbDrone.Core.Extras.Metadata.Files;
-using NzbDrone.Core.Extras.Others;
-using NzbDrone.Core.Extras.Subtitles;
 using NzbDrone.Core.GameMetadata;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.History;
-using NzbDrone.Core.ImportLists;
-using NzbDrone.Core.ImportLists.Exclusions;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Instrumentation;
 using NzbDrone.Core.Jobs;
 using NzbDrone.Core.Languages;
-using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Notifications;
-using NzbDrone.Core.Organizer;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Platforms;
 using NzbDrone.Core.Profiles;
@@ -42,7 +32,6 @@ using NzbDrone.Core.RemotePathMappings;
 using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Tags;
 using NzbDrone.Core.ThingiProvider;
-using NzbDrone.Core.Tv;
 using NzbDrone.Core.Update.History;
 using static Dapper.SqlMapper;
 
@@ -78,61 +67,23 @@ namespace NzbDrone.Core.Datastore
                   .Ignore(i => i.SupportsRss)
                   .Ignore(i => i.SupportsSearch);
 
-            Mapper.Entity<ImportListDefinition>("ImportLists").RegisterModel()
-                  .Ignore(x => x.ImplementationName)
-                  .Ignore(i => i.ListType)
-                  .Ignore(i => i.MinRefreshInterval)
-                  .Ignore(i => i.Enable);
-
-            Mapper.Entity<ImportListItemInfo>("ImportListItems").RegisterModel()
-                   .Ignore(i => i.ImportList)
-                   .Ignore(i => i.Seasons);
-
             Mapper.Entity<NotificationDefinition>("Notifications").RegisterModel()
                   .Ignore(x => x.ImplementationName)
                   .Ignore(i => i.SupportsOnGrab)
-                  .Ignore(i => i.SupportsOnDownload)
-                  .Ignore(i => i.SupportsOnImportComplete)
-                  .Ignore(i => i.SupportsOnUpgrade)
-                  .Ignore(i => i.SupportsOnRename)
-                  .Ignore(i => i.SupportsOnSeriesAdd)
-                  .Ignore(i => i.SupportsOnSeriesDelete)
-                  .Ignore(i => i.SupportsOnEpisodeFileDelete)
-                  .Ignore(i => i.SupportsOnEpisodeFileDeleteForUpgrade)
+                  .Ignore(i => i.SupportsOnGameAdd)
+                  .Ignore(i => i.SupportsOnGameDelete)
                   .Ignore(i => i.SupportsOnHealthIssue)
                   .Ignore(i => i.SupportsOnHealthRestored)
                   .Ignore(i => i.SupportsOnApplicationUpdate)
                   .Ignore(i => i.SupportsOnManualInteractionRequired);
 
-            Mapper.Entity<MetadataDefinition>("Metadata").RegisterModel()
-                  .Ignore(x => x.ImplementationName)
-                  .Ignore(d => d.Tags);
-
             Mapper.Entity<DownloadClientDefinition>("DownloadClients").RegisterModel()
                   .Ignore(x => x.ImplementationName)
                   .Ignore(d => d.Protocol);
 
-            Mapper.Entity<SceneMapping>("SceneMappings").RegisterModel();
-
-            Mapper.Entity<EpisodeHistory>("History").RegisterModel();
-
-            Mapper.Entity<Series>("Series").RegisterModel()
-                  .Ignore(s => s.RootFolderPath)
-                  .HasOne(s => s.QualityProfile, s => s.QualityProfileId);
-
-            Mapper.Entity<EpisodeFile>("EpisodeFiles").RegisterModel()
-                  .HasOne(f => f.Series, f => f.SeriesId)
-                  .LazyLoad(x => x.Episodes,
-                            (db, parent) => db.Query<Episode>(new SqlBuilder(db.DatabaseType).Where<Episode>(c => c.EpisodeFileId == parent.Id)).ToList(),
-                            t => t.Id > 0)
-                  .Ignore(f => f.Path);
-
-            Mapper.Entity<Episode>("Episodes").RegisterModel()
-                  .Ignore(e => e.SeriesTitle)
-                  .Ignore(e => e.Series)
-                  .Ignore(e => e.HasFile)
-                  .Ignore(e => e.AbsoluteEpisodeNumberAdded)
-                  .HasOne(s => s.EpisodeFile, s => s.EpisodeFileId);
+            Mapper.Entity<GameHistory>("History").RegisterModel()
+                  .Ignore(h => h.Game)
+                  .Ignore(h => h.PlatformRelease);
 
             Mapper.Entity<QualityDefinition>("QualityDefinitions").RegisterModel()
                   .Ignore(d => d.GroupName)
@@ -145,14 +96,12 @@ namespace NzbDrone.Core.Datastore
 
             Mapper.Entity<QualityProfile>("QualityProfiles").RegisterModel();
             Mapper.Entity<Log>("Logs").RegisterModel();
-            Mapper.Entity<NamingConfig>("NamingConfig").RegisterModel();
-            Mapper.Entity<Blocklist>("Blocklist").RegisterModel();
-            Mapper.Entity<MetadataFile>("MetadataFiles").RegisterModel();
-            Mapper.Entity<SubtitleFile>("SubtitleFiles").RegisterModel();
-            Mapper.Entity<OtherExtraFile>("ExtraFiles").RegisterModel();
+            Mapper.Entity<Blocklist>("Blocklist").RegisterModel()
+                  .Ignore(b => b.Game)
+                  .Ignore(b => b.PlatformRelease);
 
             Mapper.Entity<PendingRelease>("PendingReleases").RegisterModel()
-                  .Ignore(e => e.RemoteEpisode);
+                  .Ignore(e => e.RemoteGame);
 
             Mapper.Entity<RemotePathMapping>("RemotePathMappings").RegisterModel();
             Mapper.Entity<Tag>("Tags").RegisterModel();
@@ -165,7 +114,6 @@ namespace NzbDrone.Core.Datastore
 
             Mapper.Entity<IndexerStatus>("IndexerStatus").RegisterModel();
             Mapper.Entity<DownloadClientStatus>("DownloadClientStatus").RegisterModel();
-            Mapper.Entity<ImportListStatus>("ImportListStatus").RegisterModel();
             Mapper.Entity<NotificationStatus>("NotificationStatus").RegisterModel();
 
             Mapper.Entity<CustomFilter>("CustomFilters").RegisterModel();
@@ -173,9 +121,6 @@ namespace NzbDrone.Core.Datastore
             Mapper.Entity<DownloadHistory>("DownloadHistory").RegisterModel();
 
             Mapper.Entity<UpdateHistory>("UpdateHistory").RegisterModel();
-            Mapper.Entity<ImportListExclusion>("ImportListExclusions").RegisterModel();
-
-            Mapper.Entity<AutoTagging.AutoTag>("AutoTagging").RegisterModel();
 
             Mapper.Entity<Game>("Games").RegisterModel();
             Mapper.Entity<GameExternalId>("GameExternalIds").RegisterModel();
@@ -203,7 +148,6 @@ namespace NzbDrone.Core.Datastore
             SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<List<QualityProfileQualityItem>>(new QualityIntConverter()));
             SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<List<ProfileFormatItem>>(new CustomFormatIntConverter()));
             SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<List<ICustomFormatSpecification>>(new CustomFormatSpecificationListConverter()));
-            SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<List<IAutoTaggingSpecification>>(new AutoTaggingSpecificationConverter()));
             SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<QualityModel>(new QualityIntConverter()));
             SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<Dictionary<string, string>>());
             SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<IDictionary<string, string>>());
@@ -213,7 +157,6 @@ namespace NzbDrone.Core.Datastore
             SqlMapper.AddTypeHandler(new DapperLanguageIntConverter());
             SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<List<Language>>(new LanguageIntConverter()));
             SqlMapper.AddTypeHandler(new StringListConverter<List<string>>());
-            SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<ParsedEpisodeInfo>(new QualityIntConverter(), new LanguageIntConverter()));
             SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<ReleaseInfo>());
             SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<PendingReleaseAdditionalInfo>());
             SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<HashSet<int>>());

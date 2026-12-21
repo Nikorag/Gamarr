@@ -1,6 +1,9 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import * as commandNames from 'Commands/commandNames';
 import Label from 'Components/Label';
 import IconButton from 'Components/Link/IconButton';
+import SpinnerIconButton from 'Components/Link/SpinnerIconButton';
 import MonitorToggleButton from 'Components/MonitorToggleButton';
 import TableRowCell from 'Components/Table/Cells/TableRowCell';
 import TableRow from 'Components/Table/TableRow';
@@ -12,12 +15,17 @@ import {
   getVariantMonitoringName,
 } from 'Game/regions';
 import { icons } from 'Helpers/Props';
+import { executeCommand } from 'Store/Actions/commandActions';
+import createCommandsSelector from 'Store/Selectors/createCommandsSelector';
+import { findCommand, isCommandExecuting } from 'Utilities/Command';
 import formatBytes from 'Utilities/Number/formatBytes';
 import translate from 'Utilities/String/translate';
+import GameInteractiveSearchModal from './Search/GameInteractiveSearchModal';
 import styles from './GameDetails.css';
 
 interface PlatformReleaseRowProps {
   release: PlatformRelease;
+  gameTitle: string;
   isSaving: boolean;
   onMonitoredPress: (release: PlatformRelease, monitored: boolean) => void;
   onEditPress: (release: PlatformRelease) => void;
@@ -32,6 +40,7 @@ function formatDate(date?: string) {
 
 function PlatformReleaseRow({
   release,
+  gameTitle,
   isSaving,
   onMonitoredPress,
   onEditPress,
@@ -50,6 +59,40 @@ function PlatformReleaseRow({
   const handleDeletePress = useCallback(
     () => onDeletePress(release),
     [release, onDeletePress]
+  );
+
+  const dispatch = useDispatch();
+  const commands = useSelector(createCommandsSelector());
+  const [isInteractiveSearchOpen, setIsInteractiveSearchOpen] = useState(false);
+
+  const isSearching = useMemo(
+    () =>
+      isCommandExecuting(
+        findCommand(commands, {
+          name: commandNames.GAME_SEARCH,
+          platformReleaseIds: [release.id],
+        })
+      ),
+    [commands, release.id]
+  );
+
+  const handleSearchPress = useCallback(() => {
+    dispatch(
+      executeCommand({
+        name: commandNames.GAME_SEARCH,
+        platformReleaseIds: [release.id],
+      })
+    );
+  }, [release.id, dispatch]);
+
+  const handleInteractiveSearchPress = useCallback(
+    () => setIsInteractiveSearchOpen(true),
+    []
+  );
+
+  const handleInteractiveSearchClose = useCallback(
+    () => setIsInteractiveSearchOpen(false),
+    []
   );
 
   return (
@@ -94,6 +137,17 @@ function PlatformReleaseRow({
           : '-'}
       </TableRowCell>
       <TableRowCell className={styles.actions}>
+        <SpinnerIconButton
+          name={icons.SEARCH}
+          title={translate('AutomaticSearch')}
+          isSpinning={isSearching}
+          onPress={handleSearchPress}
+        />
+        <IconButton
+          name={icons.INTERACTIVE}
+          title={translate('InteractiveSearch')}
+          onPress={handleInteractiveSearchPress}
+        />
         <IconButton
           name={icons.EDIT}
           title={translate('Edit')}
@@ -105,6 +159,13 @@ function PlatformReleaseRow({
           onPress={handleDeletePress}
         />
       </TableRowCell>
+
+      <GameInteractiveSearchModal
+        isOpen={isInteractiveSearchOpen}
+        gameTitle={gameTitle}
+        platformRelease={release}
+        onModalClose={handleInteractiveSearchClose}
+      />
     </TableRow>
   );
 }

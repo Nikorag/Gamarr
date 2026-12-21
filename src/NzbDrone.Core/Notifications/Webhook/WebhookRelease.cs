@@ -13,18 +13,20 @@ namespace NzbDrone.Core.Notifications.Webhook
         {
         }
 
-        public WebhookRelease(QualityModel quality, RemoteEpisode remoteEpisode)
+        public WebhookRelease(QualityModel quality, RemoteGame remoteGame)
         {
             Quality = quality.Quality.Name;
             QualityVersion = quality.Revision.Version;
-            ReleaseGroup = remoteEpisode.ParsedEpisodeInfo.ReleaseGroup;
-            ReleaseTitle = remoteEpisode.Release.Title;
-            Indexer = remoteEpisode.Release.Indexer;
-            Size = remoteEpisode.Release.Size;
-            CustomFormats = remoteEpisode.CustomFormats?.Select(x => x.Name).ToList();
-            CustomFormatScore = remoteEpisode.CustomFormatScore;
-            Languages = remoteEpisode.Languages;
-            IndexerFlags = Enum.GetValues(typeof(IndexerFlags)).Cast<IndexerFlags>().Where(r => (remoteEpisode.Release.IndexerFlags & r) == r).Select(r => r.ToString()).ToList();
+            ReleaseGroup = remoteGame.ParsedRelease.ReleaseGroup;
+            ReleaseTitle = remoteGame.Release.Title;
+            Indexer = remoteGame.Release.Indexer;
+            Size = remoteGame.Release.Size;
+            CustomFormats = remoteGame.CustomFormats?.Select(x => x.Name).ToList();
+            CustomFormatScore = remoteGame.CustomFormatScore;
+            Languages = remoteGame.Languages;
+            MatchConfidence = remoteGame.MatchConfidence;
+            MatchOverridden = remoteGame.MatchOverridden;
+            IndexerFlags = Enum.GetValues(typeof(IndexerFlags)).Cast<IndexerFlags>().Where(r => (remoteGame.Release.IndexerFlags & r) == r).Select(r => r.ToString()).ToList();
         }
 
         public string Quality { get; set; }
@@ -37,5 +39,7 @@ namespace NzbDrone.Core.Notifications.Webhook
         public List<string> CustomFormats { get; set; }
         public List<Language> Languages { get; set; }
         public List<string> IndexerFlags { get; set; }
+        public int MatchConfidence { get; set; }
+        public bool MatchOverridden { get; set; }
     }
 }

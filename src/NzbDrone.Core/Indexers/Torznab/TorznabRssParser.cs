@@ -81,9 +81,7 @@ namespace NzbDrone.Core.Indexers.Torznab
 
             if (torrentInfo != null)
             {
-                torrentInfo.TvdbId = GetTvdbId(item);
-                torrentInfo.TvRageId = GetTvRageId(item);
-                releaseInfo.ImdbId = GetImdbId(item);
+                torrentInfo.Categories = GetCategories(item);
                 torrentInfo.IndexerFlags = GetFlags(item);
             }
 
@@ -154,40 +152,17 @@ namespace NzbDrone.Core.Indexers.Torznab
             return url;
         }
 
-        protected virtual int GetTvdbId(XElement item)
+        // Torznab category ids from <torznab:attr name="category">, falling back to the plain <category> element.
+        protected List<int> GetCategories(XElement item)
         {
-            var tvdbIdString = TryGetTorznabAttribute(item, "tvdbid");
+            var values = TryGetMultipleTorznabAttributes(item, "category");
 
-            if (!tvdbIdString.IsNullOrWhiteSpace() && int.TryParse(tvdbIdString, out var tvdbId))
+            if (values.Count == 0)
             {
-                return tvdbId;
+                values = item.Elements("category").Select(e => e.Value).ToList();
             }
 
-            return 0;
-        }
-
-        protected virtual int GetTvRageId(XElement item)
-        {
-            var tvRageIdString = TryGetTorznabAttribute(item, "rageid");
-
-            if (!tvRageIdString.IsNullOrWhiteSpace() && int.TryParse(tvRageIdString, out var tvRageId))
-            {
-                return tvRageId;
-            }
-
-            return 0;
-        }
-
-        protected virtual string GetImdbId(XElement item)
-        {
-            var imdbIdString = TryGetTorznabAttribute(item, "imdb");
-
-            if (!imdbIdString.IsNullOrWhiteSpace() && int.TryParse(imdbIdString, out var imdbId) && imdbId > 0)
-            {
-                return $"tt{imdbId:D7}";
-            }
-
-            return null;
+            return Newznab.NewznabRssParser.ParseCategories(values);
         }
 
         protected override string GetInfoHash(XElement item)

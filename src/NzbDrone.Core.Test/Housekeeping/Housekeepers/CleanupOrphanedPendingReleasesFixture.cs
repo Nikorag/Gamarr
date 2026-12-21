@@ -2,10 +2,10 @@
 using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Core.Download.Pending;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Housekeeping.Housekeepers;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.Test.Housekeeping.Housekeepers
 {
@@ -16,7 +16,6 @@ namespace NzbDrone.Core.Test.Housekeeping.Housekeepers
         public void should_delete_orphaned_pending_items()
         {
             var pendingRelease = Builder<PendingRelease>.CreateNew()
-                .With(h => h.ParsedEpisodeInfo = new ParsedEpisodeInfo())
                 .With(h => h.Release = new ReleaseInfo())
                 .BuildNew();
 
@@ -28,13 +27,12 @@ namespace NzbDrone.Core.Test.Housekeeping.Housekeepers
         [Test]
         public void should_not_delete_unorphaned_pending_items()
         {
-            var series = Builder<Series>.CreateNew().BuildNew();
+            var platformRelease = Builder<PlatformRelease>.CreateNew().BuildNew();
 
-            Db.Insert(series);
+            Db.Insert(platformRelease);
 
             var pendingRelease = Builder<PendingRelease>.CreateNew()
-                .With(h => h.SeriesId = series.Id)
-                .With(h => h.ParsedEpisodeInfo = new ParsedEpisodeInfo())
+                .With(h => h.PlatformReleaseId = platformRelease.Id)
                 .With(h => h.Release = new ReleaseInfo())
                 .BuildNew();
 

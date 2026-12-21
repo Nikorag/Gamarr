@@ -11,14 +11,8 @@ namespace NzbDrone.Core.Notifications
     public interface INotificationFactory : IProviderFactory<INotification, NotificationDefinition>
     {
         List<INotification> OnGrabEnabled(bool filterBlockedNotifications = true);
-        List<INotification> OnDownloadEnabled(bool filterBlockedNotifications = true);
-        List<INotification> OnUpgradeEnabled(bool filterBlockedNotifications = true);
-        List<INotification> OnImportCompleteEnabled(bool filterBlockedNotifications = true);
-        List<INotification> OnRenameEnabled(bool filterBlockedNotifications = true);
-        List<INotification> OnSeriesAddEnabled(bool filterBlockedNotifications = true);
-        List<INotification> OnSeriesDeleteEnabled(bool filterBlockedNotifications = true);
-        List<INotification> OnEpisodeFileDeleteEnabled(bool filterBlockedNotifications = true);
-        List<INotification> OnEpisodeFileDeleteForUpgradeEnabled(bool filterBlockedNotifications = true);
+        List<INotification> OnGameAddEnabled(bool filterBlockedNotifications = true);
+        List<INotification> OnGameDeleteEnabled(bool filterBlockedNotifications = true);
         List<INotification> OnHealthIssueEnabled(bool filterBlockedNotifications = true);
         List<INotification> OnHealthRestoredEnabled(bool filterBlockedNotifications = true);
         List<INotification> OnApplicationUpdateEnabled(bool filterBlockedNotifications = true);
@@ -52,84 +46,24 @@ namespace NzbDrone.Core.Notifications
             return GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnGrab).ToList();
         }
 
-        public List<INotification> OnDownloadEnabled(bool filterBlockedNotifications = true)
+        public List<INotification> OnGameAddEnabled(bool filterBlockedNotifications = true)
         {
             if (filterBlockedNotifications)
             {
-                return FilterBlockedNotifications(GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnDownload)).ToList();
+                return FilterBlockedNotifications(GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnGameAdd)).ToList();
             }
 
-            return GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnDownload).ToList();
+            return GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnGameAdd).ToList();
         }
 
-        public List<INotification> OnUpgradeEnabled(bool filterBlockedNotifications = true)
+        public List<INotification> OnGameDeleteEnabled(bool filterBlockedNotifications = true)
         {
             if (filterBlockedNotifications)
             {
-                return FilterBlockedNotifications(GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnUpgrade)).ToList();
+                return FilterBlockedNotifications(GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnGameDelete)).ToList();
             }
 
-            return GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnUpgrade).ToList();
-        }
-
-        public List<INotification> OnImportCompleteEnabled(bool filterBlockedNotifications = true)
-        {
-            if (filterBlockedNotifications)
-            {
-                return FilterBlockedNotifications(GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnImportComplete)).ToList();
-            }
-
-            return GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnImportComplete).ToList();
-        }
-
-        public List<INotification> OnRenameEnabled(bool filterBlockedNotifications = true)
-        {
-            if (filterBlockedNotifications)
-            {
-                return FilterBlockedNotifications(GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnRename)).ToList();
-            }
-
-            return GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnRename).ToList();
-        }
-
-        public List<INotification> OnSeriesAddEnabled(bool filterBlockedNotifications = true)
-        {
-            if (filterBlockedNotifications)
-            {
-                return FilterBlockedNotifications(GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnSeriesAdd)).ToList();
-            }
-
-            return GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnSeriesAdd).ToList();
-        }
-
-        public List<INotification> OnSeriesDeleteEnabled(bool filterBlockedNotifications = true)
-        {
-            if (filterBlockedNotifications)
-            {
-                return FilterBlockedNotifications(GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnSeriesDelete)).ToList();
-            }
-
-            return GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnSeriesDelete).ToList();
-        }
-
-        public List<INotification> OnEpisodeFileDeleteEnabled(bool filterBlockedNotifications = true)
-        {
-            if (filterBlockedNotifications)
-            {
-                return FilterBlockedNotifications(GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnEpisodeFileDelete)).ToList();
-            }
-
-            return GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnEpisodeFileDelete).ToList();
-        }
-
-        public List<INotification> OnEpisodeFileDeleteForUpgradeEnabled(bool filterBlockedNotifications = true)
-        {
-            if (filterBlockedNotifications)
-            {
-                return FilterBlockedNotifications(GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnEpisodeFileDeleteForUpgrade)).ToList();
-            }
-
-            return GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnEpisodeFileDeleteForUpgrade).ToList();
+            return GetAvailableProviders().Where(n => ((NotificationDefinition)n.Definition).OnGameDelete).ToList();
         }
 
         public List<INotification> OnHealthIssueEnabled(bool filterBlockedNotifications = true)
@@ -193,14 +127,8 @@ namespace NzbDrone.Core.Notifications
             base.SetProviderCharacteristics(provider, definition);
 
             definition.SupportsOnGrab = provider.SupportsOnGrab;
-            definition.SupportsOnDownload = provider.SupportsOnDownload;
-            definition.SupportsOnUpgrade = provider.SupportsOnUpgrade;
-            definition.SupportsOnImportComplete = provider.SupportsOnImportComplete;
-            definition.SupportsOnRename = provider.SupportsOnRename;
-            definition.SupportsOnSeriesAdd = provider.SupportsOnSeriesAdd;
-            definition.SupportsOnSeriesDelete = provider.SupportsOnSeriesDelete;
-            definition.SupportsOnEpisodeFileDelete = provider.SupportsOnEpisodeFileDelete;
-            definition.SupportsOnEpisodeFileDeleteForUpgrade = provider.SupportsOnEpisodeFileDeleteForUpgrade;
+            definition.SupportsOnGameAdd = provider.SupportsOnGameAdd;
+            definition.SupportsOnGameDelete = provider.SupportsOnGameDelete;
             definition.SupportsOnHealthIssue = provider.SupportsOnHealthIssue;
             definition.SupportsOnHealthRestored = provider.SupportsOnHealthRestored;
             definition.SupportsOnApplicationUpdate = provider.SupportsOnApplicationUpdate;

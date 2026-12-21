@@ -22,6 +22,9 @@ namespace NzbDrone.Core.Games.Releases
     public class GameReleaseParser : IGameReleaseParser
     {
         private static readonly Regex TagRegex = new(@"\(([^()]*)\)|\[([^\[\]]*)\]", RegexOptions.Compiled);
+
+        // "[Hack by Someone]", "(ROM Hack v1.2)", "(Hacked)": credit tags that make a release a hack.
+        private static readonly Regex HackTagRegex = new(@"^(?:rom\s*)?hack(?:ed)?\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex SceneGroupRegex = new(@"-(?<group>[A-Za-z0-9]{2,})$", RegexOptions.Compiled);
         private static readonly Regex SceneSeparatorRegex = new(@"[._ ]+", RegexOptions.Compiled);
         private static readonly Regex WhitespaceRegex = new(@"\s{2,}", RegexOptions.Compiled);
@@ -293,6 +296,12 @@ namespace NzbDrone.Core.Games.Releases
                 if (SceneFlagTokens.TryGetValue(text, out var tagFlag))
                 {
                     result.Flags |= tagFlag;
+                    return " ";
+                }
+
+                if (HackTagRegex.IsMatch(text))
+                {
+                    result.Flags |= RomReleaseFlags.Hack;
                     return " ";
                 }
 

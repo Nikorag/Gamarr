@@ -18,9 +18,9 @@ namespace NzbDrone.Core.Housekeeping.Housekeepers
             mapper.Execute(@"DELETE FROM ""PendingReleases""
                                      WHERE ""Id"" IN (
                                      SELECT ""PendingReleases"".""Id"" FROM ""PendingReleases""
-                                     LEFT OUTER JOIN ""Series""
-                                     ON ""PendingReleases"".""SeriesId"" = ""Series"".""Id""
-                                     WHERE ""Series"".""Id"" IS NULL)");
+                                     LEFT OUTER JOIN ""PlatformReleases""
+                                     ON ""PendingReleases"".""PlatformReleaseId"" = ""PlatformReleases"".""Id""
+                                     WHERE ""PlatformReleases"".""Id"" IS NULL)");
         }
     }
 }

@@ -30,7 +30,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.TransmissionTests
                 Port = 2222,
                 Username = "admin",
                 Password = "pass",
-                TvCategory = ""
+                GameCategory = ""
             };
 
             Subject.Definition = new DownloadClientDefinition();
@@ -113,14 +113,14 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.TransmissionTests
                   .Returns(() => Json.Deserialize<TransmissionConfig>(_transmissionConfigItems.ToJson()));
         }
 
-        protected void GivenTvCategory()
+        protected void GivenGameCategory()
         {
-            _settings.TvCategory = "sonarr";
+            _settings.GameCategory = "sonarr";
         }
 
         protected void GivenTvDirectory()
         {
-            _settings.TvDirectory = @"C:/Downloads/Finished/sonarr";
+            _settings.GameDirectory = @"C:/Downloads/Finished/sonarr";
         }
 
         protected void GivenFailedDownload()

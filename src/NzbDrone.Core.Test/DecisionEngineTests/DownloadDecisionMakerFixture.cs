@@ -1,17 +1,17 @@
 using System.Collections.Generic;
 using System.Linq;
-using FizzWare.NBuilder;
 using FluentAssertions;
 using Moq;
 using NUnit.Framework;
-using NzbDrone.Core.DataAugmentation.Scene;
+using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.DecisionEngine.Specifications;
+using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.IndexerSearch.Definitions;
-using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
+using NzbDrone.Core.Platforms;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
 using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.DecisionEngineTests
@@ -19,53 +19,82 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
     [TestFixture]
     public class DownloadDecisionMakerFixture : CoreTest<DownloadDecisionMaker>
     {
-        private List<ReleaseInfo> _reports;
-        private RemoteEpisode _remoteEpisode;
+        private List<Game> _games;
+        private List<PlatformRelease> _platformReleases;
 
         private Mock<IDownloadDecisionEngineSpecification> _pass1;
         private Mock<IDownloadDecisionEngineSpecification> _pass2;
-        private Mock<IDownloadDecisionEngineSpecification> _pass3;
-
         private Mock<IDownloadDecisionEngineSpecification> _fail1;
         private Mock<IDownloadDecisionEngineSpecification> _fail2;
-        private Mock<IDownloadDecisionEngineSpecification> _fail3;
-
         private Mock<IDownloadDecisionEngineSpecification> _failDelayed1;
 
         [SetUp]
         public void Setup()
         {
-            _pass1 = new Mock<IDownloadDecisionEngineSpecification>();
-            _pass2 = new Mock<IDownloadDecisionEngineSpecification>();
-            _pass3 = new Mock<IDownloadDecisionEngineSpecification>();
+            Mocker.GetMock<IPlatformMappingRepository>().Setup(s => s.All()).Returns(new List<PlatformMapping>());
 
-            _fail1 = new Mock<IDownloadDecisionEngineSpecification>();
-            _fail2 = new Mock<IDownloadDecisionEngineSpecification>();
-            _fail3 = new Mock<IDownloadDecisionEngineSpecification>();
+            var registry = Mocker.Resolve<PlatformRegistry>();
+            Mocker.SetConstant<IPlatformRegistry>(registry);
+            Mocker.SetConstant<IGameReleaseParser>(new GameReleaseParser(registry));
+            Mocker.SetConstant<IGameReleaseMatcher>(new GameReleaseMatcher());
 
-            _failDelayed1 = new Mock<IDownloadDecisionEngineSpecification>();
+            Mocker.GetMock<ICustomFormatCalculationService>()
+                  .Setup(s => s.ParseCustomFormat(It.IsAny<RemoteGame>(), It.IsAny<long>()))
+                  .Returns(new List<CustomFormat>());
 
-            _pass1.Setup(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>())).Returns(DownloadSpecDecision.Accept);
-            _pass2.Setup(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>())).Returns(DownloadSpecDecision.Accept);
-            _pass3.Setup(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>())).Returns(DownloadSpecDecision.Accept);
+            Mocker.SetConstant<IRemoteGameBuilder>(Mocker.Resolve<RemoteGameBuilder>());
 
-            _fail1.Setup(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>())).Returns(DownloadSpecDecision.Reject(DownloadRejectionReason.Unknown, "fail1"));
-            _fail2.Setup(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>())).Returns(DownloadSpecDecision.Reject(DownloadRejectionReason.Unknown, "fail2"));
-            _fail3.Setup(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>())).Returns(DownloadSpecDecision.Reject(DownloadRejectionReason.Unknown, "fail3"));
+            _games = new List<Game>();
+            _platformReleases = new List<PlatformRelease>();
 
-            _failDelayed1.Setup(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>())).Returns(DownloadSpecDecision.Reject(DownloadRejectionReason.MinimumAgeDelay, "failDelayed1"));
+            GivenGame(1, "Super Mario 64", "n64");
+            GivenGame(2, "Final Fantasy VII", "psx", "pc");
+            GivenGame(3, "Mario Paint", "snes");
+
+            Mocker.GetMock<IGameService>()
+                  .Setup(s => s.GetAllGames())
+                  .Returns(_games);
+
+            Mocker.GetMock<IGameService>()
+                  .Setup(s => s.GetGame(It.IsAny<int>()))
+                  .Returns<int>(id => _games.Single(g => g.Id == id));
+
+            Mocker.GetMock<IPlatformReleaseService>()
+                  .Setup(s => s.GetAll())
+                  .Returns(_platformReleases);
+
+            _pass1 = GivenSpec(DownloadSpecDecision.Accept());
+            _pass2 = GivenSpec(DownloadSpecDecision.Accept());
+            _fail1 = GivenSpec(DownloadSpecDecision.Reject(DownloadRejectionReason.Unknown, "fail1"));
+            _fail2 = GivenSpec(DownloadSpecDecision.Reject(DownloadRejectionReason.Unknown, "fail2"));
+            _failDelayed1 = GivenSpec(DownloadSpecDecision.Reject(DownloadRejectionReason.MinimumAgeDelay, "failDelayed1"));
             _failDelayed1.SetupGet(c => c.Priority).Returns(SpecificationPriority.Disk);
+            _failDelayed1.SetupGet(c => c.Type).Returns(RejectionType.Temporary);
 
-            _reports = new List<ReleaseInfo> { new ReleaseInfo { Title = "The.Office.S03E115.DVDRip.XviD-OSiTV" } };
-            _remoteEpisode = new RemoteEpisode
+            GivenSpecifications(_pass1);
+        }
+
+        private void GivenGame(int id, string title, params string[] platforms)
+        {
+            _games.Add(new Game { Id = id, Title = title, CleanTitle = GameTitleNormalizer.Clean(title), GameType = GameType.MainGame });
+
+            foreach (var platform in platforms)
             {
-                Series = new Series(),
-                Episodes = new List<Episode> { new Episode() }
-            };
+                _platformReleases.Add(new PlatformRelease
+                {
+                    Id = (id * 10) + _platformReleases.Count(r => r.GameId == id),
+                    GameId = id,
+                    PlatformId = platform
+                });
+            }
+        }
 
-            Mocker.GetMock<IParsingService>()
-                  .Setup(c => c.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<SearchCriteriaBase>()))
-                  .Returns(_remoteEpisode);
+        private static Mock<IDownloadDecisionEngineSpecification> GivenSpec(DownloadSpecDecision decision)
+        {
+            var mock = new Mock<IDownloadDecisionEngineSpecification>();
+            mock.Setup(c => c.IsSatisfiedBy(It.IsAny<RemoteGame>(), It.IsAny<ReleaseDecisionInformation>())).Returns(decision);
+
+            return mock;
         }
 
         private void GivenSpecifications(params Mock<IDownloadDecisionEngineSpecification>[] mocks)
@@ -73,279 +102,194 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
             Mocker.SetConstant<IEnumerable<IDownloadDecisionEngineSpecification>>(mocks.Select(c => c.Object));
         }
 
-        [Test]
-        public void should_call_all_specifications()
+        private static List<ReleaseInfo> Reports(params string[] titles)
         {
-            GivenSpecifications(_pass1, _pass2, _pass3, _fail1, _fail2, _fail3);
-
-            Subject.GetRssDecision(_reports).ToList();
-
-            _fail1.Verify(c => c.IsSatisfiedBy(_remoteEpisode, It.IsAny<ReleaseDecisionInformation>()), Times.Once());
-            _fail2.Verify(c => c.IsSatisfiedBy(_remoteEpisode, It.IsAny<ReleaseDecisionInformation>()), Times.Once());
-            _fail3.Verify(c => c.IsSatisfiedBy(_remoteEpisode, It.IsAny<ReleaseDecisionInformation>()), Times.Once());
-            _pass1.Verify(c => c.IsSatisfiedBy(_remoteEpisode, It.IsAny<ReleaseDecisionInformation>()), Times.Once());
-            _pass2.Verify(c => c.IsSatisfiedBy(_remoteEpisode, It.IsAny<ReleaseDecisionInformation>()), Times.Once());
-            _pass3.Verify(c => c.IsSatisfiedBy(_remoteEpisode, It.IsAny<ReleaseDecisionInformation>()), Times.Once());
+            return titles.Select(t => new ReleaseInfo { Title = t, Indexer = "Test" }).ToList();
         }
 
         [Test]
-        public void should_call_delayed_specifications_if_non_delayed_passed()
+        public void should_accept_and_map_a_matching_release()
         {
-            GivenSpecifications(_pass1, _failDelayed1);
+            var result = Subject.GetRssDecision(Reports("Super Mario 64 (USA) [N64]")).Single();
 
-            Subject.GetRssDecision(_reports).ToList();
-            _failDelayed1.Verify(c => c.IsSatisfiedBy(_remoteEpisode, It.IsAny<ReleaseDecisionInformation>()), Times.Once());
+            result.Approved.Should().BeTrue();
+            result.RemoteGame.Game.Id.Should().Be(1);
+            result.RemoteGame.PlatformRelease.PlatformId.Should().Be("n64");
+            result.RemoteGame.MatchOverridden.Should().BeFalse();
+            result.RemoteGame.GameRequested.Should().BeFalse();
+            result.RemoteGame.ReleaseSource.Should().Be(ReleaseSourceType.Rss);
         }
 
         [Test]
-        public void should_not_call_delayed_specifications_if_non_delayed_failed()
+        public void should_call_all_specifications_of_the_same_priority()
+        {
+            GivenSpecifications(_pass1, _pass2, _fail1, _fail2);
+
+            var result = Subject.GetRssDecision(Reports("Super Mario 64 (USA) [N64]")).Single();
+
+            result.Rejections.Should().HaveCount(2);
+            _pass1.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteGame>(), It.IsAny<ReleaseDecisionInformation>()), Times.Once());
+            _pass2.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteGame>(), It.IsAny<ReleaseDecisionInformation>()), Times.Once());
+            _fail1.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteGame>(), It.IsAny<ReleaseDecisionInformation>()), Times.Once());
+            _fail2.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteGame>(), It.IsAny<ReleaseDecisionInformation>()), Times.Once());
+        }
+
+        [Test]
+        public void should_not_call_lower_priority_specifications_if_higher_priority_failed()
         {
             GivenSpecifications(_fail1, _failDelayed1);
 
-            Subject.GetRssDecision(_reports).ToList();
+            Subject.GetRssDecision(Reports("Super Mario 64 (USA) [N64]")).Single().Approved.Should().BeFalse();
 
-            _failDelayed1.Verify(c => c.IsSatisfiedBy(_remoteEpisode, It.IsAny<ReleaseDecisionInformation>()), Times.Never());
+            _failDelayed1.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteGame>(), It.IsAny<ReleaseDecisionInformation>()), Times.Never());
         }
 
         [Test]
-        public void should_return_rejected_if_single_specs_fail()
+        public void should_call_lower_priority_specifications_if_higher_priority_passed()
         {
-            GivenSpecifications(_fail1);
+            GivenSpecifications(_pass1, _failDelayed1);
 
-            var result = Subject.GetRssDecision(_reports);
+            var result = Subject.GetRssDecision(Reports("Super Mario 64 (USA) [N64]")).Single();
 
-            result.Single().Approved.Should().BeFalse();
+            result.TemporarilyRejected.Should().BeTrue();
+            _failDelayed1.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteGame>(), It.IsAny<ReleaseDecisionInformation>()), Times.Once());
         }
 
         [Test]
-        public void should_return_rejected_if_one_of_specs_fail()
+        public void should_reject_an_ambiguous_match_without_evaluating_specifications()
         {
-            GivenSpecifications(_pass1, _fail1, _pass2, _pass3);
+            var result = Subject.GetRssDecision(Reports("Final Fantasy VII (USA)")).Single();
 
-            var result = Subject.GetRssDecision(_reports);
+            result.Approved.Should().BeFalse();
+            result.Rejections.Single().Reason.Should().Be(DownloadRejectionReason.AmbiguousMatch);
+            result.RemoteGame.PlatformRelease.Should().BeNull();
 
-            result.Single().Approved.Should().BeFalse();
+            _pass1.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteGame>(), It.IsAny<ReleaseDecisionInformation>()), Times.Never());
         }
 
         [Test]
-        public void should_return_pass_if_all_specs_pass()
+        public void should_reject_an_unknown_game()
         {
-            GivenSpecifications(_pass1, _pass2, _pass3);
+            var result = Subject.GetRssDecision(Reports("Banjo-Kazooie (USA) [N64]")).Single();
 
-            var result = Subject.GetRssDecision(_reports);
-
-            result.Single().Approved.Should().BeTrue();
+            result.Approved.Should().BeFalse();
+            result.Rejections.Single().Reason.Should().Be(DownloadRejectionReason.UnknownGame);
         }
 
         [Test]
-        public void should_have_same_number_of_rejections_as_specs_that_failed()
+        public void should_reject_a_soundtrack_titled_after_a_library_game()
         {
-            GivenSpecifications(_pass1, _pass2, _pass3, _fail1, _fail2, _fail3);
+            // "Super Mario 64 OST" is not the title of a library game, so nothing is matched.
+            var result = Subject.GetRssDecision(Reports("Super Mario 64 OST (N64) FLAC")).Single();
 
-            var result = Subject.GetRssDecision(_reports);
-            result.Single().Rejections.Should().HaveCount(3);
+            result.Approved.Should().BeFalse();
+            result.RemoteGame.PlatformRelease.Should().BeNull();
+            result.RemoteGame.ParsedRelease.ContentType.Should().Be(GameReleaseContentType.Soundtrack);
+            result.Rejections.Single().Reason.Should().Be(DownloadRejectionReason.UnknownGame);
+        }
+
+        [TestCase("Super Mario 64 (USA) (Soundtrack) [N64]")]
+        [TestCase("Super Mario 64 (USA) (Manual) [Scans]")]
+        public void should_reject_non_game_content_matching_a_library_game_as_not_game_content(string title)
+        {
+            var result = Subject.GetRssDecision(Reports(title)).Single();
+
+            result.Approved.Should().BeFalse();
+            result.Rejections.Single().Reason.Should().Be(DownloadRejectionReason.NotGameContent);
         }
 
         [Test]
-        public void should_not_attempt_to_map_episode_if_not_parsable()
+        public void should_mark_release_found_by_search_for_the_platform_release_as_requested()
         {
-            GivenSpecifications(_pass1, _pass2, _pass3);
-            _reports[0].Title = "Not parsable";
-
-            Subject.GetRssDecision(_reports).ToList();
-
-            Mocker.GetMock<IParsingService>().Verify(c => c.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<SearchCriteriaBase>()), Times.Never());
-
-            _pass1.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>()), Times.Never());
-            _pass2.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>()), Times.Never());
-            _pass3.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>()), Times.Never());
-        }
-
-        [Test]
-        public void should_not_attempt_to_map_episode_if_series_title_is_blank()
-        {
-            GivenSpecifications(_pass1, _pass2, _pass3);
-            _reports[0].Title = "1937 - Snow White and the Seven Dwarves";
-
-            var results = Subject.GetRssDecision(_reports).ToList();
-
-            Mocker.GetMock<IParsingService>().Verify(c => c.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<SearchCriteriaBase>()), Times.Never());
-
-            _pass1.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>()), Times.Never());
-            _pass2.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>()), Times.Never());
-            _pass3.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>()), Times.Never());
-
-            results.Should().BeEmpty();
-        }
-
-        [Test]
-        public void should_return_rejected_result_for_unparsable_search()
-        {
-            GivenSpecifications(_pass1, _pass2, _pass3);
-            _reports[0].Title = "1937 - Snow White and the Seven Dwarves";
-
-            Subject.GetSearchDecision(_reports, new SingleEpisodeSearchCriteria()).ToList();
-
-            Mocker.GetMock<IParsingService>().Verify(c => c.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<SearchCriteriaBase>()), Times.Never());
-
-            _pass1.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>()), Times.Never());
-            _pass2.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>()), Times.Never());
-            _pass3.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>()), Times.Never());
-        }
-
-        [Test]
-        public void should_not_attempt_to_make_decision_if_series_is_unknown()
-        {
-            GivenSpecifications(_pass1, _pass2, _pass3);
-
-            _remoteEpisode.Series = null;
-
-            Subject.GetRssDecision(_reports);
-
-            _pass1.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>()), Times.Never());
-            _pass2.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>()), Times.Never());
-            _pass3.Verify(c => c.IsSatisfiedBy(It.IsAny<RemoteEpisode>(), It.IsAny<ReleaseDecisionInformation>()), Times.Never());
-        }
-
-        [Test]
-        public void broken_report_shouldnt_blowup_the_process()
-        {
-            GivenSpecifications(_pass1);
-
-            Mocker.GetMock<IParsingService>().Setup(c => c.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<SearchCriteriaBase>()))
-                     .Throws<TestException>();
-
-            _reports = new List<ReleaseInfo>
-                {
-                    new ReleaseInfo { Title = "The.Office.S03E115.DVDRip.XviD-OSiTV" },
-                    new ReleaseInfo { Title = "The.Office.S03E115.DVDRip.XviD-OSiTV" },
-                    new ReleaseInfo { Title = "The.Office.S03E115.DVDRip.XviD-OSiTV" }
-                };
-
-            Subject.GetRssDecision(_reports);
-
-            Mocker.GetMock<IParsingService>().Verify(c => c.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<SearchCriteriaBase>()), Times.Exactly(_reports.Count));
-
-            ExceptionVerification.ExpectedErrors(3);
-        }
-
-        [Test]
-        public void should_return_unknown_series_rejection_if_series_is_unknown()
-        {
-            GivenSpecifications(_pass1, _pass2, _pass3);
-
-            _remoteEpisode.Series = null;
-
-            var result = Subject.GetRssDecision(_reports);
-
-            result.Should().HaveCount(1);
-        }
-
-        [Test]
-        public void should_only_include_reports_for_requested_episodes()
-        {
-            var series = Builder<Series>.CreateNew().Build();
-
-            var episodes = Builder<Episode>.CreateListOfSize(2)
-                .All()
-                .With(v => v.SeriesId, series.Id)
-                .With(v => v.Series, series)
-                .With(v => v.SeasonNumber, 1)
-                .With(v => v.SceneSeasonNumber, 2)
-                .BuildList();
-
-            var criteria = new SeasonSearchCriteria { Episodes = episodes.Take(1).ToList(), SeasonNumber = 1 };
-
-            var reports = episodes.Select(v =>
-                new ReleaseInfo()
-                {
-                    Title = string.Format("{0}.S{1:00}E{2:00}.720p.WEB-DL-DRONE", series.Title, v.SceneSeasonNumber, v.SceneEpisodeNumber)
-                }).ToList();
-
-            Mocker.GetMock<IParsingService>()
-                .Setup(v => v.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<SearchCriteriaBase>()))
-                .Returns<ParsedEpisodeInfo, int, int, string, SearchCriteriaBase>((p, _, _, _, _) =>
-                    new RemoteEpisode
-                    {
-                        DownloadAllowed = true,
-                        ParsedEpisodeInfo = p,
-                        Series = series,
-                        Episodes = episodes.Where(v => v.SceneEpisodeNumber == p.EpisodeNumbers.First()).ToList()
-                    });
-
-            Mocker.SetConstant<IEnumerable<IDownloadDecisionEngineSpecification>>(new List<IDownloadDecisionEngineSpecification>
+            var criteria = new GameSearchCriteria
             {
-                Mocker.Resolve<NzbDrone.Core.DecisionEngine.Specifications.Search.EpisodeRequestedSpecification>()
-            });
+                Game = _games[0],
+                PlatformRelease = _platformReleases.Single(r => r.GameId == 1)
+            };
 
-            var decisions = Subject.GetSearchDecision(reports, criteria);
+            var result = Subject.GetSearchDecision(Reports("Super Mario 64 (USA) [N64]"), criteria).Single();
 
-            var approvedDecisions = decisions.Where(v => v.Approved).ToList();
-
-            approvedDecisions.Count.Should().Be(1);
+            result.Approved.Should().BeTrue();
+            result.RemoteGame.GameRequested.Should().BeTrue();
+            result.RemoteGame.ReleaseSource.Should().Be(ReleaseSourceType.Search);
         }
 
         [Test]
-        public void should_not_allow_download_if_series_is_unknown()
+        public void should_use_searched_platform_when_indexer_category_matches_search_category()
         {
-            GivenSpecifications(_pass1, _pass2, _pass3);
+            var psx = _platformReleases.Single(r => r.GameId == 2 && r.PlatformId == "psx");
 
-            _remoteEpisode.Series = null;
+            var criteria = new GameSearchCriteria
+            {
+                Game = _games[1],
+                PlatformRelease = psx,
+                Categories = new List<int> { 99999 },
+                InteractiveSearch = true
+            };
 
-            var result = Subject.GetRssDecision(_reports);
+            var report = new ReleaseInfo { Title = "Final Fantasy VII (USA)", Indexer = "Test", Categories = new List<int> { 99999 } };
 
-            result.Should().HaveCount(1);
+            var result = Subject.GetSearchDecision(new List<ReleaseInfo> { report }, criteria).Single();
 
-            result.First().RemoteEpisode.DownloadAllowed.Should().BeFalse();
+            result.Approved.Should().BeTrue();
+            result.RemoteGame.PlatformRelease.Should().Be(psx);
+            result.RemoteGame.ReleaseSource.Should().Be(ReleaseSourceType.InteractiveSearch);
         }
 
         [Test]
-        public void should_not_allow_download_if_no_episodes_found()
+        public void should_reject_release_that_cannot_be_parsed()
         {
-            GivenSpecifications(_pass1, _pass2, _pass3);
+            var result = Subject.GetRssDecision(Reports("(USA)")).Single();
 
-            _remoteEpisode.Episodes = new List<Episode>();
-
-            var result = Subject.GetRssDecision(_reports);
-
-            result.Should().HaveCount(1);
-
-            result.First().RemoteEpisode.DownloadAllowed.Should().BeFalse();
+            result.Approved.Should().BeFalse();
         }
 
         [Test]
-        public void should_return_a_decision_when_exception_is_caught()
+        public void should_return_an_error_decision_if_a_specification_throws()
         {
-            GivenSpecifications(_pass1);
+            var throwing = new Mock<IDownloadDecisionEngineSpecification>();
+            throwing.Setup(c => c.IsSatisfiedBy(It.IsAny<RemoteGame>(), It.IsAny<ReleaseDecisionInformation>())).Throws(new System.InvalidOperationException("boom"));
 
-            Mocker.GetMock<IParsingService>().Setup(c => c.Map(It.IsAny<ParsedEpisodeInfo>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<SearchCriteriaBase>()))
-                     .Throws<TestException>();
+            GivenSpecifications(throwing);
 
-            _reports = new List<ReleaseInfo>
-                {
-                    new ReleaseInfo { Title = "The.Office.S03E115.DVDRip.XviD-OSiTV" },
-                };
+            var result = Subject.GetRssDecision(Reports("Super Mario 64 (USA) [N64]")).Single();
 
-            Subject.GetRssDecision(_reports).Should().HaveCount(1);
+            result.Approved.Should().BeFalse();
+            result.Rejections.Single().Reason.Should().Be(DownloadRejectionReason.DecisionError);
 
             ExceptionVerification.ExpectedErrors(1);
         }
 
         [Test]
-        public void should_return_unknown_series_rejection_if_series_title_is_an_alias_for_another_series()
+        public void should_return_no_decisions_for_no_reports()
         {
-            GivenSpecifications(_pass1, _pass2, _pass3);
+            Subject.GetRssDecision(new List<ReleaseInfo>()).Should().BeEmpty();
+        }
 
-            Mocker.GetMock<ISceneMappingService>()
-                  .Setup(s => s.FindTvdbId(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()))
-                  .Returns(12345);
+        [Test]
+        public void should_mark_pushed_releases_as_release_push()
+        {
+            var result = Subject.GetRssDecision(Reports("Super Mario 64 (USA) [N64]"), true).Single();
 
-            _remoteEpisode.Series = null;
+            result.RemoteGame.ReleaseSource.Should().Be(ReleaseSourceType.ReleasePush);
+        }
 
-            var result = Subject.GetRssDecision(_reports);
+        [Test]
+        public void override_should_build_remote_game_for_given_platform_release()
+        {
+            var pc = _platformReleases.Single(r => r.GameId == 2 && r.PlatformId == "pc");
+            var report = new ReleaseInfo { Title = "FF7 Something Weird", Indexer = "Test" };
 
-            result.Should().HaveCount(1);
-            result.First().Rejections.First().Message.Should().Contain("12345");
+            var remoteGame = Subject.Override(report, pc, ReleaseSourceType.InteractiveSearch);
+
+            remoteGame.PlatformRelease.Should().Be(pc);
+            remoteGame.Game.Id.Should().Be(2);
+            remoteGame.MatchOverridden.Should().BeTrue();
+            remoteGame.MatchConfidence.Should().Be(100);
+            remoteGame.DownloadAllowed.Should().BeTrue();
+            remoteGame.ReleaseSource.Should().Be(ReleaseSourceType.InteractiveSearch);
+            remoteGame.Release.Should().Be(report);
+            remoteGame.Quality.Should().NotBeNull();
         }
     }
 }

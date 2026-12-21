@@ -1,138 +1,77 @@
 import React from 'react';
-import { ParseModel } from 'App/State/ParseAppState';
 import FieldSet from 'Components/FieldSet';
 import EpisodeFormats from 'Episode/EpisodeFormats';
-import SeriesTitleLink from 'Series/SeriesTitleLink';
+import EpisodeLanguages from 'Episode/EpisodeLanguages';
+import EpisodeQuality from 'Episode/EpisodeQuality';
+import GameRelease from 'Game/GameRelease';
+import GameTitleLink from 'Game/GameTitleLink';
+import PlatformName from 'Game/PlatformName';
+import { getRegionName } from 'Game/regions';
 import translate from 'Utilities/String/translate';
 import ParseResultItem from './ParseResultItem';
 import styles from './ParseResult.css';
 
 interface ParseResultProps {
-  item: ParseModel;
+  item: GameRelease;
 }
 
-function ParseResult(props: ParseResultProps) {
-  const { item } = props;
-  const {
-    customFormats,
-    customFormatScore,
-    episodes,
-    languages,
-    parsedEpisodeInfo,
-    series,
-  } = item;
-
-  const {
-    releaseTitle,
-    seriesTitle,
-    seriesTitleInfo,
-    releaseGroup,
-    releaseHash,
-    seasonNumber,
-    episodeNumbers,
-    absoluteEpisodeNumbers,
-    special,
-    fullSeason,
-    isMultiSeason,
-    isPartialSeason,
-    isDaily,
-    airDate,
-    quality,
-  } = parsedEpisodeInfo;
-
-  const finalLanguages = languages ?? parsedEpisodeInfo.languages;
+function ParseResult({ item }: ParseResultProps) {
+  const flags = item.flags && item.flags !== 'none' ? item.flags : '';
 
   return (
     <div>
       <FieldSet legend={translate('Release')}>
+        <ParseResultItem title={translate('ReleaseTitle')} data={item.title} />
         <ParseResultItem
-          title={translate('ReleaseTitle')}
-          data={releaseTitle}
+          title={translate('GameTitle')}
+          data={item.parsedTitle ?? '-'}
         />
-
-        <ParseResultItem title={translate('SeriesTitle')} data={seriesTitle} />
-
-        <ParseResultItem
-          title={translate('Year')}
-          data={seriesTitleInfo.year > 0 ? seriesTitleInfo.year : '-'}
-        />
-
-        <ParseResultItem
-          title={translate('AllTitles')}
-          data={
-            seriesTitleInfo.allTitles?.length > 0
-              ? seriesTitleInfo.allTitles.join(', ')
-              : '-'
-          }
-        />
-
         <ParseResultItem
           title={translate('ReleaseGroup')}
-          data={releaseGroup ?? '-'}
-        />
-
-        <ParseResultItem
-          title={translate('ReleaseHash')}
-          data={releaseHash ? releaseHash : '-'}
+          data={item.releaseGroup ?? '-'}
         />
       </FieldSet>
 
-      <FieldSet legend={translate('EpisodeInfo')}>
+      <FieldSet legend={translate('GameInfo')}>
         <div className={styles.container}>
           <div className={styles.column}>
             <ParseResultItem
-              title={translate('SeasonNumber')}
+              title={translate('Platform')}
               data={
-                seasonNumber === 0 && absoluteEpisodeNumbers.length
-                  ? '-'
-                  : seasonNumber
+                item.parsedPlatformId ? (
+                  <PlatformName platformId={item.parsedPlatformId} />
+                ) : (
+                  '-'
+                )
               }
             />
-
             <ParseResultItem
-              title={translate('EpisodeNumbers')}
-              data={episodeNumbers.join(', ') || '-'}
+              title={translate('Region')}
+              data={item.regions.map(getRegionName).join(', ') || '-'}
             />
-
             <ParseResultItem
-              title={translate('AbsoluteEpisodeNumbers')}
-              data={
-                absoluteEpisodeNumbers.length
-                  ? absoluteEpisodeNumbers.join(', ')
-                  : '-'
-              }
+              title={translate('Edition')}
+              data={item.edition ?? '-'}
             />
-
             <ParseResultItem
-              title={translate('Daily')}
-              data={isDaily ? 'True' : 'False'}
-            />
-
-            <ParseResultItem
-              title={translate('AirDate')}
-              data={airDate ?? '-'}
+              title={translate('Disc')}
+              data={item.discNumber || '-'}
             />
           </div>
 
           <div className={styles.column}>
             <ParseResultItem
-              title={translate('Special')}
-              data={special ? translate('True') : translate('False')}
+              title={translate('ContentType')}
+              data={item.contentType}
             />
-
+            <ParseResultItem title={translate('Flags')} data={flags || '-'} />
             <ParseResultItem
-              title={translate('FullSeason')}
-              data={fullSeason ? translate('True') : translate('False')}
+              title={translate('Format')}
+              data={item.format === 'unknown' ? '-' : item.format}
             />
-
             <ParseResultItem
-              title={translate('MultiSeason')}
-              data={isMultiSeason ? translate('True') : translate('False')}
-            />
-
-            <ParseResultItem
-              title={translate('PartialSeason')}
-              data={isPartialSeason ? translate('True') : translate('False')}
+              title={translate('DumpConvention')}
+              data={item.convention === 'unknown' ? '-' : item.convention}
             />
           </div>
         </div>
@@ -143,104 +82,84 @@ function ParseResult(props: ParseResultProps) {
           <div className={styles.column}>
             <ParseResultItem
               title={translate('Quality')}
-              data={quality.quality.name}
+              data={<EpisodeQuality quality={item.quality} />}
             />
             <ParseResultItem
-              title={translate('Proper')}
-              data={
-                quality.revision.version > 1 && !quality.revision.isRepack
-                  ? translate('True')
-                  : '-'
-              }
-            />
-
-            <ParseResultItem
-              title={translate('Repack')}
-              data={quality.revision.isRepack ? translate('True') : '-'}
+              title={translate('Revision')}
+              data={item.revision ?? item.version ?? '-'}
             />
           </div>
 
           <div className={styles.column}>
             <ParseResultItem
-              title={translate('Version')}
+              title={translate('Languages')}
               data={
-                quality.revision.version > 1 ? quality.revision.version : '-'
+                item.languages.length ? (
+                  <EpisodeLanguages languages={item.languages} />
+                ) : (
+                  '-'
+                )
               }
-            />
-
-            <ParseResultItem
-              title={translate('Real')}
-              data={quality.revision.real ? translate('True') : '-'}
             />
           </div>
         </div>
       </FieldSet>
 
-      <FieldSet legend={translate('Languages')}>
+      <FieldSet legend={translate('Match')}>
         <ParseResultItem
-          title={translate('Languages')}
-          data={finalLanguages.map((l) => l.name).join(', ')}
+          title={translate('Game')}
+          data={
+            item.gameId ? (
+              <GameTitleLink gameId={item.gameId} title={item.gameTitle} />
+            ) : (
+              '-'
+            )
+          }
+        />
+        <ParseResultItem
+          title={translate('Platform')}
+          data={
+            item.platformId ? (
+              <PlatformName platformId={item.platformId} />
+            ) : (
+              '-'
+            )
+          }
+        />
+        <ParseResultItem
+          title={translate('MatchConfidence')}
+          data={item.platformReleaseId ? `${item.matchConfidence}%` : '-'}
+        />
+        <ParseResultItem
+          title={translate('Rejections')}
+          data={
+            item.matchRejections.length ? item.matchRejections.join('; ') : '-'
+          }
         />
       </FieldSet>
 
-      <FieldSet legend={translate('Details')}>
-        <ParseResultItem
-          title={translate('MatchedToSeries')}
-          data={
-            series ? (
-              <SeriesTitleLink
-                titleSlug={series.titleSlug}
-                title={series.title}
-              />
-            ) : (
-              '-'
-            )
-          }
-        />
+      <FieldSet legend={translate('CustomFormats')}>
+        <div className={styles.container}>
+          <div className={styles.column}>
+            <ParseResultItem
+              title={translate('CustomFormats')}
+              data={
+                item.customFormats.length ? (
+                  <EpisodeFormats formats={item.customFormats} />
+                ) : (
+                  '-'
+                )
+              }
+            />
+          </div>
 
-        <ParseResultItem
-          title={translate('MatchedToSeason')}
-          data={episodes.length ? episodes[0].seasonNumber : '-'}
-        />
-
-        <ParseResultItem
-          title={translate('MatchedToEpisodes')}
-          data={
-            episodes.length ? (
-              <div>
-                {episodes.map((e) => {
-                  return (
-                    <div key={e.id}>
-                      {e.episodeNumber}
-                      {series?.seriesType === 'anime' && e.absoluteEpisodeNumber
-                        ? ` (${e.absoluteEpisodeNumber})`
-                        : ''}{' '}
-                      {` - ${e.title}`}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              '-'
-            )
-          }
-        />
-
-        <ParseResultItem
-          title={translate('CustomFormats')}
-          data={
-            customFormats?.length ? (
-              <EpisodeFormats formats={customFormats} />
-            ) : (
-              '-'
-            )
-          }
-        />
-
-        <ParseResultItem
-          title={translate('CustomFormatScore')}
-          data={customFormatScore}
-        />
+          <div className={styles.column}>
+            <ParseResultItem
+              title={translate('CustomFormatScore')}
+              data={item.platformReleaseId ? item.customFormatScore : '-'}
+            />
+          </div>
+        </div>
       </FieldSet>
     </div>
   );

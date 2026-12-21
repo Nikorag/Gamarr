@@ -19,26 +19,24 @@ function Tag({ id, label }: TagProps) {
   const dispatch = useDispatch();
   const {
     delayProfileIds = [],
-    importListIds = [],
     notificationIds = [],
     restrictionIds = [],
     indexerIds = [],
     downloadClientIds = [],
-    autoTagIds = [],
-    seriesIds = [],
+    gameIds = [],
+    platformReleaseIds = [],
   } = useSelector(createTagDetailsSelector(id)) ?? {};
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [isDeleteTagModalOpen, setIsDeleteTagModalOpen] = useState(false);
 
   const isTagUsed = !!(
     delayProfileIds.length ||
-    importListIds.length ||
     notificationIds.length ||
     restrictionIds.length ||
     indexerIds.length ||
     downloadClientIds.length ||
-    autoTagIds.length ||
-    seriesIds.length
+    gameIds.length ||
+    platformReleaseIds.length
   );
 
   const handleShowDetailsPress = useCallback(() => {
@@ -56,11 +54,12 @@ function Tag({ id, label }: TagProps) {
 
   const handleConfirmDeleteTag = useCallback(() => {
     setIsDeleteTagModalOpen(false);
-  }, []);
-
-  const handleDeleteTagModalClose = useCallback(() => {
     dispatch(deleteTag({ id }));
   }, [id, dispatch]);
+
+  const handleDeleteTagModalClose = useCallback(() => {
+    setIsDeleteTagModalOpen(false);
+  }, []);
 
   return (
     <Card
@@ -72,18 +71,22 @@ function Tag({ id, label }: TagProps) {
 
       {isTagUsed ? (
         <div>
-          <TagInUse label={translate('Series')} count={seriesIds.length} />
+          <TagInUse
+            label={translate('Game')}
+            labelPlural={translate('Games')}
+            count={gameIds.length}
+          />
+
+          <TagInUse
+            label={translate('PlatformRelease')}
+            labelPlural={translate('PlatformReleases')}
+            count={platformReleaseIds.length}
+          />
 
           <TagInUse
             label={translate('DelayProfile')}
             labelPlural={translate('DelayProfiles')}
             count={delayProfileIds.length}
-          />
-
-          <TagInUse
-            label={translate('ImportList')}
-            labelPlural={translate('ImportLists')}
-            count={importListIds.length}
           />
 
           <TagInUse
@@ -109,11 +112,6 @@ function Tag({ id, label }: TagProps) {
             labelPlural={translate('DownloadClients')}
             count={downloadClientIds.length}
           />
-
-          <TagInUse
-            label={translate('AutoTagging')}
-            count={autoTagIds.length}
-          />
         </div>
       ) : null}
 
@@ -122,14 +120,13 @@ function Tag({ id, label }: TagProps) {
       <TagDetailsModal
         label={label}
         isTagUsed={isTagUsed}
-        seriesIds={seriesIds}
+        gameIds={gameIds}
+        platformReleaseIds={platformReleaseIds}
         delayProfileIds={delayProfileIds}
-        importListIds={importListIds}
         notificationIds={notificationIds}
         restrictionIds={restrictionIds}
         indexerIds={indexerIds}
         downloadClientIds={downloadClientIds}
-        autoTagIds={autoTagIds}
         isOpen={isDetailsModalOpen}
         onModalClose={handeDetailsModalClose}
         onDeleteTagPress={handleDeleteTagPress}

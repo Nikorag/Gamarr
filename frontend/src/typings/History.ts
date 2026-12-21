@@ -4,11 +4,11 @@ import CustomFormat from './CustomFormat';
 
 export type HistoryEventType =
   | 'grabbed'
-  | 'seriesFolderImported'
+  | 'libraryImported'
   | 'downloadFolderImported'
   | 'downloadFailed'
-  | 'episodeFileDeleted'
-  | 'episodeFileRenamed'
+  | 'gameFileDeleted'
+  | 'gameFileRenamed'
   | 'downloadIgnored';
 
 export interface GrabbedHistoryData {
@@ -24,14 +24,13 @@ export interface GrabbedHistoryData {
   size: string;
   downloadUrl: string;
   guid: string;
-  tvdbId: string;
-  tvRageId: string;
+  torrentInfoHash?: string;
   protocol: string;
   customFormatScore?: string;
-  seriesMatchType: string;
+  matchConfidence?: string;
+  matchOverridden?: string;
   releaseSource: string;
   indexerFlags: string;
-  releaseType: string;
 }
 
 export interface DownloadFailedHistory {
@@ -48,13 +47,13 @@ export interface DownloadFolderImportedHistory {
   size: string;
 }
 
-export interface EpisodeFileDeletedHistory {
+export interface GameFileDeletedHistory {
   customFormatScore?: string;
   reason: 'Manual' | 'MissingFromDisk' | 'Upgrade';
   size: string;
 }
 
-export interface EpisodeFileRenamedHistory {
+export interface GameFileRenamedHistory {
   sourcePath: string;
   sourceRelativePath: string;
   path: string;
@@ -69,13 +68,16 @@ export type HistoryData =
   | GrabbedHistoryData
   | DownloadFailedHistory
   | DownloadFolderImportedHistory
-  | EpisodeFileDeletedHistory
-  | EpisodeFileRenamedHistory
+  | GameFileDeletedHistory
+  | GameFileRenamedHistory
   | DownloadIgnoredHistory;
 
 export default interface History {
-  episodeId: number;
-  seriesId: number;
+  gameId: number;
+  gameTitle?: string;
+  platformReleaseId: number;
+  platformId?: string;
+  edition?: string;
   sourceTitle: string;
   languages: Language[];
   quality: QualityModel;

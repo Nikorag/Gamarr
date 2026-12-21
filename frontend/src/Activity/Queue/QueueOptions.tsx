@@ -11,7 +11,7 @@ import translate from 'Utilities/String/translate';
 
 function QueueOptions() {
   const dispatch = useDispatch();
-  const { includeUnknownSeriesItems } = useSelector(
+  const { includeUnknownGameItems } = useSelector(
     (state: AppState) => state.queue.options
   );
 
@@ -23,7 +23,7 @@ function QueueOptions() {
         })
       );
 
-      if (name === 'includeUnknownSeriesItems') {
+      if (name === 'includeUnknownGameItems') {
         dispatch(gotoQueuePage({ page: 1 }));
       }
     },
@@ -32,13 +32,13 @@ function QueueOptions() {
 
   return (
     <FormGroup>
-      <FormLabel>{translate('ShowUnknownSeriesItems')}</FormLabel>
+      <FormLabel>{translate('ShowUnknownGameItems')}</FormLabel>
 
       <FormInputGroup
         type={inputTypes.CHECK}
-        name="includeUnknownSeriesItems"
-        value={includeUnknownSeriesItems}
-        helpText={translate('ShowUnknownSeriesItemsHelpText')}
+        name="includeUnknownGameItems"
+        value={includeUnknownGameItems}
+        helpText={translate('ShowUnknownGameItemsHelpText')}
         onChange={handleOptionChange}
       />
     </FormGroup>

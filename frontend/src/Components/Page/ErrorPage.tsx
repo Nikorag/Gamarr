@@ -8,7 +8,6 @@ interface ErrorPageProps {
   version: string;
   isLocalStorageSupported: boolean;
   translationsError?: Error;
-  seriesError?: Error;
   customFiltersError?: Error;
   tagsError?: Error;
   qualityProfilesError?: Error;
@@ -21,7 +20,6 @@ function ErrorPage(props: ErrorPageProps) {
     version,
     isLocalStorageSupported,
     translationsError,
-    seriesError,
     customFiltersError,
     tagsError,
     qualityProfilesError,
@@ -37,11 +35,6 @@ function ErrorPage(props: ErrorPageProps) {
     errorMessage = getErrorMessage(
       translationsError,
       translate('FailedToLoadTranslationsFromApi')
-    );
-  } else if (seriesError) {
-    errorMessage = getErrorMessage(
-      seriesError,
-      translate('FailedToLoadSeriesFromApi')
     );
   } else if (customFiltersError) {
     errorMessage = getErrorMessage(

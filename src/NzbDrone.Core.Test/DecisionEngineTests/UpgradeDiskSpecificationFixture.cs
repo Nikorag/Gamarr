@@ -8,16 +8,14 @@ using NzbDrone.Common.Serializer;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.DecisionEngine.Specifications;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Languages;
-using NzbDrone.Core.MediaFiles;
-using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Profiles;
 using NzbDrone.Core.Profiles.Qualities;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Test.CustomFormats;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.Test.DecisionEngineTests
 {
@@ -27,10 +25,10 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
     {
         private UpgradeDiskSpecification _upgradeDisk;
 
-        private RemoteEpisode _parseResultMulti;
-        private RemoteEpisode _parseResultSingle;
-        private EpisodeFile _firstFile;
-        private EpisodeFile _secondFile;
+        private RemoteGame _parseResultMulti;
+        private RemoteGame _parseResultSingle;
+        private GameFile _firstFile;
+        private GameFile _secondFile;
 
         [SetUp]
         public void Setup()
@@ -40,13 +38,10 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
 
             CustomFormatsTestHelpers.GivenCustomFormats();
 
-            _firstFile = new EpisodeFile { Quality = new QualityModel(Quality.Bluray1080p, new Revision(version: 2)), DateAdded = DateTime.Now, Languages = new List<Language> { Language.English } };
-            _secondFile = new EpisodeFile { Quality = new QualityModel(Quality.Bluray1080p, new Revision(version: 2)), DateAdded = DateTime.Now, Languages = new List<Language> { Language.English } };
+            _firstFile = new GameFile { Quality = new QualityModel(Quality.Bluray1080p, new Revision(version: 2)), DateAdded = DateTime.Now, Languages = new List<Language> { Language.English } };
+            _secondFile = new GameFile { Quality = new QualityModel(Quality.Bluray1080p, new Revision(version: 2)), DateAdded = DateTime.Now, Languages = new List<Language> { Language.English } };
 
-            var singleEpisodeList = new List<Episode> { new Episode { EpisodeFile = _firstFile, EpisodeFileId = 1 }, new Episode { EpisodeFile = null } };
-            var doubleEpisodeList = new List<Episode> { new Episode { EpisodeFile = _firstFile, EpisodeFileId = 1 }, new Episode { EpisodeFile = _secondFile, EpisodeFileId = 1 }, new Episode { EpisodeFile = null } };
-
-            var fakeSeries = Builder<Series>.CreateNew()
+            var fakePlatformRelease = Builder<PlatformRelease>.CreateNew()
                 .With(c => c.QualityProfile = new QualityProfile
                 {
                     UpgradeAllowed = true,
@@ -57,25 +52,31 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
                 })
                 .Build();
 
-            _parseResultMulti = new RemoteEpisode
+            _parseResultMulti = new RemoteGame
             {
-                Series = fakeSeries,
-                ParsedEpisodeInfo = new ParsedEpisodeInfo { Quality = new QualityModel(Quality.DVD, new Revision(version: 2)), Languages = new List<Language> { Language.English } },
-                Episodes = doubleEpisodeList,
+                PlatformRelease = fakePlatformRelease,
+                Quality = new QualityModel(Quality.DVD, new Revision(version: 2)), Languages = new List<Language> { Language.English },
                 CustomFormats = new List<CustomFormat>()
             };
 
-            _parseResultSingle = new RemoteEpisode
+            _parseResultSingle = new RemoteGame
             {
-                Series = fakeSeries,
-                ParsedEpisodeInfo = new ParsedEpisodeInfo { Quality = new QualityModel(Quality.DVD, new Revision(version: 2)), Languages = new List<Language> { Language.English } },
-                Episodes = singleEpisodeList,
+                PlatformRelease = fakePlatformRelease,
+                Quality = new QualityModel(Quality.DVD, new Revision(version: 2)), Languages = new List<Language> { Language.English },
                 CustomFormats = new List<CustomFormat>()
             };
 
             Mocker.GetMock<ICustomFormatCalculationService>()
-                  .Setup(x => x.ParseCustomFormat(It.IsAny<EpisodeFile>()))
+                  .Setup(x => x.ParseCustomFormat(It.IsAny<GameFile>()))
                   .Returns(new List<CustomFormat>());
+
+            Mocker.GetMock<IGameFileService>()
+                  .Setup(x => x.GetCompetingFiles(_parseResultMulti))
+                  .Returns(() => new List<GameFile> { _firstFile, _secondFile });
+
+            Mocker.GetMock<IGameFileService>()
+                  .Setup(x => x.GetCompetingFiles(_parseResultSingle))
+                  .Returns(() => new List<GameFile> { _firstFile });
         }
 
         private void GivenProfile(QualityProfile profile)
@@ -83,8 +84,8 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
             CustomFormatsTestHelpers.GivenCustomFormats();
             profile.FormatItems = CustomFormatsTestHelpers.GetSampleFormatItems();
             profile.MinFormatScore = 0;
-            _parseResultMulti.Series.QualityProfile = profile;
-            _parseResultSingle.Series.QualityProfile = profile;
+            _parseResultMulti.PlatformRelease.QualityProfile = profile;
+            _parseResultSingle.PlatformRelease.QualityProfile = profile;
 
             Console.WriteLine(profile.ToJson());
         }
@@ -97,14 +98,14 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
 
         private void GivenNewQuality(QualityModel quality)
         {
-            _parseResultMulti.ParsedEpisodeInfo.Quality = quality;
-            _parseResultSingle.ParsedEpisodeInfo.Quality = quality;
+            _parseResultMulti.Quality = quality;
+            _parseResultSingle.Quality = quality;
         }
 
         private void GivenOldCustomFormats(List<CustomFormat> formats)
         {
             Mocker.GetMock<ICustomFormatCalculationService>()
-                .Setup(x => x.ParseCustomFormat(It.IsAny<EpisodeFile>()))
+                .Setup(x => x.ParseCustomFormat(It.IsAny<GameFile>()))
                 .Returns(formats);
         }
 
@@ -125,29 +126,24 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
         }
 
         [Test]
-        public void should_return_true_if_episode_has_no_existing_file()
+        public void should_return_true_if_platform_release_has_no_competing_file()
         {
-            _parseResultSingle.Episodes.ForEach(c => c.EpisodeFileId = 0);
-            _upgradeDisk.IsSatisfiedBy(_parseResultSingle, new()).Accepted.Should().BeTrue();
-        }
-
-        [Test]
-        public void should_return_true_if_single_episode_doesnt_exist_on_disk()
-        {
-            _parseResultSingle.Episodes = new List<Episode>();
+            Mocker.GetMock<IGameFileService>()
+                  .Setup(x => x.GetCompetingFiles(_parseResultSingle))
+                  .Returns(new List<GameFile>());
 
             _upgradeDisk.IsSatisfiedBy(_parseResultSingle, new()).Accepted.Should().BeTrue();
         }
 
         [Test]
-        public void should_be_upgradable_if_only_episode_is_upgradable()
+        public void should_be_upgradable_if_only_file_is_upgradable()
         {
             WithFirstFileUpgradable();
             _upgradeDisk.IsSatisfiedBy(_parseResultSingle, new()).Accepted.Should().BeTrue();
         }
 
         [Test]
-        public void should_be_upgradable_if_both_episodes_are_upgradable()
+        public void should_be_upgradable_if_both_files_are_upgradable()
         {
             WithFirstFileUpgradable();
             WithSecondFileUpgradable();
@@ -155,20 +151,20 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
         }
 
         [Test]
-        public void should_be_not_upgradable_if_both_episodes_are_not_upgradable()
+        public void should_be_not_upgradable_if_both_files_are_not_upgradable()
         {
             _upgradeDisk.IsSatisfiedBy(_parseResultMulti, new()).Accepted.Should().BeFalse();
         }
 
         [Test]
-        public void should_be_not_upgradable_if_only_first_episodes_is_upgradable()
+        public void should_be_not_upgradable_if_only_first_files_is_upgradable()
         {
             WithFirstFileUpgradable();
             _upgradeDisk.IsSatisfiedBy(_parseResultMulti, new()).Accepted.Should().BeFalse();
         }
 
         [Test]
-        public void should_be_not_upgradable_if_only_second_episodes_is_upgradable()
+        public void should_be_not_upgradable_if_only_second_files_is_upgradable()
         {
             WithSecondFileUpgradable();
             _upgradeDisk.IsSatisfiedBy(_parseResultMulti, new()).Accepted.Should().BeFalse();
@@ -178,7 +174,7 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
         public void should_not_be_upgradable_if_qualities_are_the_same()
         {
             _firstFile.Quality = new QualityModel(Quality.WEBDL1080p);
-            _parseResultSingle.ParsedEpisodeInfo.Quality = new QualityModel(Quality.WEBDL1080p);
+            _parseResultSingle.Quality = new QualityModel(Quality.WEBDL1080p);
             _upgradeDisk.IsSatisfiedBy(_parseResultSingle, new()).Accepted.Should().BeFalse();
         }
 
@@ -186,18 +182,18 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
         public void should_not_be_upgradable_if_revision_downgrade_and_preferred_word_upgrade_if_propers_are_preferred()
         {
             Mocker.GetMock<ICustomFormatCalculationService>()
-                  .Setup(s => s.ParseCustomFormat(It.IsAny<EpisodeFile>()))
+                  .Setup(s => s.ParseCustomFormat(It.IsAny<GameFile>()))
                   .Returns(new List<CustomFormat>());
 
             _parseResultSingle.CustomFormatScore = 10;
 
             _firstFile.Quality = new QualityModel(Quality.WEBDL1080p, new Revision(2));
-            _parseResultSingle.ParsedEpisodeInfo.Quality = new QualityModel(Quality.WEBDL1080p);
+            _parseResultSingle.Quality = new QualityModel(Quality.WEBDL1080p);
             _upgradeDisk.IsSatisfiedBy(_parseResultSingle, new()).Accepted.Should().BeFalse();
         }
 
         [Test]
-        public void should_return_false_if_current_episode_is_equal_to_cutoff()
+        public void should_return_false_if_current_file_is_equal_to_cutoff()
         {
             GivenProfile(new QualityProfile
             {
@@ -211,7 +207,7 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
         }
 
         [Test]
-        public void should_return_false_if_current_episode_is_greater_than_cutoff()
+        public void should_return_false_if_current_file_is_greater_than_cutoff()
         {
             GivenProfile(new QualityProfile
             {
@@ -225,7 +221,7 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
         }
 
         [Test]
-        public void should_return_true_when_new_episode_is_proper_but_existing_is_not()
+        public void should_return_true_when_new_file_is_proper_but_existing_is_not()
         {
             GivenProfile(new QualityProfile
             {
@@ -316,7 +312,7 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
         [Test]
         public void should_return_false_if_custom_formats_is_met_and_quality_and_format_higher()
         {
-            var customFormat = new CustomFormat("My Format", new ResolutionSpecification { Value = (int)Resolution.R1080p }) { Id = 1 };
+            var customFormat = new CustomFormat("My Format", new ReleaseTitleSpecification { Value = "1080p" }) { Id = 1 };
 
             GivenProfile(new QualityProfile
             {
@@ -371,7 +367,7 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
         [Test]
         public void should_return_false_if_quality_profile_does_not_allow_upgrades_but_format_cutoff_is_above_current_score()
         {
-            var customFormat = new CustomFormat("My Format", new ResolutionSpecification { Value = (int)Resolution.R1080p }) { Id = 1 };
+            var customFormat = new CustomFormat("My Format", new ReleaseTitleSpecification { Value = "1080p" }) { Id = 1 };
 
             GivenProfile(new QualityProfile
             {
@@ -383,7 +379,7 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
                 UpgradeAllowed = false
             });
 
-            _parseResultSingle.Series.QualityProfile.Value.FormatItems = new List<ProfileFormatItem>
+            _parseResultSingle.PlatformRelease.QualityProfile.Value.FormatItems = new List<ProfileFormatItem>
             {
                 new ProfileFormatItem
                 {
@@ -404,7 +400,7 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
         [Test]
         public void should_return_false_if_quality_profile_does_not_allow_upgrades_but_format_cutoff_is_above_current_score_and_is_revision_upgrade()
         {
-            var customFormat = new CustomFormat("My Format", new ResolutionSpecification { Value = (int)Resolution.R1080p }) { Id = 1 };
+            var customFormat = new CustomFormat("My Format", new ReleaseTitleSpecification { Value = "1080p" }) { Id = 1 };
 
             Mocker.GetMock<IConfigService>()
                 .SetupGet(s => s.DownloadPropersAndRepacks)
@@ -420,7 +416,7 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
                 UpgradeAllowed = false
             });
 
-            _parseResultSingle.Series.QualityProfile.Value.FormatItems = new List<ProfileFormatItem>
+            _parseResultSingle.PlatformRelease.QualityProfile.Value.FormatItems = new List<ProfileFormatItem>
             {
                 new ProfileFormatItem
                 {

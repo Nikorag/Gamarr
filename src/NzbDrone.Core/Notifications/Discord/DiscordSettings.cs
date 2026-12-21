@@ -21,7 +21,7 @@ namespace NzbDrone.Core.Notifications.Discord
             GrabFields = new[]
             {
                 (int)DiscordGrabFieldType.Overview,
-                (int)DiscordGrabFieldType.Rating,
+                (int)DiscordGrabFieldType.Platform,
                 (int)DiscordGrabFieldType.Genres,
                 (int)DiscordGrabFieldType.Quality,
                 (int)DiscordGrabFieldType.Group,
@@ -32,28 +32,13 @@ namespace NzbDrone.Core.Notifications.Discord
                 (int)DiscordGrabFieldType.Fanart,
                 (int)DiscordGrabFieldType.Indexer,
                 (int)DiscordGrabFieldType.CustomFormats,
-                (int)DiscordGrabFieldType.CustomFormatScore
-            };
-            ImportFields = new[]
-            {
-                (int)DiscordImportFieldType.Overview,
-                (int)DiscordImportFieldType.Rating,
-                (int)DiscordImportFieldType.Genres,
-                (int)DiscordImportFieldType.Quality,
-                (int)DiscordImportFieldType.Codecs,
-                (int)DiscordImportFieldType.Group,
-                (int)DiscordImportFieldType.Size,
-                (int)DiscordImportFieldType.Languages,
-                (int)DiscordImportFieldType.Subtitles,
-                (int)DiscordImportFieldType.Links,
-                (int)DiscordImportFieldType.Release,
-                (int)DiscordImportFieldType.Poster,
-                (int)DiscordImportFieldType.Fanart
+                (int)DiscordGrabFieldType.CustomFormatScore,
+                (int)DiscordGrabFieldType.MatchConfidence
             };
             ManualInteractionFields = new[]
             {
                 (int)DiscordManualInteractionFieldType.Overview,
-                (int)DiscordManualInteractionFieldType.Rating,
+                (int)DiscordManualInteractionFieldType.Platform,
                 (int)DiscordManualInteractionFieldType.Genres,
                 (int)DiscordManualInteractionFieldType.Quality,
                 (int)DiscordManualInteractionFieldType.Group,
@@ -82,10 +67,7 @@ namespace NzbDrone.Core.Notifications.Discord
         [FieldDefinition(4, Label = "NotificationsDiscordSettingsOnGrabFields", Advanced = true, SelectOptions = typeof(DiscordGrabFieldType), HelpText = "NotificationsDiscordSettingsOnGrabFieldsHelpText", Type = FieldType.Select)]
         public IEnumerable<int> GrabFields { get; set; }
 
-        [FieldDefinition(5, Label = "NotificationsDiscordSettingsOnImportFields", Advanced = true, SelectOptions = typeof(DiscordImportFieldType), HelpText = "NotificationsDiscordSettingsOnImportFieldsHelpText", Type = FieldType.Select)]
-        public IEnumerable<int> ImportFields { get; set; }
-
-        [FieldDefinition(6, Label = "NotificationsDiscordSettingsOnManualInteractionFields", Advanced = true, SelectOptions = typeof(DiscordManualInteractionFieldType), HelpText = "NotificationsDiscordSettingsOnManualInteractionFieldsHelpText", Type = FieldType.Select)]
+        [FieldDefinition(5, Label = "NotificationsDiscordSettingsOnManualInteractionFields", Advanced = true, SelectOptions = typeof(DiscordManualInteractionFieldType), HelpText = "NotificationsDiscordSettingsOnManualInteractionFieldsHelpText", Type = FieldType.Select)]
         public IEnumerable<int> ManualInteractionFields { get; set; }
 
         public override NzbDroneValidationResult Validate()

@@ -68,28 +68,12 @@ function Settings() {
           {translate('DownloadClientsSettingsSummary')}
         </div>
 
-        <Link className={styles.link} to="/settings/importlists">
-          {translate('ImportLists')}
-        </Link>
-
-        <div className={styles.summary}>
-          {translate('ImportListsSettingsSummary')}
-        </div>
-
         <Link className={styles.link} to="/settings/connect">
           {translate('Connect')}
         </Link>
 
         <div className={styles.summary}>
           {translate('ConnectSettingsSummary')}
-        </div>
-
-        <Link className={styles.link} to="/settings/metadata">
-          {translate('Metadata')}
-        </Link>
-
-        <div className={styles.summary}>
-          {translate('MetadataSettingsSeriesSummary')}
         </div>
 
         <Link className={styles.link} to="/settings/tags">

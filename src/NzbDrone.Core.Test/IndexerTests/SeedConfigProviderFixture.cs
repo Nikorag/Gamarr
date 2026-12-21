@@ -20,7 +20,7 @@ namespace NzbDrone.Core.Test.IndexerTests
                   .Setup(v => v.GetSettings(It.IsAny<int>()))
                   .Returns<CachedIndexerSettings>(null);
 
-            var result = Subject.GetSeedConfiguration(new RemoteEpisode
+            var result = Subject.GetSeedConfiguration(new RemoteGame
             {
                 Release = new ReleaseInfo
                 {
@@ -39,16 +39,12 @@ namespace NzbDrone.Core.Test.IndexerTests
                   .Setup(v => v.GetSettings(It.IsAny<int>()))
                   .Returns<CachedIndexerSettings>(null);
 
-            var result = Subject.GetSeedConfiguration(new RemoteEpisode
+            var result = Subject.GetSeedConfiguration(new RemoteGame
             {
                 Release = new ReleaseInfo
                 {
                     DownloadProtocol = DownloadProtocol.Torrent,
                     IndexerId = 1
-                },
-                ParsedEpisodeInfo = new ParsedEpisodeInfo
-                {
-                    FullSeason = true
                 }
             });
 
@@ -56,10 +52,10 @@ namespace NzbDrone.Core.Test.IndexerTests
         }
 
         [Test]
-        public void should_return_season_time_for_season_packs()
+        public void should_return_seed_time_from_indexer_settings()
         {
             var settings = new TorznabSettings();
-            settings.SeedCriteria.SeasonPackSeedTime = 10;
+            settings.SeedCriteria.SeedTime = 10;
 
             Mocker.GetMock<ICachedIndexerSettingsProvider>()
                      .Setup(v => v.GetSettings(It.IsAny<int>()))
@@ -69,16 +65,12 @@ namespace NzbDrone.Core.Test.IndexerTests
                          SeedCriteriaSettings = settings.SeedCriteria
                      });
 
-            var result = Subject.GetSeedConfiguration(new RemoteEpisode
+            var result = Subject.GetSeedConfiguration(new RemoteGame
             {
                 Release = new ReleaseInfo
                 {
                     DownloadProtocol = DownloadProtocol.Torrent,
                     IndexerId = 1
-                },
-                ParsedEpisodeInfo = new ParsedEpisodeInfo
-                {
-                    FullSeason = true
                 }
             });
 

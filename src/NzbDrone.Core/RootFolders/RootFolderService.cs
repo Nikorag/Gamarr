@@ -4,12 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using NLog;
-using NzbDrone.Common;
 using NzbDrone.Common.Cache;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
-using NzbDrone.Core.Organizer;
-using NzbDrone.Core.Tv;
+using NzbDrone.Core.Games;
 
 namespace NzbDrone.Core.RootFolders
 {
@@ -27,8 +25,7 @@ namespace NzbDrone.Core.RootFolders
     {
         private readonly IRootFolderRepository _rootFolderRepository;
         private readonly IDiskProvider _diskProvider;
-        private readonly ISeriesRepository _seriesRepository;
-        private readonly INamingConfigService _namingConfigService;
+        private readonly IPlatformReleaseRepository _platformReleaseRepository;
         private readonly Logger _logger;
 
         private readonly ICached<string> _cache;
@@ -48,15 +45,13 @@ namespace NzbDrone.Core.RootFolders
 
         public RootFolderService(IRootFolderRepository rootFolderRepository,
                                  IDiskProvider diskProvider,
-                                 ISeriesRepository seriesRepository,
-                                 INamingConfigService namingConfigService,
+                                 IPlatformReleaseRepository platformReleaseRepository,
                                  ICacheManager cacheManager,
                                  Logger logger)
         {
             _rootFolderRepository = rootFolderRepository;
             _diskProvider = diskProvider;
-            _seriesRepository = seriesRepository;
-            _namingConfigService = namingConfigService;
+            _platformReleaseRepository = platformReleaseRepository;
             _logger = logger;
 
             _cache = cacheManager.GetCache<string>(GetType());
@@ -72,7 +67,7 @@ namespace NzbDrone.Core.RootFolders
         public List<RootFolder> AllWithUnmappedFolders()
         {
             var rootFolders = _rootFolderRepository.All().ToList();
-            var seriesPaths = _seriesRepository.AllSeriesPaths();
+            var libraryPaths = LibraryPaths();
 
             rootFolders.ForEach(folder =>
             {
@@ -80,7 +75,7 @@ namespace NzbDrone.Core.RootFolders
                 {
                     if (folder.Path.IsPathValid(PathValidationType.CurrentOs))
                     {
-                        GetDetails(folder, seriesPaths, true);
+                        GetDetails(folder, libraryPaths, true);
                     }
                 }
 
@@ -120,9 +115,9 @@ namespace NzbDrone.Core.RootFolders
             }
 
             _rootFolderRepository.Insert(rootFolder);
-            var seriesPaths = _seriesRepository.AllSeriesPaths();
+            var libraryPaths = LibraryPaths();
 
-            GetDetails(rootFolder, seriesPaths, true);
+            GetDetails(rootFolder, libraryPaths, true);
             _cache.Clear();
 
             return rootFolder;
@@ -134,7 +129,19 @@ namespace NzbDrone.Core.RootFolders
             _cache.Clear();
         }
 
-        private List<UnmappedFolder> GetUnmappedFolders(string path, Dictionary<int, string> seriesPaths)
+        // Paths in the library: each platform release's folder, or the folder holding its files.
+        private List<string> LibraryPaths()
+        {
+            return _platformReleaseRepository.All()
+                .Select(r => r.Path)
+                .Where(p => p.IsNotNullOrWhiteSpace())
+                .Distinct()
+                .ToList();
+        }
+
+        // Top-level folders of a root folder that hold nothing in the library. A platform folder (roms/snes)
+        // that holds library games is mapped, because a game's path is inside it.
+        private List<UnmappedFolder> GetUnmappedFolders(string path, List<string> libraryPaths)
         {
             _logger.Debug("Generating list of unmapped folders");
 
@@ -151,18 +158,9 @@ namespace NzbDrone.Core.RootFolders
                 return results;
             }
 
-            var subFolderDepth = _namingConfigService.GetConfig().SeriesFolderFormat.Count(f => f == Path.DirectorySeparatorChar);
-            var possibleSeriesFolders = _diskProvider.GetDirectories(path).ToList();
-
-            if (subFolderDepth > 0)
-            {
-                for (var i = 0; i < subFolderDepth; i++)
-                {
-                    possibleSeriesFolders = possibleSeriesFolders.SelectMany(_diskProvider.GetDirectories).ToList();
-                }
-            }
-
-            var unmappedFolders = possibleSeriesFolders.Except(seriesPaths.Select(s => s.Value), PathEqualityComparer.Instance).ToList();
+            var unmappedFolders = _diskProvider.GetDirectories(path)
+                .Where(folder => !libraryPaths.Any(libraryPath => folder.PathEquals(libraryPath) || folder.IsParentPath(libraryPath)))
+                .ToList();
 
             foreach (var unmappedFolder in unmappedFolders)
             {
@@ -185,9 +183,9 @@ namespace NzbDrone.Core.RootFolders
         public RootFolder Get(int id, bool timeout)
         {
             var rootFolder = _rootFolderRepository.Get(id);
-            var seriesPaths = _seriesRepository.AllSeriesPaths();
+            var libraryPaths = LibraryPaths();
 
-            GetDetails(rootFolder, seriesPaths, timeout);
+            GetDetails(rootFolder, libraryPaths, timeout);
 
             return rootFolder;
         }
@@ -197,7 +195,7 @@ namespace NzbDrone.Core.RootFolders
             return _cache.Get(path, () => GetBestRootFolderPathInternal(path), TimeSpan.FromDays(1));
         }
 
-        private void GetDetails(RootFolder rootFolder, Dictionary<int, string> seriesPaths, bool timeout)
+        private void GetDetails(RootFolder rootFolder, List<string> libraryPaths, bool timeout)
         {
             Task.Run(() =>
             {
@@ -206,7 +204,7 @@ namespace NzbDrone.Core.RootFolders
                     rootFolder.Accessible = true;
                     rootFolder.FreeSpace = _diskProvider.GetAvailableSpace(rootFolder.Path);
                     rootFolder.TotalSpace = _diskProvider.GetTotalSize(rootFolder.Path);
-                    rootFolder.UnmappedFolders = GetUnmappedFolders(rootFolder.Path, seriesPaths);
+                    rootFolder.UnmappedFolders = GetUnmappedFolders(rootFolder.Path, libraryPaths);
                 }
             }).Wait(timeout ? 5000 : -1);
         }

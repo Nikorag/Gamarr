@@ -1,0 +1,33 @@
+.title {
+  composes: cell from '~Components/Table/Cells/TableRowCell.css';
+
+  word-break: break-all;
+}
+
+.flag {
+  margin-left: 4px;
+}
+
+.nowrap {
+  composes: cell from '~Components/Table/Cells/TableRowCell.css';
+
+  white-space: nowrap;
+}
+
+.centered {
+  composes: cell from '~Components/Table/Cells/TableRowCell.css';
+
+  text-align: center;
+}
+
+.actions {
+  composes: cell from '~Components/Table/Cells/TableRowCell.css';
+
+  width: 70px;
+  white-space: nowrap;
+}
+
+.rejectionList {
+  margin: 0;
+  padding-left: 16px;
+}

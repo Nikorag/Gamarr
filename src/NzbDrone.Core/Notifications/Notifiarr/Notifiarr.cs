@@ -2,12 +2,11 @@ using System.Collections.Generic;
 using FluentValidation.Results;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Localization;
-using NzbDrone.Core.MediaCover;
-using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Notifications.Webhook;
+using NzbDrone.Core.Platforms;
 using NzbDrone.Core.Tags;
-using NzbDrone.Core.Tv;
 using NzbDrone.Core.Validation;
 
 namespace NzbDrone.Core.Notifications.Notifiarr
@@ -16,8 +15,8 @@ namespace NzbDrone.Core.Notifications.Notifiarr
     {
         private readonly INotifiarrProxy _proxy;
 
-        public Notifiarr(INotifiarrProxy proxy, IConfigFileProvider configFileProvider, IConfigService configService, ILocalizationService localizationService, ITagRepository tagRepository, IMapCoversToLocal mediaCoverService)
-            : base(configFileProvider, configService, localizationService, tagRepository, mediaCoverService)
+        public Notifiarr(INotifiarrProxy proxy, IConfigFileProvider configFileProvider, IConfigService configService, ILocalizationService localizationService, ITagRepository tagRepository, IMapGameCoversToLocal coverMapper, IPlatformRegistry platformRegistry)
+            : base(configFileProvider, configService, localizationService, tagRepository, coverMapper, platformRegistry)
         {
             _proxy = proxy;
         }
@@ -30,34 +29,14 @@ namespace NzbDrone.Core.Notifications.Notifiarr
             _proxy.SendNotification(BuildOnGrabPayload(message), Settings);
         }
 
-        public override void OnDownload(DownloadMessage message)
+        public override void OnGameAdd(GameAddMessage message)
         {
-            _proxy.SendNotification(BuildOnDownloadPayload(message), Settings);
+            _proxy.SendNotification(BuildOnGameAdd(message), Settings);
         }
 
-        public override void OnImportComplete(ImportCompleteMessage message)
+        public override void OnGameDelete(GameDeleteMessage deleteMessage)
         {
-            _proxy.SendNotification(BuildOnImportCompletePayload(message), Settings);
-        }
-
-        public override void OnRename(Series series, List<RenamedEpisodeFile> renamedFiles)
-        {
-            _proxy.SendNotification(BuildOnRenamePayload(series, renamedFiles), Settings);
-        }
-
-        public override void OnEpisodeFileDelete(EpisodeDeleteMessage deleteMessage)
-        {
-            _proxy.SendNotification(BuildOnEpisodeFileDelete(deleteMessage), Settings);
-        }
-
-        public override void OnSeriesAdd(SeriesAddMessage message)
-        {
-            _proxy.SendNotification(BuildOnSeriesAdd(message), Settings);
-        }
-
-        public override void OnSeriesDelete(SeriesDeleteMessage deleteMessage)
-        {
-            _proxy.SendNotification(BuildOnSeriesDelete(deleteMessage), Settings);
+            _proxy.SendNotification(BuildOnGameDelete(deleteMessage), Settings);
         }
 
         public override void OnHealthIssue(HealthCheck.HealthCheck healthCheck)

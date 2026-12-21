@@ -16,7 +16,7 @@ export const LIBRARY_SCAN_KEY = '/api/v1/libraryscan';
 
 type Error = ApiError;
 
-async function request<T, TData = unknown>(
+export async function request<T, TData = unknown>(
   path: string,
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
   body?: TData,

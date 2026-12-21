@@ -13,6 +13,7 @@ namespace NzbDrone.Core.Parser.Model
         public ReleaseInfo()
         {
             Languages = new List<Language>();
+            Categories = new List<int>();
         }
 
         public string Guid { get; set; }
@@ -24,11 +25,10 @@ namespace NzbDrone.Core.Parser.Model
         public int IndexerId { get; set; }
         public string Indexer { get; set; }
         public int IndexerPriority { get; set; }
-        public int SeasonSearchMaximumSingleEpisodeAge { get; set; }
         public DownloadProtocol DownloadProtocol { get; set; }
-        public int TvdbId { get; set; }
-        public int TvRageId { get; set; }
-        public string ImdbId { get; set; }
+
+        // Newznab/Torznab categories the indexer filed the release under.
+        public List<int> Categories { get; set; }
         public DateTime PublishDate { get; set; }
 
         public string Origin { get; set; }
@@ -101,9 +101,7 @@ namespace NzbDrone.Core.Parser.Model
                     stringBuilder.AppendLine("Indexer: " + Indexer ?? "Empty");
                     stringBuilder.AppendLine("CommentUrl: " + CommentUrl ?? "Empty");
                     stringBuilder.AppendLine("DownloadProtocol: " + DownloadProtocol ?? "Empty");
-                    stringBuilder.AppendLine("TvdbId: " + TvdbId ?? "Empty");
-                    stringBuilder.AppendLine("TvRageId: " + TvRageId ?? "Empty");
-                    stringBuilder.AppendLine("ImdbId: " + ImdbId ?? "Empty");
+                    stringBuilder.AppendLine("Categories: " + string.Join(",", Categories));
                     stringBuilder.AppendLine("PublishDate: " + PublishDate ?? "Empty");
                     return stringBuilder.ToString();
                 default:

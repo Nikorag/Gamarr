@@ -10,8 +10,8 @@ using NzbDrone.Core.Download;
 using NzbDrone.Core.Games.Commands;
 using NzbDrone.Core.HealthCheck;
 using NzbDrone.Core.Housekeeping;
-using NzbDrone.Core.ImportLists;
 using NzbDrone.Core.Indexers;
+using NzbDrone.Core.IndexerSearch;
 using NzbDrone.Core.Lifecycle;
 using NzbDrone.Core.MediaFiles.Commands;
 using NzbDrone.Core.Messaging.Commands;
@@ -84,9 +84,6 @@ namespace NzbDrone.Core.Jobs
                         TypeName = typeof(ApplicationUpdateCheckCommand).FullName
                     },
 
-                    // UpdateSceneMappingCommand is not scheduled: scene mappings come from Sonarr's services
-                    // and only apply to TV.
-
                     new ScheduledTask
                     {
                         Interval = 6 * 60,
@@ -111,10 +108,11 @@ namespace NzbDrone.Core.Jobs
                         TypeName = typeof(CleanUpRecycleBinCommand).FullName
                     },
 
+                    // Runs hourly; which releases are due depends on the scheduled search interval setting.
                     new ScheduledTask
                     {
-                        Interval = 5,
-                        TypeName = typeof(ImportListSyncCommand).FullName
+                        Interval = 60,
+                        TypeName = typeof(ScheduledGameSearchCommand).FullName
                     },
 
                     new ScheduledTask

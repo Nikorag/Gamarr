@@ -127,24 +127,24 @@ namespace NzbDrone.Core.Download.Clients.FreeboxDownload
             return queueItems;
         }
 
-        protected override string AddFromMagnetLink(RemoteEpisode remoteEpisode, string hash, string magnetLink)
+        protected override string AddFromMagnetLink(RemoteGame remoteGame, string hash, string magnetLink)
         {
             return _proxy.AddTaskFromUrl(magnetLink,
                                          GetDownloadDirectory().EncodeBase64(),
                                          ToBePaused(),
-                                         ToBeQueuedFirst(remoteEpisode),
-                                         GetSeedRatio(remoteEpisode),
+                                         ToBeQueuedFirst(remoteGame),
+                                         GetSeedRatio(remoteGame),
                                          Settings);
         }
 
-        protected override string AddFromTorrentFile(RemoteEpisode remoteEpisode, string hash, string filename, byte[] fileContent)
+        protected override string AddFromTorrentFile(RemoteGame remoteGame, string hash, string filename, byte[] fileContent)
         {
             return _proxy.AddTaskFromFile(filename,
                                           fileContent,
                                           GetDownloadDirectory().EncodeBase64(),
                                           ToBePaused(),
-                                          ToBeQueuedFirst(remoteEpisode),
-                                          GetSeedRatio(remoteEpisode),
+                                          ToBeQueuedFirst(remoteGame),
+                                          GetSeedRatio(remoteGame),
                                           Settings);
         }
 
@@ -208,10 +208,10 @@ namespace NzbDrone.Core.Download.Clients.FreeboxDownload
             return Settings.AddPaused;
         }
 
-        private bool ToBeQueuedFirst(RemoteEpisode remoteEpisode)
+        private bool ToBeQueuedFirst(RemoteGame remoteGame)
         {
-            if ((remoteEpisode.IsRecentEpisode() && Settings.RecentPriority == (int)FreeboxDownloadPriority.First) ||
-                (!remoteEpisode.IsRecentEpisode() && Settings.OlderPriority == (int)FreeboxDownloadPriority.First))
+            if ((remoteGame.IsRecentRelease() && Settings.RecentPriority == (int)FreeboxDownloadPriority.First) ||
+                (!remoteGame.IsRecentRelease() && Settings.OlderPriority == (int)FreeboxDownloadPriority.First))
             {
                 return true;
             }
@@ -219,14 +219,14 @@ namespace NzbDrone.Core.Download.Clients.FreeboxDownload
             return false;
         }
 
-        private double? GetSeedRatio(RemoteEpisode remoteEpisode)
+        private double? GetSeedRatio(RemoteGame remoteGame)
         {
-            if (remoteEpisode.SeedConfiguration == null || remoteEpisode.SeedConfiguration.Ratio == null)
+            if (remoteGame.SeedConfiguration == null || remoteGame.SeedConfiguration.Ratio == null)
             {
                 return null;
             }
 
-            return remoteEpisode.SeedConfiguration.Ratio.Value * 100;
+            return remoteGame.SeedConfiguration.Ratio.Value * 100;
         }
     }
 }

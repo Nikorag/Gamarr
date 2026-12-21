@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using FluentValidation.Results;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
-using NzbDrone.Core.Tv;
+using NzbDrone.Core.Games;
 
 namespace NzbDrone.Core.Notifications.Telegram
 {
@@ -10,11 +10,13 @@ namespace NzbDrone.Core.Notifications.Telegram
     {
         private readonly ITelegramProxy _proxy;
         private readonly IConfigFileProvider _configFileProvider;
+        private readonly INotificationMetadataLinkGenerator _linkGenerator;
 
-        public Telegram(ITelegramProxy proxy, IConfigFileProvider configFileProvider)
+        public Telegram(ITelegramProxy proxy, IConfigFileProvider configFileProvider, INotificationMetadataLinkGenerator linkGenerator)
         {
             _proxy = proxy;
             _configFileProvider = configFileProvider;
+            _linkGenerator = linkGenerator;
         }
 
         public override string Name => "Telegram";
@@ -24,54 +26,27 @@ namespace NzbDrone.Core.Notifications.Telegram
 
         public override void OnGrab(GrabMessage grabMessage)
         {
-            var title = Settings.IncludeAppNameInTitle ? EPISODE_GRABBED_TITLE_BRANDED : EPISODE_GRABBED_TITLE;
+            var title = Settings.IncludeAppNameInTitle ? GAME_GRABBED_TITLE_BRANDED : GAME_GRABBED_TITLE;
             title = Settings.IncludeInstanceNameInTitle ? $"{title} - {InstanceName}" : title;
-            var links = GetLinks(grabMessage.Series);
+            var links = GetLinks(grabMessage.Game);
 
             _proxy.SendNotification(title, grabMessage.Message, links, Settings);
         }
 
-        public override void OnDownload(DownloadMessage message)
+        public override void OnGameAdd(GameAddMessage message)
         {
-            var title = Settings.IncludeAppNameInTitle ? EPISODE_DOWNLOADED_TITLE_BRANDED : EPISODE_DOWNLOADED_TITLE;
+            var title = Settings.IncludeAppNameInTitle ? GAME_ADDED_TITLE_BRANDED : GAME_ADDED_TITLE;
             title = Settings.IncludeInstanceNameInTitle ? $"{title} - {InstanceName}" : title;
-            var links = GetLinks(message.Series);
+            var links = GetLinks(message.Game);
 
             _proxy.SendNotification(title, message.Message, links, Settings);
         }
 
-        public override void OnImportComplete(ImportCompleteMessage message)
+        public override void OnGameDelete(GameDeleteMessage deleteMessage)
         {
-            var title = Settings.IncludeAppNameInTitle ? EPISODE_DOWNLOADED_TITLE_BRANDED : EPISODE_DOWNLOADED_TITLE;
+            var title = Settings.IncludeAppNameInTitle ? GAME_DELETED_TITLE_BRANDED : GAME_DELETED_TITLE;
             title = Settings.IncludeInstanceNameInTitle ? $"{title} - {InstanceName}" : title;
-            var links = GetLinks(message.Series);
-
-            _proxy.SendNotification(title, message.Message, links, Settings);
-        }
-
-        public override void OnEpisodeFileDelete(EpisodeDeleteMessage deleteMessage)
-        {
-            var title = Settings.IncludeAppNameInTitle ? EPISODE_DELETED_TITLE_BRANDED : EPISODE_DELETED_TITLE;
-            title = Settings.IncludeInstanceNameInTitle ? $"{title} - {InstanceName}" : title;
-            var links = GetLinks(deleteMessage.Series);
-
-            _proxy.SendNotification(title, deleteMessage.Message, links, Settings);
-        }
-
-        public override void OnSeriesAdd(SeriesAddMessage message)
-        {
-            var title = Settings.IncludeAppNameInTitle ? SERIES_ADDED_TITLE_BRANDED : SERIES_ADDED_TITLE;
-            title = Settings.IncludeInstanceNameInTitle ? $"{title} - {InstanceName}" : title;
-            var links = GetLinks(message.Series);
-
-            _proxy.SendNotification(title, message.Message, links, Settings);
-        }
-
-        public override void OnSeriesDelete(SeriesDeleteMessage deleteMessage)
-        {
-            var title = Settings.IncludeAppNameInTitle ? SERIES_DELETED_TITLE_BRANDED : SERIES_DELETED_TITLE;
-            title = Settings.IncludeInstanceNameInTitle ? $"{title} - {InstanceName}" : title;
-            var links = GetLinks(deleteMessage.Series);
+            var links = GetLinks(deleteMessage.Game);
 
             _proxy.SendNotification(title, deleteMessage.Message, links, Settings);
         }
@@ -104,7 +79,7 @@ namespace NzbDrone.Core.Notifications.Telegram
         {
             var title = Settings.IncludeAppNameInTitle ? MANUAL_INTERACTION_REQUIRED_TITLE_BRANDED : MANUAL_INTERACTION_REQUIRED_TITLE;
             title = Settings.IncludeInstanceNameInTitle ? $"{title} - {InstanceName}" : title;
-            var links = GetLinks(message.Series);
+            var links = GetLinks(message.Game);
 
             _proxy.SendNotification(title, message.Message, links, Settings);
         }
@@ -118,9 +93,9 @@ namespace NzbDrone.Core.Notifications.Telegram
             return new ValidationResult(failures);
         }
 
-        private List<NotificationMetadataLink> GetLinks(Series series)
+        private List<NotificationMetadataLink> GetLinks(Game game)
         {
-            return NotificationMetadataLinkGenerator.GenerateLinks(series, Settings.MetadataLinks);
+            return _linkGenerator.GenerateLinks(game, Settings.MetadataLinks);
         }
     }
 }

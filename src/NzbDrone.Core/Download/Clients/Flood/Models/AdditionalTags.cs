@@ -4,10 +4,10 @@ namespace NzbDrone.Core.Download.Clients.Flood.Models
 {
     public enum AdditionalTags
     {
-        [FieldOption(Hint = "big-buck-bunny")]
+        [FieldOption(Hint = "super-mario-64")]
         TitleSlug = 0,
 
-        [FieldOption(Hint = "Bluray-2160p")]
+        [FieldOption(Hint = "Verified Dump")]
         Quality = 1,
 
         [FieldOption(Hint = "English")]
@@ -16,13 +16,13 @@ namespace NzbDrone.Core.Download.Clients.Flood.Models
         [FieldOption(Hint = "Example-Raws")]
         ReleaseGroup = 3,
 
-        [FieldOption(Hint = "2020")]
+        [FieldOption(Hint = "1996")]
         Year = 4,
 
         [FieldOption(Hint = "Torznab")]
         Indexer = 5,
 
-        [FieldOption(Hint = "C-SPAN")]
-        Network = 6
+        [FieldOption(Hint = "n64")]
+        Platform = 6
     }
 }

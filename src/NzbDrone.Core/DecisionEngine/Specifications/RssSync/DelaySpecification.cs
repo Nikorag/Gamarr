@@ -1,6 +1,7 @@
 using System.Linq;
 using NLog;
 using NzbDrone.Core.Download.Pending;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Profiles.Delay;
 using NzbDrone.Core.Qualities;
@@ -11,21 +12,24 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
     {
         private readonly IPendingReleaseService _pendingReleaseService;
         private readonly IDelayProfileService _delayProfileService;
+        private readonly IGameFileService _gameFileService;
         private readonly Logger _logger;
 
         public DelaySpecification(IPendingReleaseService pendingReleaseService,
                                   IDelayProfileService delayProfileService,
+                                  IGameFileService gameFileService,
                                   Logger logger)
         {
             _pendingReleaseService = pendingReleaseService;
             _delayProfileService = delayProfileService;
+            _gameFileService = gameFileService;
             _logger = logger;
         }
 
         public SpecificationPriority Priority => SpecificationPriority.Database;
         public RejectionType Type => RejectionType.Temporary;
 
-        public virtual DownloadSpecDecision IsSatisfiedBy(RemoteEpisode subject, ReleaseDecisionInformation information)
+        public virtual DownloadSpecDecision IsSatisfiedBy(RemoteGame subject, ReleaseDecisionInformation information)
         {
             if (information.SearchCriteria is { UserInvokedSearch: true })
             {
@@ -33,8 +37,8 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
                 return DownloadSpecDecision.Accept();
             }
 
-            var qualityProfile = subject.Series.QualityProfile.Value;
-            var delayProfile = _delayProfileService.BestForTags(subject.Series.Tags);
+            var qualityProfile = subject.PlatformRelease.QualityProfile.Value;
+            var delayProfile = _delayProfileService.BestForTags(subject.Tags);
             var delay = delayProfile.GetProtocolDelay(subject.Release.DownloadProtocol);
             var isPreferredProtocol = subject.Release.DownloadProtocol == delayProfile.PreferredProtocol;
 
@@ -50,10 +54,10 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
 
             if (isPreferredProtocol)
             {
-                foreach (var file in subject.Episodes.Where(c => c.EpisodeFileId != 0).Select(c => c.EpisodeFile.Value))
+                foreach (var file in _gameFileService.GetCompetingFiles(subject).Where(f => f.Quality != null))
                 {
                     var currentQuality = file.Quality;
-                    var newQuality = subject.ParsedEpisodeInfo.Quality;
+                    var newQuality = subject.Quality;
                     var qualityCompare = qualityComparer.Compare(newQuality?.Quality, currentQuality.Quality);
 
                     if (qualityCompare == 0 && newQuality?.Revision.CompareTo(currentQuality.Revision) > 0)
@@ -68,7 +72,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
             if (delayProfile.BypassIfHighestQuality)
             {
                 var bestQualityInProfile = qualityProfile.LastAllowedQuality();
-                var isBestInProfile = qualityComparer.Compare(subject.ParsedEpisodeInfo.Quality.Quality, bestQualityInProfile) >= 0;
+                var isBestInProfile = qualityComparer.Compare(subject.Quality.Quality, bestQualityInProfile) >= 0;
 
                 if (isBestInProfile && isPreferredProtocol)
                 {
@@ -90,9 +94,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
                 }
             }
 
-            var episodeIds = subject.Episodes.Select(e => e.Id);
-
-            var oldest = _pendingReleaseService.OldestPendingRelease(subject.Series.Id, episodeIds.ToArray());
+            var oldest = _pendingReleaseService.OldestPendingRelease(subject.PlatformRelease.Id);
 
             if (oldest != null && oldest.Release.AgeMinutes > delay)
             {

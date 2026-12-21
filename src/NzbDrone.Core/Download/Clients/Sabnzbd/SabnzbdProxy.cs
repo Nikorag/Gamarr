@@ -47,7 +47,7 @@ namespace NzbDrone.Core.Download.Clients.Sabnzbd
         {
             var request = BuildRequest("addfile", settings).Post();
 
-            request.AddQueryParam("cat", settings.TvCategory);
+            request.AddQueryParam("cat", settings.GameCategory);
             request.AddQueryParam("priority", priority);
 
             request.AddFormUpload("name", filename, nzbData, "application/x-nzb");
@@ -119,9 +119,9 @@ namespace NzbDrone.Core.Download.Clients.Sabnzbd
             request.AddQueryParam("start", start);
             request.AddQueryParam("limit", limit);
 
-            if (settings.TvCategory.IsNotNullOrWhiteSpace())
+            if (settings.GameCategory.IsNotNullOrWhiteSpace())
             {
-                request.AddQueryParam("category", settings.TvCategory);
+                request.AddQueryParam("category", settings.GameCategory);
             }
 
             var response = ProcessRequest(request, settings);
@@ -135,9 +135,9 @@ namespace NzbDrone.Core.Download.Clients.Sabnzbd
             request.AddQueryParam("start", start);
             request.AddQueryParam("limit", limit);
 
-            if (settings.TvCategory.IsNotNullOrWhiteSpace())
+            if (settings.GameCategory.IsNotNullOrWhiteSpace())
             {
-                request.AddQueryParam("category", settings.TvCategory);
+                request.AddQueryParam("category", settings.GameCategory);
             }
 
             var response = ProcessRequest(request, settings);

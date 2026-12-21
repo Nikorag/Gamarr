@@ -1,23 +1,19 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Profiles.Delay;
 using NzbDrone.Core.Qualities;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.DecisionEngine
 {
+    // Orders releases for the same platform release, best first.
     public class DownloadDecisionComparer : IComparer<DownloadDecision>
     {
         private readonly IConfigService _configService;
         private readonly IDelayProfileService _delayProfileService;
-
-        public delegate int CompareDelegate(DownloadDecision x, DownloadDecision y);
-        public delegate int CompareDelegate<TSubject, TValue>(DownloadDecision x, DownloadDecision y);
 
         public DownloadDecisionComparer(IConfigService configService, IDelayProfileService delayProfileService)
         {
@@ -25,140 +21,141 @@ namespace NzbDrone.Core.DecisionEngine
             _delayProfileService = delayProfileService;
         }
 
+        public delegate int CompareDelegate(DownloadDecision x, DownloadDecision y);
+
         public int Compare(DownloadDecision x, DownloadDecision y)
         {
             var comparers = new List<CompareDelegate>
             {
                 CompareQuality,
                 CompareCustomFormatScore,
+                ComparePreferredRegion,
+                ComparePreferredLanguage,
                 CompareProtocol,
-                CompareEpisodeCount,
-                CompareEpisodeNumber,
+                CompareMatchConfidence,
                 CompareIndexerPriority,
                 ComparePeersIfTorrent,
-                CompareAgeIfUsenet,
-                CompareSize
+                CompareAgeIfUsenet
             };
 
             return comparers.Select(comparer => comparer(x, y)).FirstOrDefault(result => result != 0);
         }
 
-        private int CompareBy<TSubject, TValue>(TSubject left, TSubject right, Func<TSubject, TValue> funcValue)
+        private static int CompareBy<TSubject, TValue>(TSubject left, TSubject right, Func<TSubject, TValue> funcValue)
             where TValue : IComparable<TValue>
         {
-            var leftValue = funcValue(left);
-            var rightValue = funcValue(right);
-
-            return leftValue.CompareTo(rightValue);
+            return funcValue(left).CompareTo(funcValue(right));
         }
 
-        private int CompareByReverse<TSubject, TValue>(TSubject left, TSubject right, Func<TSubject, TValue> funcValue)
+        private static int CompareByReverse<TSubject, TValue>(TSubject left, TSubject right, Func<TSubject, TValue> funcValue)
             where TValue : IComparable<TValue>
         {
             return CompareBy(left, right, funcValue) * -1;
         }
 
-        private int CompareAll(params int[] comparers)
+        private static int CompareAll(params int[] comparers)
         {
-            return comparers.Select(comparer => comparer).FirstOrDefault(result => result != 0);
-        }
-
-        private int CompareIndexerPriority(DownloadDecision x, DownloadDecision y)
-        {
-            return CompareByReverse(x.RemoteEpisode.Release, y.RemoteEpisode.Release, release => release.IndexerPriority);
+            return comparers.FirstOrDefault(result => result != 0);
         }
 
         private int CompareQuality(DownloadDecision x, DownloadDecision y)
         {
+            var byQuality = CompareBy(x.RemoteGame, y.RemoteGame, remoteGame => remoteGame.PlatformRelease.QualityProfile.Value.GetIndex(remoteGame.Quality.Quality));
+
             if (_configService.DownloadPropersAndRepacks == ProperDownloadTypes.DoNotPrefer)
             {
-                return CompareBy(x.RemoteEpisode, y.RemoteEpisode, remoteEpisode => remoteEpisode.Series.QualityProfile.Value.GetIndex(remoteEpisode.ParsedEpisodeInfo.Quality.Quality));
+                return byQuality;
             }
 
-            return CompareAll(
-                CompareBy(x.RemoteEpisode, y.RemoteEpisode, remoteEpisode => remoteEpisode.Series.QualityProfile.Value.GetIndex(remoteEpisode.ParsedEpisodeInfo.Quality.Quality)),
-                CompareBy(x.RemoteEpisode, y.RemoteEpisode, remoteEpisode => remoteEpisode.ParsedEpisodeInfo.Quality.Revision));
+            return CompareAll(byQuality, CompareBy(x.RemoteGame, y.RemoteGame, remoteGame => remoteGame.Quality.Revision));
         }
 
-        private int CompareCustomFormatScore(DownloadDecision x, DownloadDecision y)
+        private static int CompareCustomFormatScore(DownloadDecision x, DownloadDecision y)
         {
-            return CompareBy(x.RemoteEpisode, y.RemoteEpisode, remoteMovie => remoteMovie.CustomFormatScore);
+            return CompareBy(x.RemoteGame, y.RemoteGame, remoteGame => remoteGame.CustomFormatScore);
+        }
+
+        // Earlier preferred regions win; a release covering none of them comes last.
+        private static int ComparePreferredRegion(DownloadDecision x, DownloadDecision y)
+        {
+            return CompareByReverse(x.RemoteGame, y.RemoteGame, remoteGame =>
+                Rank(remoteGame.PlatformRelease.PreferredRegions, remoteGame.ParsedRelease?.Regions));
+        }
+
+        private static int ComparePreferredLanguage(DownloadDecision x, DownloadDecision y)
+        {
+            return CompareByReverse(x.RemoteGame, y.RemoteGame, remoteGame =>
+                Rank(remoteGame.PlatformRelease.PreferredLanguages, remoteGame.Languages));
+        }
+
+        private static int Rank<T>(List<T> preferred, List<T> values)
+        {
+            if (preferred == null || !preferred.Any())
+            {
+                return 0;
+            }
+
+            var index = preferred.FindIndex(p => values != null && values.Contains(p));
+
+            return index < 0 ? preferred.Count : index;
         }
 
         private int CompareProtocol(DownloadDecision x, DownloadDecision y)
         {
-            var result = CompareBy(x.RemoteEpisode, y.RemoteEpisode, remoteEpisode =>
+            return CompareBy(x.RemoteGame, y.RemoteGame, remoteGame =>
             {
-                var delayProfile = _delayProfileService.BestForTags(remoteEpisode.Series.Tags);
-                var downloadProtocol = remoteEpisode.Release.DownloadProtocol;
-                return downloadProtocol == delayProfile.PreferredProtocol;
+                var delayProfile = _delayProfileService.BestForTags(remoteGame.Tags);
+
+                return remoteGame.Release.DownloadProtocol == delayProfile.PreferredProtocol;
             });
-
-            return result;
         }
 
-        private int CompareEpisodeCount(DownloadDecision x, DownloadDecision y)
+        private static int CompareMatchConfidence(DownloadDecision x, DownloadDecision y)
         {
-            var seasonPackCompare = CompareBy(x.RemoteEpisode,
-                y.RemoteEpisode,
-                remoteEpisode => remoteEpisode.ParsedEpisodeInfo.FullSeason);
-
-            if (seasonPackCompare != 0)
-            {
-                return seasonPackCompare;
-            }
-
-            if (x.RemoteEpisode.Series.SeriesType == SeriesTypes.Anime &
-                y.RemoteEpisode.Series.SeriesType == SeriesTypes.Anime)
-            {
-                return CompareBy(x.RemoteEpisode, y.RemoteEpisode, remoteEpisode => remoteEpisode.Episodes.Count);
-            }
-
-            return CompareByReverse(x.RemoteEpisode, y.RemoteEpisode, remoteEpisode => remoteEpisode.Episodes.Count);
+            return CompareBy(x.RemoteGame, y.RemoteGame, remoteGame => remoteGame.MatchConfidence);
         }
 
-        private int CompareEpisodeNumber(DownloadDecision x, DownloadDecision y)
+        private static int CompareIndexerPriority(DownloadDecision x, DownloadDecision y)
         {
-            return CompareByReverse(x.RemoteEpisode, y.RemoteEpisode, remoteEpisode => remoteEpisode.Episodes.Select(e => e.EpisodeNumber).MinOrDefault());
+            return CompareByReverse(x.RemoteGame.Release, y.RemoteGame.Release, release => release.IndexerPriority);
         }
 
-        private int ComparePeersIfTorrent(DownloadDecision x, DownloadDecision y)
+        private static int ComparePeersIfTorrent(DownloadDecision x, DownloadDecision y)
         {
-            // Different protocols should get caught when checking the preferred protocol,
-            // since we're dealing with the same series in our comparisons
-            if (x.RemoteEpisode.Release.DownloadProtocol != DownloadProtocol.Torrent ||
-                y.RemoteEpisode.Release.DownloadProtocol != DownloadProtocol.Torrent)
+            // Different protocols are ordered by the preferred protocol, so only torrents are compared here.
+            if (x.RemoteGame.Release.DownloadProtocol != DownloadProtocol.Torrent ||
+                y.RemoteGame.Release.DownloadProtocol != DownloadProtocol.Torrent)
             {
                 return 0;
             }
 
             return CompareAll(
-                CompareBy(x.RemoteEpisode, y.RemoteEpisode, remoteEpisode =>
+                CompareBy(x.RemoteGame, y.RemoteGame, remoteGame =>
                 {
-                    var seeders = TorrentInfo.GetSeeders(remoteEpisode.Release);
+                    var seeders = TorrentInfo.GetSeeders(remoteGame.Release);
 
                     return seeders.HasValue && seeders.Value > 0 ? Math.Round(Math.Log10(seeders.Value)) : 0;
                 }),
-                CompareBy(x.RemoteEpisode, y.RemoteEpisode, remoteEpisode =>
+                CompareBy(x.RemoteGame, y.RemoteGame, remoteGame =>
                 {
-                    var peers = TorrentInfo.GetPeers(remoteEpisode.Release);
+                    var peers = TorrentInfo.GetPeers(remoteGame.Release);
 
                     return peers.HasValue && peers.Value > 0 ? Math.Round(Math.Log10(peers.Value)) : 0;
                 }));
         }
 
-        private int CompareAgeIfUsenet(DownloadDecision x, DownloadDecision y)
+        private static int CompareAgeIfUsenet(DownloadDecision x, DownloadDecision y)
         {
-            if (x.RemoteEpisode.Release.DownloadProtocol != DownloadProtocol.Usenet ||
-                y.RemoteEpisode.Release.DownloadProtocol != DownloadProtocol.Usenet)
+            if (x.RemoteGame.Release.DownloadProtocol != DownloadProtocol.Usenet ||
+                y.RemoteGame.Release.DownloadProtocol != DownloadProtocol.Usenet)
             {
                 return 0;
             }
 
-            return CompareBy(x.RemoteEpisode, y.RemoteEpisode, remoteEpisode =>
+            return CompareBy(x.RemoteGame, y.RemoteGame, remoteGame =>
             {
-                var ageHours = remoteEpisode.Release.AgeHours;
-                var age = remoteEpisode.Release.Age;
+                var ageHours = remoteGame.Release.AgeHours;
+                var age = remoteGame.Release.Age;
 
                 if (ageHours < 1)
                 {
@@ -177,33 +174,6 @@ namespace NzbDrone.Core.DecisionEngine
 
                 return Math.Round(Math.Log10(age)) * -1;
             });
-        }
-
-        private int CompareSize(DownloadDecision x, DownloadDecision y)
-        {
-            var sizeCompare =  CompareBy(x.RemoteEpisode, y.RemoteEpisode, remoteEpisode =>
-            {
-                var qualityProfile = remoteEpisode.Series.QualityProfile.Value;
-                var qualityIndex = qualityProfile.GetIndex(remoteEpisode.ParsedEpisodeInfo.Quality.Quality, true);
-                var qualityOrGroup = qualityProfile.Items[qualityIndex.Index];
-                var item = qualityOrGroup.Quality == null ? qualityOrGroup.Items[qualityIndex.GroupIndex] : qualityOrGroup;
-                var preferredSize = item.PreferredSize;
-
-                // If no value for preferred it means unlimited so fallback to sort largest is best
-                if (preferredSize.HasValue && remoteEpisode.Series.Runtime > 0)
-                {
-                    var preferredEpisodeSize = remoteEpisode.Series.Runtime * preferredSize.Value.Megabytes();
-
-                    // Calculate closest to the preferred size
-                    return Math.Abs((remoteEpisode.Release.Size - preferredEpisodeSize).Round(200.Megabytes())) * (-1);
-                }
-                else
-                {
-                    return remoteEpisode.Release.Size.Round(200.Megabytes());
-                }
-            });
-
-            return sizeCompare;
         }
     }
 }

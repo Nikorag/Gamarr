@@ -9,7 +9,6 @@ using NzbDrone.Common.Http;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Indexers.Newznab;
 using NzbDrone.Core.Localization;
-using NzbDrone.Core.Parser;
 using NzbDrone.Core.ThingiProvider;
 using NzbDrone.Core.Validation;
 
@@ -24,8 +23,8 @@ namespace NzbDrone.Core.Indexers.Torznab
         public override DownloadProtocol Protocol => DownloadProtocol.Torrent;
         public override int PageSize => GetProviderPageSize();
 
-        public Torznab(INewznabCapabilitiesProvider capabilitiesProvider, IHttpClient httpClient, IIndexerStatusService indexerStatusService, IConfigService configService, IParsingService parsingService, Logger logger, ILocalizationService localizationService)
-            : base(httpClient, indexerStatusService, configService, parsingService, logger, localizationService)
+        public Torznab(INewznabCapabilitiesProvider capabilitiesProvider, IHttpClient httpClient, IIndexerStatusService indexerStatusService, IConfigService configService, Logger logger, ILocalizationService localizationService)
+            : base(httpClient, indexerStatusService, configService, logger, localizationService)
         {
             _capabilitiesProvider = capabilitiesProvider;
         }
@@ -45,51 +44,8 @@ namespace NzbDrone.Core.Indexers.Torznab
             return new TorznabRssParser();
         }
 
-        public override IEnumerable<ProviderDefinition> DefaultDefinitions
-        {
-            get
-            {
-                yield return GetDefinition("AnimeTosho Torrents", GetSettings("https://feed.animetosho.org", apiPath: @"/nabapi", categories: Array.Empty<int>(), animeCategories: new[] { 5070 }));
-            }
-        }
-
-        private IndexerDefinition GetDefinition(string name, TorznabSettings settings)
-        {
-            return new IndexerDefinition
-            {
-                EnableRss = false,
-                EnableAutomaticSearch = false,
-                EnableInteractiveSearch = false,
-                Name = name,
-                Implementation = GetType().Name,
-                Settings = settings,
-                Protocol = DownloadProtocol.Usenet,
-                SupportsRss = SupportsRss,
-                SupportsSearch = SupportsSearch
-            };
-        }
-
-        private TorznabSettings GetSettings(string url, string apiPath = null, int[] categories = null, int[] animeCategories = null)
-        {
-            var settings = new TorznabSettings { BaseUrl = url };
-
-            if (categories != null)
-            {
-                settings.Categories = categories;
-            }
-
-            if (animeCategories != null)
-            {
-                settings.AnimeCategories = animeCategories;
-            }
-
-            if (apiPath.IsNotNullOrWhiteSpace())
-            {
-                settings.ApiPath = apiPath;
-            }
-
-            return settings;
-        }
+        // Torznab feeds are added by hand or from Prowlarr; there are no presets.
+        public override IEnumerable<ProviderDefinition> DefaultDefinitions => Enumerable.Empty<ProviderDefinition>();
 
         protected override async Task Test(List<ValidationFailure> failures)
         {

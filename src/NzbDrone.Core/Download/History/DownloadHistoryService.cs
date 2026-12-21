@@ -1,11 +1,9 @@
 using System;
-using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Common.Extensions;
-using NzbDrone.Core.History;
-using NzbDrone.Core.MediaFiles.Events;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Messaging.Events;
-using NzbDrone.Core.Tv.Events;
 
 namespace NzbDrone.Core.Download.History
 {
@@ -17,20 +15,16 @@ namespace NzbDrone.Core.Download.History
     }
 
     public class DownloadHistoryService : IDownloadHistoryService,
-                                          IHandle<EpisodeGrabbedEvent>,
-                                          IHandle<EpisodeImportedEvent>,
-                                          IHandle<DownloadCompletedEvent>,
+                                          IHandle<GameGrabbedEvent>,
                                           IHandle<DownloadFailedEvent>,
                                           IHandle<DownloadIgnoredEvent>,
-                                          IHandle<SeriesDeletedEvent>
+                                          IHandle<GameDeletedEvent>
     {
         private readonly IDownloadHistoryRepository _repository;
-        private readonly IHistoryService _historyService;
 
-        public DownloadHistoryService(IDownloadHistoryRepository repository, IHistoryService historyService)
+        public DownloadHistoryService(IDownloadHistoryRepository repository)
         {
             _repository = repository;
-            _historyService = historyService;
         }
 
         public bool DownloadAlreadyImported(string downloadId)
@@ -92,7 +86,7 @@ namespace NzbDrone.Core.Download.History
                               .FirstOrDefault(d => d.EventType == DownloadHistoryEventType.DownloadGrabbed);
         }
 
-        public void Handle(EpisodeGrabbedEvent message)
+        public void Handle(GameGrabbedEvent message)
         {
             // Don't store grabbed events for clients that don't download IDs
             if (message.DownloadId.IsNullOrWhiteSpace())
@@ -103,90 +97,30 @@ namespace NzbDrone.Core.Download.History
             var history = new DownloadHistory
             {
                 EventType = DownloadHistoryEventType.DownloadGrabbed,
-                SeriesId = message.Episode.Series.Id,
+                GameId = message.RemoteGame.Game.Id,
+                PlatformReleaseId = message.RemoteGame.PlatformRelease.Id,
                 DownloadId = message.DownloadId,
-                SourceTitle = message.Episode.Release.Title,
+                SourceTitle = message.RemoteGame.Release.Title,
                 Date = DateTime.UtcNow,
-                Protocol = message.Episode.Release.DownloadProtocol,
-                IndexerId = message.Episode.Release.IndexerId,
+                Protocol = message.RemoteGame.Release.DownloadProtocol,
+                IndexerId = message.RemoteGame.Release.IndexerId,
                 DownloadClientId = message.DownloadClientId,
-                Release =  message.Episode.Release
+                Release = message.RemoteGame.Release
             };
 
-            history.Data.Add("Indexer", message.Episode.Release.Indexer);
+            history.Data.Add("Indexer", message.RemoteGame.Release.Indexer);
             history.Data.Add("DownloadClient", message.DownloadClient);
             history.Data.Add("DownloadClientName", message.DownloadClientName);
-            history.Data.Add("CustomFormatScore", message.Episode.CustomFormatScore.ToString());
-
-            _repository.Insert(history);
-        }
-
-        public void Handle(EpisodeImportedEvent message)
-        {
-            if (!message.NewDownload)
-            {
-                return;
-            }
-
-            var downloadId = message.DownloadId;
-
-            // Try to find the downloadId if the user used manual import (from wanted: missing) or the
-            // API to import and downloadId wasn't provided.
-
-            if (downloadId.IsNullOrWhiteSpace())
-            {
-                downloadId = _historyService.FindDownloadId(message);
-            }
-
-            if (downloadId.IsNullOrWhiteSpace())
-            {
-                return;
-            }
-
-            var history = new DownloadHistory
-            {
-                EventType = DownloadHistoryEventType.FileImported,
-                SeriesId = message.ImportedEpisode.SeriesId,
-                DownloadId = downloadId,
-                SourceTitle = message.EpisodeInfo.Path,
-                Date = DateTime.UtcNow,
-                Protocol = message.DownloadClientInfo.Protocol,
-                DownloadClientId = message.DownloadClientInfo.Id
-            };
-
-            history.Data.Add("DownloadClient", message.DownloadClientInfo.Type);
-            history.Data.Add("DownloadClientName", message.DownloadClientInfo.Name);
-            history.Data.Add("SourcePath", message.EpisodeInfo.Path);
-            history.Data.Add("DestinationPath", Path.Combine(message.EpisodeInfo.Series.Path, message.ImportedEpisode.RelativePath));
-
-            _repository.Insert(history);
-        }
-
-        public void Handle(DownloadCompletedEvent message)
-        {
-            var downloadItem = message.TrackedDownload.DownloadItem;
-
-            var history = new DownloadHistory
-            {
-                EventType = DownloadHistoryEventType.DownloadImported,
-                SeriesId = message.SeriesId,
-                DownloadId = downloadItem.DownloadId,
-                SourceTitle = downloadItem.Title,
-                Date = DateTime.UtcNow,
-                Protocol = message.TrackedDownload.Protocol,
-                DownloadClientId = message.TrackedDownload.DownloadClient
-            };
-
-            history.Data.Add("DownloadClient", downloadItem.DownloadClientInfo.Type);
-            history.Data.Add("DownloadClientName", downloadItem.DownloadClientInfo.Name);
+            history.Data.Add("CustomFormatScore", message.RemoteGame.CustomFormatScore.ToString());
 
             _repository.Insert(history);
         }
 
         public void Handle(DownloadFailedEvent message)
         {
-            // Don't track failed download for an unknown download
-            if (message.TrackedDownload == null)
+            // Don't track failed download for an unknown download, or one without an id to key it by
+            // (blackhole downloads are linked to their grab by title instead).
+            if (message.TrackedDownload == null || message.DownloadId.IsNullOrWhiteSpace())
             {
                 return;
             }
@@ -194,7 +128,8 @@ namespace NzbDrone.Core.Download.History
             var history = new DownloadHistory
             {
                 EventType = DownloadHistoryEventType.DownloadFailed,
-                SeriesId = message.SeriesId,
+                GameId = message.GameId,
+                PlatformReleaseId = message.PlatformReleaseId,
                 DownloadId = message.DownloadId,
                 SourceTitle = message.SourceTitle,
                 Date = DateTime.UtcNow,
@@ -210,10 +145,16 @@ namespace NzbDrone.Core.Download.History
 
         public void Handle(DownloadIgnoredEvent message)
         {
+            if (message.DownloadId.IsNullOrWhiteSpace())
+            {
+                return;
+            }
+
             var history = new DownloadHistory
             {
                 EventType = DownloadHistoryEventType.DownloadIgnored,
-                SeriesId = message.SeriesId,
+                GameId = message.GameId,
+                PlatformReleaseId = message.PlatformReleaseId,
                 DownloadId = message.DownloadId,
                 SourceTitle = message.SourceTitle,
                 Date = DateTime.UtcNow,
@@ -227,9 +168,9 @@ namespace NzbDrone.Core.Download.History
             _repository.Insert(history);
         }
 
-        public void Handle(SeriesDeletedEvent message)
+        public void Handle(GameDeletedEvent message)
         {
-            _repository.DeleteBySeriesIds(message.Series.Select(m => m.Id).ToList());
+            _repository.DeleteByGameIds(new List<int> { message.Game.Id });
         }
     }
 }

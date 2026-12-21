@@ -1,4 +1,3 @@
-using System.Linq;
 using NLog;
 using NzbDrone.Core.Download.TrackedDownloads;
 using NzbDrone.Core.Messaging.Events;
@@ -24,22 +23,20 @@ namespace NzbDrone.Core.Download
 
         public bool IgnoreDownload(TrackedDownload trackedDownload)
         {
-            var series = trackedDownload.RemoteEpisode.Series;
+            var platformRelease = trackedDownload.RemoteGame?.PlatformRelease;
 
-            if (series == null)
+            if (platformRelease == null)
             {
-                _logger.Warn("Unable to ignore download for unknown series");
+                _logger.Warn("Unable to ignore download for unknown game");
                 return false;
             }
 
-            var episodes = trackedDownload.RemoteEpisode.Episodes;
-
             var downloadIgnoredEvent = new DownloadIgnoredEvent
                                       {
-                                          SeriesId = series.Id,
-                                          EpisodeIds = episodes.Select(e => e.Id).ToList(),
-                                          Languages = trackedDownload.RemoteEpisode.Languages,
-                                          Quality = trackedDownload.RemoteEpisode.ParsedEpisodeInfo.Quality,
+                                          GameId = platformRelease.GameId,
+                                          PlatformReleaseId = platformRelease.Id,
+                                          Languages = trackedDownload.RemoteGame.Languages,
+                                          Quality = trackedDownload.RemoteGame.Quality,
                                           SourceTitle = trackedDownload.DownloadItem.Title,
                                           DownloadClientInfo = trackedDownload.DownloadItem.DownloadClientInfo,
                                           DownloadId = trackedDownload.DownloadItem.DownloadId,

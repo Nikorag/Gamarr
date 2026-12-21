@@ -3,7 +3,7 @@ namespace NzbDrone.Core.Notifications.Discord
     public enum DiscordGrabFieldType
     {
         Overview,
-        Rating,
+        Platform,
         Genres,
         Quality,
         Group,
@@ -14,32 +14,14 @@ namespace NzbDrone.Core.Notifications.Discord
         Fanart,
         Indexer,
         CustomFormats,
-        CustomFormatScore
-    }
-
-    public enum DiscordImportFieldType
-    {
-        Overview,
-        Rating,
-        Genres,
-        Quality,
-        Codecs,
-        Group,
-        Size,
-        Languages,
-        Subtitles,
-        Links,
-        Release,
-        Poster,
-        Fanart,
-        CustomFormats,
-        CustomFormatScore
+        CustomFormatScore,
+        MatchConfidence
     }
 
     public enum DiscordManualInteractionFieldType
     {
         Overview,
-        Rating,
+        Platform,
         Genres,
         Quality,
         Group,

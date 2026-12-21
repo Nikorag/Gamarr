@@ -83,6 +83,22 @@ const LINKS: SidebarItem[] = [
   },
 
   {
+    iconName: icons.WARNING,
+    title: () => translate('Wanted'),
+    to: '/wanted/missing',
+    children: [
+      {
+        title: () => translate('Missing'),
+        to: '/wanted/missing',
+      },
+      {
+        title: () => translate('CutoffUnmet'),
+        to: '/wanted/cutoffunmet',
+      },
+    ],
+  },
+
+  {
     iconName: icons.SETTINGS,
     title: () => translate('Settings'),
     to: '/settings',
@@ -116,16 +132,8 @@ const LINKS: SidebarItem[] = [
         to: '/settings/downloadclients',
       },
       {
-        title: () => translate('ImportLists'),
-        to: '/settings/importlists',
-      },
-      {
         title: () => translate('Connect'),
         to: '/settings/connect',
-      },
-      {
-        title: () => translate('Metadata'),
-        to: '/settings/metadata',
       },
       {
         title: () => translate('Tags'),

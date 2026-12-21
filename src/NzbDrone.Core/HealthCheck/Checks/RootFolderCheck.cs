@@ -2,36 +2,33 @@ using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Localization;
-using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.RootFolders;
-using NzbDrone.Core.Tv;
-using NzbDrone.Core.Tv.Events;
 
 namespace NzbDrone.Core.HealthCheck.Checks
 {
-    [CheckOn(typeof(SeriesDeletedEvent))]
-    [CheckOn(typeof(SeriesMovedEvent))]
-    [CheckOn(typeof(EpisodeImportedEvent), CheckOnCondition.FailedOnly)]
-    [CheckOn(typeof(EpisodeImportFailedEvent), CheckOnCondition.SuccessfulOnly)]
+    [CheckOn(typeof(GameDeletedEvent))]
+    [CheckOn(typeof(PlatformReleaseDeletedEvent))]
+    [CheckOn(typeof(PlatformReleaseUpdatedEvent))]
     public class RootFolderCheck : HealthCheckBase
     {
-        private readonly ISeriesService _seriesService;
+        private readonly IPlatformReleaseService _platformReleaseService;
         private readonly IDiskProvider _diskProvider;
         private readonly IRootFolderService _rootFolderService;
 
-        public RootFolderCheck(ISeriesService seriesService, IDiskProvider diskProvider, IRootFolderService rootFolderService, ILocalizationService localizationService)
+        public RootFolderCheck(IPlatformReleaseService platformReleaseService, IDiskProvider diskProvider, IRootFolderService rootFolderService, ILocalizationService localizationService)
             : base(localizationService)
         {
-            _seriesService = seriesService;
+            _platformReleaseService = platformReleaseService;
             _diskProvider = diskProvider;
             _rootFolderService = rootFolderService;
         }
 
         public override HealthCheck Check()
         {
-            var rootFolders = _seriesService.GetAllSeriesPaths()
-                .Select(s => _rootFolderService.GetBestRootFolderPath(s.Value))
+            var rootFolders = _platformReleaseService.GetAllPaths()
+                .Select(s => _rootFolderService.GetBestRootFolderPath(s))
                 .Distinct();
 
             var missingRootFolders = rootFolders.Where(s => !s.IsPathValid(PathValidationType.CurrentOs) || !_diskProvider.FolderExists(s))

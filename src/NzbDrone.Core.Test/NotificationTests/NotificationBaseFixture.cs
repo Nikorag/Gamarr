@@ -1,11 +1,8 @@
 using System;
-using System.Collections.Generic;
 using FluentAssertions;
 using FluentValidation.Results;
 using NUnit.Framework;
-using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Notifications;
-using NzbDrone.Core.Tv;
 using NzbDrone.Core.Validation;
 using NzbDrone.Test.Common;
 
@@ -22,7 +19,7 @@ namespace NzbDrone.Core.Test.NotificationTests
             }
         }
 
-        private class TestNotificationWithOnDownload : NotificationBase<TestSetting>
+        private class TestNotificationWithOnGrab : NotificationBase<TestSetting>
         {
             public override string Name => "TestNotification";
             public override string Link => "";
@@ -32,9 +29,9 @@ namespace NzbDrone.Core.Test.NotificationTests
                 throw new NotImplementedException();
             }
 
-            public override void OnDownload(DownloadMessage downloadMessage)
+            public override void OnGrab(GrabMessage grabMessage)
             {
-                TestLogger.Info("OnDownload was called");
+                TestLogger.Info("OnGrab was called");
             }
         }
 
@@ -53,27 +50,17 @@ namespace NzbDrone.Core.Test.NotificationTests
                 TestLogger.Info("OnGrab was called");
             }
 
-            public override void OnDownload(DownloadMessage message)
+            public override void OnGameAdd(GameAddMessage message)
             {
-                TestLogger.Info("OnDownload was called");
+                TestLogger.Info("OnGameAdd was called");
             }
 
-            public override void OnRename(Series series, List<RenamedEpisodeFile> renamedFiles)
+            public override void OnGameDelete(GameDeleteMessage deleteMessage)
             {
-                TestLogger.Info("OnRename was called");
+                TestLogger.Info("OnGameDelete was called");
             }
 
-            public override void OnEpisodeFileDelete(EpisodeDeleteMessage message)
-            {
-                TestLogger.Info("Episode OnDelete was called");
-            }
-
-            public override void OnSeriesDelete(SeriesDeleteMessage deleteMessage)
-            {
-                TestLogger.Info("Series OnDelete was called");
-            }
-
-            public override void OnHealthIssue(NzbDrone.Core.HealthCheck.HealthCheck artist)
+            public override void OnHealthIssue(NzbDrone.Core.HealthCheck.HealthCheck healthCheck)
             {
                 TestLogger.Info("OnHealthIssue was called");
             }
@@ -106,15 +93,15 @@ namespace NzbDrone.Core.Test.NotificationTests
         }
 
         [Test]
-        public void should_support_OnUpgrade_should_link_to_OnDownload()
+        public void should_support_only_implemented_events()
         {
-            var notification = new TestNotificationWithOnDownload();
+            var notification = new TestNotificationWithOnGrab();
 
-            notification.SupportsOnDownload.Should().BeTrue();
-            notification.SupportsOnUpgrade.Should().BeTrue();
+            notification.SupportsOnGrab.Should().BeTrue();
 
-            notification.SupportsOnGrab.Should().BeFalse();
-            notification.SupportsOnRename.Should().BeFalse();
+            notification.SupportsOnGameAdd.Should().BeFalse();
+            notification.SupportsOnGameDelete.Should().BeFalse();
+            notification.SupportsOnHealthIssue.Should().BeFalse();
         }
 
         [Test]
@@ -123,12 +110,8 @@ namespace NzbDrone.Core.Test.NotificationTests
             var notification = new TestNotificationWithAllEvents();
 
             notification.SupportsOnGrab.Should().BeTrue();
-            notification.SupportsOnDownload.Should().BeTrue();
-            notification.SupportsOnUpgrade.Should().BeTrue();
-            notification.SupportsOnRename.Should().BeTrue();
-            notification.SupportsOnSeriesDelete.Should().BeTrue();
-            notification.SupportsOnEpisodeFileDelete.Should().BeTrue();
-            notification.SupportsOnEpisodeFileDeleteForUpgrade.Should().BeTrue();
+            notification.SupportsOnGameAdd.Should().BeTrue();
+            notification.SupportsOnGameDelete.Should().BeTrue();
             notification.SupportsOnHealthIssue.Should().BeTrue();
             notification.SupportsOnHealthRestored.Should().BeTrue();
             notification.SupportsOnApplicationUpdate.Should().BeTrue();
@@ -141,12 +124,8 @@ namespace NzbDrone.Core.Test.NotificationTests
             var notification = new TestNotificationWithNoEvents();
 
             notification.SupportsOnGrab.Should().BeFalse();
-            notification.SupportsOnDownload.Should().BeFalse();
-            notification.SupportsOnUpgrade.Should().BeFalse();
-            notification.SupportsOnRename.Should().BeFalse();
-            notification.SupportsOnSeriesDelete.Should().BeFalse();
-            notification.SupportsOnEpisodeFileDelete.Should().BeFalse();
-            notification.SupportsOnEpisodeFileDeleteForUpgrade.Should().BeFalse();
+            notification.SupportsOnGameAdd.Should().BeFalse();
+            notification.SupportsOnGameDelete.Should().BeFalse();
             notification.SupportsOnHealthIssue.Should().BeFalse();
             notification.SupportsOnHealthRestored.Should().BeFalse();
             notification.SupportsOnApplicationUpdate.Should().BeFalse();

@@ -6,7 +6,6 @@ using NzbDrone.Core.Download.TrackedDownloads;
 using NzbDrone.Core.Languages;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Qualities;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.Queue
 {
@@ -42,29 +41,16 @@ namespace NzbDrone.Core.Queue
             _queue.Remove(Find(id));
         }
 
-        private IEnumerable<Queue> MapQueue(TrackedDownload trackedDownload)
+        private static Queue MapQueueItem(TrackedDownload trackedDownload)
         {
-            if (trackedDownload.RemoteEpisode?.Episodes != null && trackedDownload.RemoteEpisode.Episodes.Any())
-            {
-                foreach (var episode in trackedDownload.RemoteEpisode.Episodes)
-                {
-                    yield return MapQueueItem(trackedDownload, episode);
-                }
-            }
-            else
-            {
-                yield return MapQueueItem(trackedDownload, null);
-            }
-        }
+            var remoteGame = trackedDownload.RemoteGame;
 
-        private Queue MapQueueItem(TrackedDownload trackedDownload, Episode episode)
-        {
             var queue = new Queue
             {
-                Series = trackedDownload.RemoteEpisode?.Series,
-                Episode = episode,
-                Languages = trackedDownload.RemoteEpisode?.Languages ?? new List<Language> { Language.Unknown },
-                Quality = trackedDownload.RemoteEpisode?.ParsedEpisodeInfo.Quality ?? new QualityModel(Quality.Unknown),
+                Game = remoteGame?.Game,
+                PlatformRelease = remoteGame?.PlatformRelease,
+                Languages = remoteGame?.Languages ?? new List<Language> { Language.Unknown },
+                Quality = remoteGame?.Quality ?? new QualityModel(Quality.Unknown),
                 Title = Parser.Parser.RemoveFileExtension(trackedDownload.DownloadItem.Title),
                 Size = trackedDownload.DownloadItem.TotalSize,
                 SizeLeft = trackedDownload.DownloadItem.RemainingSize,
@@ -74,7 +60,7 @@ namespace NzbDrone.Core.Queue
                 TrackedDownloadState = trackedDownload.State,
                 StatusMessages = trackedDownload.StatusMessages.ToList(),
                 ErrorMessage = trackedDownload.DownloadItem.Message,
-                RemoteEpisode = trackedDownload.RemoteEpisode,
+                RemoteGame = remoteGame,
                 DownloadId = trackedDownload.DownloadItem.DownloadId,
                 Protocol = trackedDownload.Protocol,
                 DownloadClient = trackedDownload.DownloadItem.DownloadClientInfo.Name,
@@ -84,7 +70,7 @@ namespace NzbDrone.Core.Queue
                 DownloadClientHasPostImportCategory = trackedDownload.DownloadItem.DownloadClientInfo.HasPostImportCategory
             };
 
-            queue.Id = HashConverter.GetHashInt31($"trackedDownload-{trackedDownload.DownloadClient}-{trackedDownload.DownloadItem.DownloadId}-ep{episode?.Id ?? 0}");
+            queue.Id = HashConverter.GetHashInt31($"trackedDownload-{trackedDownload.DownloadClient}-{trackedDownload.DownloadItem.DownloadId}");
 
             if (queue.TimeLeft.HasValue)
             {
@@ -99,7 +85,7 @@ namespace NzbDrone.Core.Queue
             _queue = message.TrackedDownloads
                 .Where(t => t.IsTrackable)
                 .OrderBy(c => c.DownloadItem.RemainingTime)
-                .SelectMany(MapQueue)
+                .Select(MapQueueItem)
                 .ToList();
 
             _eventAggregator.PublishEvent(new QueueUpdatedEvent());

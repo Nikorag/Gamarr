@@ -114,14 +114,8 @@ export default {
       return selectProviderSchema(state, section, payload, (selectedSchema) => {
         selectedSchema.name = selectedSchema.implementationName;
         selectedSchema.onGrab = selectedSchema.supportsOnGrab;
-        selectedSchema.onDownload = selectedSchema.supportsOnDownload;
-        selectedSchema.onUpgrade = selectedSchema.supportsOnUpgrade;
-        selectedSchema.onImportComplete = selectedSchema.supportsOnImportComplete;
-        selectedSchema.onRename = selectedSchema.supportsOnRename;
-        selectedSchema.onSeriesAdd = selectedSchema.supportsOnSeriesAdd;
-        selectedSchema.onSeriesDelete = selectedSchema.supportsOnSeriesDelete;
-        selectedSchema.onEpisodeFileDelete = selectedSchema.supportsOnEpisodeFileDelete;
-        selectedSchema.onEpisodeFileDeleteForUpgrade = selectedSchema.supportsOnEpisodeFileDeleteForUpgrade;
+        selectedSchema.onGameAdd = selectedSchema.supportsOnGameAdd;
+        selectedSchema.onGameDelete = selectedSchema.supportsOnGameDelete;
         selectedSchema.onApplicationUpdate = selectedSchema.supportsOnApplicationUpdate;
         selectedSchema.onManualInteractionRequired = selectedSchema.supportsOnManualInteractionRequired;
 

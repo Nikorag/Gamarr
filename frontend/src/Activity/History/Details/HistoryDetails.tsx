@@ -10,8 +10,8 @@ import {
   DownloadFailedHistory,
   DownloadFolderImportedHistory,
   DownloadIgnoredHistory,
-  EpisodeFileDeletedHistory,
-  EpisodeFileRenamedHistory,
+  GameFileDeletedHistory,
+  GameFileRenamedHistory,
   GrabbedHistoryData,
   HistoryData,
   HistoryEventType,
@@ -41,7 +41,8 @@ function HistoryDetails(props: HistoryDetailsProps) {
     const {
       indexer,
       releaseGroup,
-      seriesMatchType,
+      matchConfidence,
+      matchOverridden,
       releaseSource,
       customFormatScore,
       nzbInfoUrl,
@@ -108,11 +109,15 @@ function HistoryDetails(props: HistoryDetailsProps) {
           />
         ) : null}
 
-        {seriesMatchType ? (
+        {matchOverridden === 'True' || matchConfidence ? (
           <DescriptionListItem
             descriptionClassName={styles.description}
-            title={translate('SeriesMatchType')}
-            data={seriesMatchType}
+            title={translate('MatchConfidence')}
+            data={
+              matchOverridden === 'True'
+                ? translate('MatchOverriddenTooltip')
+                : `${matchConfidence}%`
+            }
           />
         ) : null}
 
@@ -244,9 +249,8 @@ function HistoryDetails(props: HistoryDetailsProps) {
     );
   }
 
-  if (eventType === 'episodeFileDeleted') {
-    const { reason, customFormatScore, size } =
-      data as EpisodeFileDeletedHistory;
+  if (eventType === 'gameFileDeleted') {
+    const { reason, customFormatScore, size } = data as GameFileDeletedHistory;
 
     let reasonMessage = '';
 
@@ -255,7 +259,7 @@ function HistoryDetails(props: HistoryDetailsProps) {
         reasonMessage = translate('DeletedReasonManual');
         break;
       case 'MissingFromDisk':
-        reasonMessage = translate('DeletedReasonEpisodeMissingFromDisk');
+        reasonMessage = translate('DeletedReasonGameMissingFromDisk');
         break;
       case 'Upgrade':
         reasonMessage = translate('DeletedReasonUpgrade');
@@ -287,9 +291,9 @@ function HistoryDetails(props: HistoryDetailsProps) {
     );
   }
 
-  if (eventType === 'episodeFileRenamed') {
+  if (eventType === 'gameFileRenamed') {
     const { sourcePath, sourceRelativePath, path, relativePath } =
-      data as EpisodeFileRenamedHistory;
+      data as GameFileRenamedHistory;
 
     return (
       <DescriptionList>

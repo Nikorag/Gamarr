@@ -4,16 +4,13 @@ namespace NzbDrone.Core.Notifications
 {
     public enum MetadataLinkType
     {
-        [FieldOption(Label = "IMDb")]
-        Imdb = 0,
+        [FieldOption(Label = "IGDB")]
+        Igdb = 0,
 
-        [FieldOption(Label = "TVDb")]
-        Tvdb = 1,
+        [FieldOption(Label = "ScreenScraper")]
+        ScreenScraper = 1,
 
-        [FieldOption(Label = "TVMaze")]
-        Tvmaze = 2,
-
-        [FieldOption(Label = "Trakt")]
-        Trakt = 3
+        [FieldOption(Label = "TheGamesDB")]
+        TheGamesDb = 2
     }
 }

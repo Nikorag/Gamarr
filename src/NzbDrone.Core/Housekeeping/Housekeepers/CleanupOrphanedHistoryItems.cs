@@ -14,30 +14,30 @@ namespace NzbDrone.Core.Housekeeping.Housekeepers
 
         public void Clean()
         {
-            CleanupOrphanedBySeries();
-            CleanupOrphanedByEpisode();
+            CleanupOrphanedByGame();
+            CleanupOrphanedByPlatformRelease();
         }
 
-        private void CleanupOrphanedBySeries()
+        private void CleanupOrphanedByGame()
         {
             using var mapper = _database.OpenConnection();
             mapper.Execute(@"DELETE FROM ""History""
                                      WHERE ""Id"" IN (
                                      SELECT ""History"".""Id"" FROM ""History""
-                                     LEFT OUTER JOIN ""Series""
-                                     ON ""History"".""SeriesId"" = ""Series"".""Id""
-                                     WHERE ""Series"".""Id"" IS NULL)");
+                                     LEFT OUTER JOIN ""Games""
+                                     ON ""History"".""GameId"" = ""Games"".""Id""
+                                     WHERE ""Games"".""Id"" IS NULL)");
         }
 
-        private void CleanupOrphanedByEpisode()
+        private void CleanupOrphanedByPlatformRelease()
         {
             using var mapper = _database.OpenConnection();
             mapper.Execute(@"DELETE FROM ""History""
                                      WHERE ""Id"" IN (
                                      SELECT ""History"".""Id"" FROM ""History""
-                                     LEFT OUTER JOIN ""Episodes""
-                                     ON ""History"".""EpisodeId"" = ""Episodes"".""Id""
-                                     WHERE ""Episodes"".""Id"" IS NULL)");
+                                     LEFT OUTER JOIN ""PlatformReleases""
+                                     ON ""History"".""PlatformReleaseId"" = ""PlatformReleases"".""Id""
+                                     WHERE ""PlatformReleases"".""Id"" IS NULL)");
         }
     }
 }

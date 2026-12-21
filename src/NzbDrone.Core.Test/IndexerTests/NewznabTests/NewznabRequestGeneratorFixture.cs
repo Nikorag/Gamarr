@@ -12,10 +12,7 @@ namespace NzbDrone.Core.Test.IndexerTests.NewznabTests
 {
     public class NewznabRequestGeneratorFixture : CoreTest<NewznabRequestGenerator>
     {
-        private SingleEpisodeSearchCriteria _singleEpisodeSearchCriteria;
-        private SeasonSearchCriteria _seasonSearchCriteria;
-        private AnimeEpisodeSearchCriteria _animeSearchCriteria;
-        private AnimeSeasonSearchCriteria _animeSeasonSearchCriteria;
+        private GameSearchCriteria _searchCriteria;
         private NewznabCapabilities _capabilities;
 
         [SetUp]
@@ -29,40 +26,14 @@ namespace NzbDrone.Core.Test.IndexerTests.NewznabTests
             Subject.Settings = new NewznabSettings()
             {
                 BaseUrl = "http://127.0.0.1:1234/",
-                Categories = new[] { 1, 2 },
-                AnimeCategories = new[] { 3, 4 },
+                Categories = new[] { 1000, 4050 },
                 ApiKey = "abcd",
             };
 
-            _singleEpisodeSearchCriteria = new SingleEpisodeSearchCriteria
+            _searchCriteria = new GameSearchCriteria
             {
-                Series = new Tv.Series { TvRageId = 10, TvdbId = 20, TvMazeId = 30, ImdbId = "t40", TmdbId = 50 },
-                SceneTitles = new List<string> { "Monkey Island" },
-                SeasonNumber = 1,
-                EpisodeNumber = 2
-            };
-
-            _seasonSearchCriteria = new SeasonSearchCriteria
-            {
-                Series = new Tv.Series { TvRageId = 10, TvdbId = 20, TvMazeId = 30, ImdbId = "t40", TmdbId = 50 },
-                SceneTitles = new List<string> { "Monkey Island" },
-                SeasonNumber = 1,
-            };
-
-            _animeSearchCriteria = new AnimeEpisodeSearchCriteria()
-            {
-                Series = new Tv.Series { TvRageId = 10, TvdbId = 20, TvMazeId = 30, ImdbId = "t40", TmdbId = 50 },
-                SceneTitles = new List<string>() { "Monkey+Island" },
-                AbsoluteEpisodeNumber = 100,
-                SeasonNumber = 5,
-                EpisodeNumber = 4
-            };
-
-            _animeSeasonSearchCriteria = new AnimeSeasonSearchCriteria()
-            {
-                Series = new Tv.Series { TvRageId = 10, TvdbId = 20, TvMazeId = 30, ImdbId = "t40", TmdbId = 50 },
-                SceneTitles = new List<string> { "Monkey Island" },
-                SeasonNumber = 3,
+                Queries = new List<string> { "Super Mario 64", "Super Mario 64 N64" },
+                Categories = new List<int> { 1080 }
             };
 
             _capabilities = new NewznabCapabilities();
@@ -72,8 +43,27 @@ namespace NzbDrone.Core.Test.IndexerTests.NewznabTests
                 .Returns(_capabilities);
         }
 
+        private void GivenOfferedCategories(params int[] subcategories)
+        {
+            _capabilities.Categories = new List<NewznabCategory>
+            {
+                new NewznabCategory
+                {
+                    Id = 1000,
+                    Name = "Console",
+                    Subcategories = subcategories.Select(c => new NewznabCategory { Id = c, Name = c.ToString() }).ToList()
+                },
+                new NewznabCategory { Id = 4000, Name = "PC", Subcategories = new List<NewznabCategory> { new NewznabCategory { Id = 4050, Name = "Games" } } }
+            };
+        }
+
+        private static string CategoriesOf(IndexerRequest request)
+        {
+            return request.Url.Query.Split('&').Single(p => p.StartsWith("cat=") || p.StartsWith("?cat=")).Split('=')[1];
+        }
+
         [Test]
-        public void should_use_all_categories_for_feed()
+        public void should_use_all_configured_categories_for_rss()
         {
             var results = Subject.GetRecentRequests();
 
@@ -81,53 +71,15 @@ namespace NzbDrone.Core.Test.IndexerTests.NewznabTests
 
             var page = results.GetAllTiers().First().First();
 
-            page.Url.Query.Should().Contain("&cat=1,2,3,4&");
-        }
-
-        [Test]
-        public void should_not_have_duplicate_categories()
-        {
-            Subject.Settings.Categories = new[] { 1, 2, 3 };
-
-            var results = Subject.GetRecentRequests();
-
-            results.GetAllTiers().Should().HaveCount(1);
-
-            var page = results.GetAllTiers().First().First();
-
-            page.Url.FullUri.Should().Contain("&cat=1,2,3,4&");
-        }
-
-        [Test]
-        public void should_use_only_anime_categories_for_anime_search()
-        {
-            var results = Subject.GetSearchRequests(_animeSearchCriteria);
-
-            results.GetAllTiers().Should().HaveCount(2);
-
-            var pages = results.GetTier(0).Select(t => t.First()).ToList();
-
-            pages[0].Url.FullUri.Should().Contain("&cat=3,4&");
-            pages[1].Url.FullUri.Should().Contain("&cat=3,4&");
-        }
-
-        [Test]
-        public void should_use_mode_search_for_anime()
-        {
-            var results = Subject.GetSearchRequests(_animeSearchCriteria);
-
-            results.GetAllTiers().Should().HaveCount(2);
-
-            results.GetAllTiers().First().First().Url.FullUri.Should().Contain("?t=tvsearch&");
-            results.GetAllTiers().Last().First().Url.FullUri.Should().Contain("?t=search&");
+            page.Url.Query.Should().Contain("t=search");
+            page.Url.Query.Should().Contain("cat=1000,4050");
+            page.Url.Query.Should().NotContain("&q=");
         }
 
         [Test]
         public void should_return_subsequent_pages()
         {
-            var results = Subject.GetSearchRequests(_animeSearchCriteria);
-
-            results.GetAllTiers().Should().HaveCount(2);
+            var results = Subject.GetSearchRequests(_searchCriteria);
 
             var pages = results.GetAllTiers().First().Take(3).ToList();
 
@@ -139,9 +91,7 @@ namespace NzbDrone.Core.Test.IndexerTests.NewznabTests
         [Test]
         public void should_not_get_unlimited_pages()
         {
-            var results = Subject.GetSearchRequests(_animeSearchCriteria);
-
-            results.GetAllTiers().Should().HaveCount(2);
+            var results = Subject.GetSearchRequests(_searchCriteria);
 
             var pages = results.GetAllTiers().First().Take(500).ToList();
 
@@ -149,304 +99,110 @@ namespace NzbDrone.Core.Test.IndexerTests.NewznabTests
         }
 
         [Test]
-        public void should_use_only_absolute_numbering_for_anime_search()
+        public void should_make_one_request_chain_per_query_with_q_parameter()
         {
-            var results = Subject.GetSearchRequests(_animeSearchCriteria);
+            var results = Subject.GetSearchRequests(_searchCriteria);
 
-            results.GetAllTiers().Should().HaveCount(2);
+            var chains = results.GetAllTiers().ToList();
+            chains.Should().HaveCount(2);
 
-            var pages = results.GetTier(0).Select(t => t.First()).ToList();
-
-            pages[0].Url.FullUri.Should().Contain("rid=10&q=100");
-            pages[1].Url.FullUri.Should().Contain("q=Monkey%20Island+100");
+            chains[0].First().Url.Query.Should().Contain("&q=Super%20Mario%2064");
+            chains[0].First().Url.Query.Should().NotContain("N64");
+            chains[1].First().Url.Query.Should().Contain("&q=Super%20Mario%2064%20N64");
         }
 
         [Test]
-        public void should_also_use_standard_numbering_for_anime_search()
+        public void should_replace_plus_with_space_in_query()
         {
-            Subject.Settings.AnimeStandardFormatSearch = true;
-            var results = Subject.GetSearchRequests(_animeSearchCriteria);
+            _searchCriteria.Queries = new List<string> { "Mario+Luigi" };
 
-            results.GetTier(0).Should().HaveCount(4);
-            var pages = results.GetTier(0).Select(t => t.First()).ToList();
+            var results = Subject.GetSearchRequests(_searchCriteria);
 
-            pages[0].Url.FullUri.Should().Contain("rid=10&q=100");
-            pages[1].Url.FullUri.Should().Contain("rid=10&season=5&ep=4");
-            pages[2].Url.FullUri.Should().Contain("q=Monkey%20Island+100");
-            pages[3].Url.FullUri.Should().Contain("q=Monkey%20Island&season=5&ep=4");
+            results.GetAllTiers().Single().First().Url.Query.Should().Contain("&q=Mario%20Luigi");
         }
 
         [Test]
-        public void should_search_by_standard_season_number()
+        public void should_not_search_if_indexer_does_not_support_q()
         {
-            Subject.Settings.AnimeStandardFormatSearch = true;
-            var results = Subject.GetSearchRequests(_animeSeasonSearchCriteria);
+            _capabilities.SupportedSearchParameters = new[] { "rid" };
 
-            results.GetTier(0).Should().HaveCount(2);
-            var pages = results.GetTier(0).Select(t => t.First()).ToList();
+            var results = Subject.GetSearchRequests(_searchCriteria);
 
-            pages[0].Url.FullUri.Should().Contain("rid=10&season=3");
-            pages[1].Url.FullUri.Should().Contain("q=Monkey%20Island&season=3");
-        }
-
-        [Test]
-        public void should_not_search_by_rid_if_not_supported()
-        {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "season", "ep" };
-
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
-
-            results.GetAllTiers().Should().HaveCount(1);
-
-            var page = results.GetAllTiers().First().First();
-
-            page.Url.Query.Should().NotContain("rid=10");
-            page.Url.Query.Should().Contain("q=Monkey");
-        }
-
-        [Test]
-        public void should_search_by_rid_if_supported()
-        {
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
-            results.GetTier(0).Should().HaveCount(1);
-
-            var page = results.GetAllTiers().First().First();
-
-            page.Url.Query.Should().Contain("rid=10");
-        }
-
-        [Test]
-        public void should_not_search_by_tvdbid_if_not_supported()
-        {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "season", "ep" };
-
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
-            results.GetTier(0).Should().HaveCount(1);
-
-            var page = results.GetAllTiers().First().First();
-
-            page.Url.Query.Should().NotContain("rid=10");
-            page.Url.Query.Should().Contain("q=Monkey");
-        }
-
-        [Test]
-        public void should_search_by_tvdbid_if_supported()
-        {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "tvdbid", "season", "ep" };
-
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
-            results.GetTier(0).Should().HaveCount(1);
-
-            var page = results.GetAllTiers().First().First();
-
-            page.Url.Query.Should().Contain("tvdbid=20");
-        }
-
-        [Test]
-        public void should_search_by_tvmaze_if_supported()
-        {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "tvmazeid", "season", "ep" };
-
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
-            results.GetTier(0).Should().HaveCount(1);
-
-            var page = results.GetAllTiers().First().First();
-
-            page.Url.Query.Should().Contain("tvmazeid=30");
-        }
-
-        [Test]
-        public void should_search_by_imdbid_if_supported()
-        {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "imdbid", "season", "ep" };
-
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
-            results.GetTier(0).Should().HaveCount(1);
-
-            var page = results.GetAllTiers().First().First();
-
-            page.Url.Query.Should().Contain("imdbid=t40");
-        }
-
-        [Test]
-        public void should_search_by_tmdb_if_supported()
-        {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "tmdbid", "season", "ep" };
-
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
-            results.GetTier(0).Should().HaveCount(1);
-
-            var page = results.GetAllTiers().First().First();
-
-            page.Url.Query.Should().Contain("tmdbid=50");
-        }
-
-        [Test]
-        public void should_prefer_search_by_tvdbid_if_rid_supported()
-        {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "tvdbid", "rid", "season", "ep" };
-
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
-            results.GetTier(0).Should().HaveCount(1);
-
-            var page = results.GetAllTiers().First().First();
-
-            page.Url.Query.Should().Contain("tvdbid=20");
-            page.Url.Query.Should().NotContain("rid=10");
-        }
-
-        [Test]
-        public void should_use_aggregrated_id_search_if_supported()
-        {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "tvdbid", "rid", "season", "ep" };
-            _capabilities.SupportsAggregateIdSearch = true;
-
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
-            results.GetTier(0).Should().HaveCount(1);
-
-            var page = results.GetTier(0).First().First();
-
-            page.Url.Query.Should().Contain("tvdbid=20");
-            page.Url.Query.Should().Contain("rid=10");
-        }
-
-        [Test]
-        public void should_not_use_aggregrated_id_search_if_no_ids_supported()
-        {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "season", "ep" };
-            _capabilities.SupportsAggregateIdSearch = true; // Turns true if indexer supplies supportedParams.
-
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
             results.Tiers.Should().Be(1);
-            results.GetTier(0).Should().HaveCount(1);
-
-            var page = results.GetTier(0).First().First();
-
-            page.Url.Query.Should().Contain("q=");
+            results.GetAllTiers().Should().BeEmpty();
         }
 
         [Test]
-        public void should_not_use_aggregrated_id_search_if_no_ids_are_known()
+        public void should_narrow_to_platform_category_offered_by_indexer_and_within_configured_parent()
         {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "rid", "season", "ep" };
-            _capabilities.SupportsAggregateIdSearch = true; // Turns true if indexer supplies supportedParams.
+            GivenOfferedCategories(1010, 1080);
 
-            _singleEpisodeSearchCriteria.Series.TvRageId = 0;
+            var results = Subject.GetSearchRequests(_searchCriteria);
 
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
-
-            var page = results.GetTier(0).First().First();
-
-            page.Url.Query.Should().Contain("q=");
+            CategoriesOf(results.GetAllTiers().First().First()).Should().Be("1080");
         }
 
         [Test]
-        public void should_fallback_to_title()
+        public void should_narrow_to_platform_category_when_indexer_does_not_report_categories()
         {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "title", "tvdbid", "rid", "season", "ep" };
-            _capabilities.SupportsAggregateIdSearch = true;
+            _capabilities.Categories = new List<NewznabCategory>();
 
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
-            results.Tiers.Should().Be(2);
-
-            var pageTier2 = results.GetTier(1).First().First();
-
-            pageTier2.Url.Query.Should().NotContain("tvdbid=20");
-            pageTier2.Url.Query.Should().NotContain("rid=10");
-            pageTier2.Url.Query.Should().NotContain("q=");
-            pageTier2.Url.Query.Should().Contain("title=Monkey%20Island");
+            Subject.SearchCategories(new[] { 1080 }).Should().BeEquivalentTo(new[] { 1080 });
         }
 
         [Test]
-        public void should_url_encode_title()
+        public void should_fall_back_to_configured_categories_when_indexer_does_not_offer_platform_category()
         {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "title", "tvdbid", "rid", "season", "ep" };
-            _capabilities.SupportsAggregateIdSearch = true;
+            GivenOfferedCategories(1010);
 
-            _singleEpisodeSearchCriteria.SceneTitles[0] = "Elith & Little";
+            var results = Subject.GetSearchRequests(_searchCriteria);
 
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
-            results.Tiers.Should().Be(2);
-
-            var pageTier2 = results.GetTier(1).First().First();
-
-            pageTier2.Url.Query.Should().NotContain("tvdbid=20");
-            pageTier2.Url.Query.Should().NotContain("rid=10");
-            pageTier2.Url.Query.Should().NotContain("q=");
-            pageTier2.Url.Query.Should().Contain("title=Elith%20%26%20Little");
+            CategoriesOf(results.GetAllTiers().First().First()).Should().Be("1000,4050");
         }
 
         [Test]
-        public void should_fallback_to_q()
+        public void should_fall_back_to_configured_categories_when_platform_category_is_not_configured()
         {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "tvdbid", "rid", "season", "ep" };
-            _capabilities.SupportsAggregateIdSearch = true;
+            Subject.Settings.Categories = new[] { 4050 };
+            GivenOfferedCategories(1080);
 
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
-            results.Tiers.Should().Be(2);
-
-            var pageTier2 = results.GetTier(1).First().First();
-
-            pageTier2.Url.Query.Should().NotContain("tvdbid=20");
-            pageTier2.Url.Query.Should().NotContain("rid=10");
-            pageTier2.Url.Query.Should().Contain("q=");
+            Subject.SearchCategories(new[] { 1080 }).Should().BeEquivalentTo(new[] { 4050 });
         }
 
         [Test]
-        public void should_encode_raw_title()
+        public void should_keep_platform_category_configured_directly()
         {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "season", "ep" };
-            _capabilities.TvTextSearchEngine = "raw";
-            _singleEpisodeSearchCriteria.SceneTitles[0] = "Edith & Little";
+            Subject.Settings.Categories = new[] { 1080 };
+            GivenOfferedCategories(1080);
 
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
-            results.Tiers.Should().Be(1);
-
-            var pageTier = results.GetTier(0).First().First();
-
-            pageTier.Url.Query.Should().Contain("q=Edith%20%26%20Little");
-            pageTier.Url.Query.Should().NotContain(" & ");
-            pageTier.Url.Query.Should().Contain("%26");
+            Subject.SearchCategories(new[] { 1080, 1010 }).Should().BeEquivalentTo(new[] { 1080 });
         }
 
         [Test]
-        public void should_use_clean_title_and_encode()
+        public void should_use_configured_categories_when_platform_has_no_categories()
         {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "season", "ep" };
-            _capabilities.TvTextSearchEngine = "sphinx";
-            _singleEpisodeSearchCriteria.SceneTitles[0] = "Edith & Little";
+            GivenOfferedCategories(1080);
 
-            var results = Subject.GetSearchRequests(_singleEpisodeSearchCriteria);
-            results.Tiers.Should().Be(1);
-
-            var pageTier = results.GetTier(0).First().First();
-
-            pageTier.Url.Query.Should().Contain("q=Edith%20and%20Little");
-            pageTier.Url.Query.Should().Contain("and");
-            pageTier.Url.Query.Should().NotContain(" & ");
-            pageTier.Url.Query.Should().NotContain("%26");
+            Subject.SearchCategories(new List<int>()).Should().BeEquivalentTo(new[] { 1000, 4050 });
+            Subject.SearchCategories(null).Should().BeEquivalentTo(new[] { 1000, 4050 });
         }
 
         [Test]
-        public void should_allow_season_search_even_if_episode_search_is_not_allowed()
+        public void should_not_make_requests_when_no_categories_configured()
         {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "tvdbid", "season" };
+            Subject.Settings.Categories = new int[0];
 
-            var results = Subject.GetSearchRequests(_seasonSearchCriteria);
-            results.GetTier(0).Should().HaveCount(1);
+            var results = Subject.GetSearchRequests(_searchCriteria);
 
-            var page = results.GetAllTiers().First().First();
-
-            page.Url.Query.Should().Contain("tvdbid=20");
+            results.GetAllTiers().SelectMany(r => r).Should().BeEmpty();
         }
 
         [Test]
-        public void should_not_allow_season_search_if_season_param_is_not_allowed()
+        public void should_include_api_key()
         {
-            _capabilities.SupportedTvSearchParameters = new[] { "q", "tvdbid" };
+            var results = Subject.GetSearchRequests(_searchCriteria);
 
-            var results = Subject.GetSearchRequests(_seasonSearchCriteria);
-            results.GetTier(0).Should().HaveCount(0);
+            results.GetAllTiers().First().First().Url.Query.Should().Contain("apikey=abcd");
         }
     }
 }

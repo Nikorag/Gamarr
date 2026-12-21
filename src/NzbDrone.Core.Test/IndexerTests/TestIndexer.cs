@@ -3,7 +3,6 @@ using NzbDrone.Common.Http;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Localization;
-using NzbDrone.Core.Parser;
 
 namespace NzbDrone.Core.Test.IndexerTests
 {
@@ -16,8 +15,8 @@ namespace NzbDrone.Core.Test.IndexerTests
         public int _supportedPageSize;
         public override int PageSize => _supportedPageSize;
 
-        public TestIndexer(IHttpClient httpClient, IIndexerStatusService indexerStatusService, IConfigService configService, IParsingService parsingService, Logger logger, ILocalizationService localizationService)
-            : base(httpClient, indexerStatusService, configService, parsingService, logger, localizationService)
+        public TestIndexer(IHttpClient httpClient, IIndexerStatusService indexerStatusService, IConfigService configService, Logger logger, ILocalizationService localizationService)
+            : base(httpClient, indexerStatusService, configService, logger, localizationService)
         {
         }
 

@@ -8,7 +8,6 @@ using NzbDrone.Core.Blocklisting;
 using NzbDrone.Core.Languages;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.Test.Blocklisting
 {
@@ -16,29 +15,39 @@ namespace NzbDrone.Core.Test.Blocklisting
     public class BlocklistRepositoryFixture : DbTest<BlocklistRepository, Blocklist>
     {
         private Blocklist _blocklist;
-        private Series _series1;
-        private Series _series2;
 
         [SetUp]
         public void Setup()
         {
             _blocklist = new Blocklist
                      {
-                         SeriesId = 12345,
-                         EpisodeIds = new List<int> { 1 },
-                         Quality = new QualityModel(Quality.Bluray720p),
+                         GameId = 12345,
+                         PlatformReleaseId = 54321,
+                         Quality = new QualityModel(Quality.NoIntro),
                          Languages = new List<Language> { Language.English },
-                         SourceTitle = "series.title.s01e01",
+                         SourceTitle = "Super Mario 64 (USA) [N64]",
+                         TorrentInfoHash = "abcdef",
                          Date = DateTime.UtcNow
                      };
+        }
 
-            _series1 = Builder<Series>.CreateNew()
-                                      .With(s => s.Id = 7)
-                                      .Build();
+        private List<Blocklist> GivenBlocklists()
+        {
+            var blocklistItems = Builder<Blocklist>.CreateListOfSize(5)
+                .TheFirst(1)
+                .With(c => c.GameId = 8)
+                .With(c => c.PlatformReleaseId = 80)
+                .TheRest()
+                .With(c => c.GameId = 7)
+                .With(c => c.PlatformReleaseId = 70)
+                .All()
+                .With(c => c.Quality = new QualityModel())
+                .With(c => c.Languages = new List<Language>())
+                .BuildListOfNew();
 
-            _series2 = Builder<Series>.CreateNew()
-                                      .With(s => s.Id = 8)
-                                      .Build();
+            Db.InsertMany(blocklistItems);
+
+            return blocklistItems.ToList();
         }
 
         [Test]
@@ -49,11 +58,14 @@ namespace NzbDrone.Core.Test.Blocklisting
         }
 
         [Test]
-        public void should_should_have_episode_ids()
+        public void should_persist_game_and_platform_release_ids()
         {
             Subject.Insert(_blocklist);
 
-            Subject.All().First().EpisodeIds.Should().Contain(_blocklist.EpisodeIds);
+            var stored = Subject.All().Single();
+            stored.GameId.Should().Be(_blocklist.GameId);
+            stored.PlatformReleaseId.Should().Be(_blocklist.PlatformReleaseId);
+            stored.Quality.Should().Be(_blocklist.Quality);
         }
 
         [Test]
@@ -61,32 +73,46 @@ namespace NzbDrone.Core.Test.Blocklisting
         {
             Subject.Insert(_blocklist);
 
-            Subject.BlocklistedByTitle(_blocklist.SeriesId, _blocklist.SourceTitle.ToUpperInvariant()).Should().HaveCount(1);
+            Subject.BlocklistedByTitle(_blocklist.PlatformReleaseId, _blocklist.SourceTitle.ToUpperInvariant()).Should().HaveCount(1);
         }
 
         [Test]
-        public void should_delete_blocklists_by_seriesId()
+        public void should_not_find_blocklisted_title_for_another_platform_release()
         {
-            var blocklistItems = Builder<Blocklist>.CreateListOfSize(5)
-                .TheFirst(1)
-                .With(c => c.SeriesId = _series2.Id)
-                .TheRest()
-                .With(c => c.SeriesId = _series1.Id)
-                .All()
-                .With(c => c.Quality = new QualityModel())
-                .With(c => c.Languages = new List<Language>())
-                .With(c => c.EpisodeIds = new List<int> { 1 })
-                .BuildListOfNew();
+            Subject.Insert(_blocklist);
 
-            Db.InsertMany(blocklistItems);
+            Subject.BlocklistedByTitle(1, _blocklist.SourceTitle).Should().BeEmpty();
+        }
 
-            Subject.DeleteForSeriesIds(new List<int> { _series1.Id });
+        [Test]
+        public void should_find_blocklisted_torrent_info_hash()
+        {
+            Subject.Insert(_blocklist);
 
-            var removedSeriesBlocklists = Subject.BlocklistedBySeries(_series1.Id);
-            var nonRemovedSeriesBlocklists = Subject.BlocklistedBySeries(_series2.Id);
+            Subject.BlocklistedByTorrentInfoHash(_blocklist.PlatformReleaseId, "abcdef").Should().HaveCount(1);
+            Subject.BlocklistedByTorrentInfoHash(_blocklist.PlatformReleaseId, "other").Should().BeEmpty();
+        }
 
-            removedSeriesBlocklists.Should().HaveCount(0);
-            nonRemovedSeriesBlocklists.Should().HaveCount(1);
+        [Test]
+        public void should_delete_blocklists_by_gameId()
+        {
+            GivenBlocklists();
+
+            Subject.DeleteForGameIds(new List<int> { 7 });
+
+            Subject.All().Should().OnlyContain(b => b.GameId == 8);
+            Subject.All().Should().HaveCount(1);
+        }
+
+        [Test]
+        public void should_delete_blocklists_by_platformReleaseId()
+        {
+            GivenBlocklists();
+
+            Subject.DeleteForPlatformReleaseIds(new List<int> { 80 });
+
+            Subject.All().Should().OnlyContain(b => b.PlatformReleaseId == 70);
+            Subject.All().Should().HaveCount(4);
         }
     }
 }

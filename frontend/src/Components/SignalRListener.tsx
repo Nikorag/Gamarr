@@ -10,6 +10,7 @@ import ModelBase from 'App/ModelBase';
 import AppState from 'App/State/AppState';
 import Command from 'Commands/Command';
 import { GAMES_KEY, PLATFORMS_KEY } from 'Game/useGames';
+import { WANTED_KEY } from 'Game/useReleases';
 import { setAppValue, setVersion } from 'Store/Actions/appActions';
 import { removeItem, update, updateItem } from 'Store/Actions/baseActions';
 import {
@@ -19,7 +20,6 @@ import {
 } from 'Store/Actions/commandActions';
 import { fetchQueue, fetchQueueDetails } from 'Store/Actions/queueActions';
 import { fetchRootFolders } from 'Store/Actions/rootFolderActions';
-import { fetchSeries } from 'Store/Actions/seriesActions';
 import {
   fetchMetadataSources,
   fetchQualityDefinitions,
@@ -93,7 +93,7 @@ function SignalRListener() {
 
     // Repopulate the page (if a repopulator is set) to ensure things
     // are in sync after reconnecting.
-    dispatch(fetchSeries());
+    queryClient.invalidateQueries({ queryKey: [GAMES_KEY] });
     dispatch(fetchCommands());
     repopulatePage();
   });
@@ -106,19 +106,6 @@ function SignalRListener() {
     console.debug('[signalR] received', message.name, message.body);
 
     const { name, body } = message;
-
-    if (name === 'calendar') {
-      if (body.action === 'updated') {
-        dispatch(
-          updateItem({
-            section: 'calendar',
-            updateOnly: true,
-            ...body.resource,
-          })
-        );
-        return;
-      }
-    }
 
     if (name === 'command') {
       if (body.action === 'sync') {
@@ -153,51 +140,8 @@ function SignalRListener() {
       return;
     }
 
-    if (name === 'episode') {
-      if (body.action === 'updated') {
-        dispatch(
-          updateItem({
-            section: 'episodes',
-            updateOnly: true,
-            ...body.resource,
-          })
-        );
-      }
-
-      return;
-    }
-
-    if (name === 'episodefile') {
-      const section = 'episodeFiles';
-
-      if (body.action === 'updated') {
-        dispatch(updateItem({ section, ...body.resource }));
-
-        // Repopulate the page to handle recently imported file
-        repopulatePage('episodeFileUpdated');
-      } else if (body.action === 'deleted') {
-        dispatch(removeItem({ section, id: body.resource.id }));
-
-        repopulatePage('episodeFileDeleted');
-      }
-
-      return;
-    }
-
     if (name === 'health') {
       dispatch(fetchHealth());
-      return;
-    }
-
-    if (name === 'importlist') {
-      const section = 'settings.importLists';
-
-      if (body.action === 'created' || body.action === 'updated') {
-        dispatch(updateItem({ section, ...body.resource }));
-      } else if (body.action === 'deleted') {
-        dispatch(removeItem({ section, id: body.resource.id }));
-      }
-
       return;
     }
 
@@ -208,16 +152,6 @@ function SignalRListener() {
         dispatch(updateItem({ section, ...body.resource }));
       } else if (body.action === 'deleted') {
         dispatch(removeItem({ section, id: body.resource.id }));
-      }
-
-      return;
-    }
-
-    if (name === 'metadata') {
-      const section = 'settings.metadata';
-
-      if (body.action === 'updated') {
-        dispatch(updateItem({ section, ...body.resource }));
       }
 
       return;
@@ -264,22 +198,11 @@ function SignalRListener() {
       return;
     }
 
-    if (name === 'series') {
-      if (body.action === 'updated') {
-        dispatch(updateItem({ section: 'series', ...body.resource }));
-
-        repopulatePage('seriesUpdated');
-      } else if (body.action === 'deleted') {
-        dispatch(removeItem({ section: 'series', id: body.resource.id }));
-      }
-
-      return;
-    }
-
     // Gamarr resources are held in react-query; refetch them when the server reports a change.
     if (name === 'game' || name === 'platformrelease') {
       queryClient.invalidateQueries({ queryKey: [GAMES_KEY] });
       queryClient.invalidateQueries({ queryKey: [PLATFORMS_KEY] });
+      queryClient.invalidateQueries({ queryKey: [WANTED_KEY] });
       return;
     }
 
@@ -304,34 +227,6 @@ function SignalRListener() {
 
     if (name === 'version') {
       dispatch(setVersion({ version: body.version }));
-      return;
-    }
-
-    if (name === 'wanted/cutoff') {
-      if (body.action === 'updated') {
-        dispatch(
-          updateItem({
-            section: 'wanted.cutoffUnmet',
-            updateOnly: true,
-            ...body.resource,
-          })
-        );
-      }
-
-      return;
-    }
-
-    if (name === 'wanted/missing') {
-      if (body.action === 'updated') {
-        dispatch(
-          updateItem({
-            section: 'wanted.missing',
-            updateOnly: true,
-            ...body.resource,
-          })
-        );
-      }
-
       return;
     }
 

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Languages;
+using NzbDrone.Core.Parser.Model;
+using NzbDrone.Core.Qualities;
 
 namespace NzbDrone.Core.Games
 {
@@ -33,6 +35,8 @@ namespace NzbDrone.Core.Games
         public string ReleaseName { get; set; }
         public string ReleaseGroup { get; set; }
         public string OriginalFilePath { get; set; }
+        public QualityModel Quality { get; set; }
+        public IndexerFlags IndexerFlags { get; set; }
         public VerificationStatus Verification { get; set; }
         public string VerifiedAgainst { get; set; }
 

@@ -7,10 +7,9 @@ using FluentAssertions;
 using Moq;
 using NUnit.Framework;
 using NzbDrone.Common.Disk;
-using NzbDrone.Core.Organizer;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
 using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.RootFolderTests
@@ -18,13 +17,9 @@ namespace NzbDrone.Core.Test.RootFolderTests
     [TestFixture]
     public class RootFolderServiceFixture : CoreTest<RootFolderService>
     {
-        private NamingConfig _namingConfig;
-
         [SetUp]
         public void Setup()
         {
-            _namingConfig = NamingConfig.Default;
-
             Mocker.GetMock<IDiskProvider>()
                   .Setup(m => m.FolderExists(It.IsAny<string>()))
                   .Returns(true);
@@ -36,10 +31,6 @@ namespace NzbDrone.Core.Test.RootFolderTests
             Mocker.GetMock<IRootFolderRepository>()
                   .Setup(s => s.All())
                   .Returns(new List<RootFolder>());
-
-            Mocker.GetMock<INamingConfigService>()
-                  .Setup(c => c.GetConfig())
-                  .Returns(_namingConfig);
         }
 
         private void WithNonExistingFolder()
@@ -53,10 +44,6 @@ namespace NzbDrone.Core.Test.RootFolderTests
         [TestCase("//server//folder")]
         public void should_be_able_to_add_root_dir(string path)
         {
-            Mocker.GetMock<ISeriesRepository>()
-                  .Setup(s => s.AllSeriesPaths())
-                  .Returns(new Dictionary<int, string>());
-
             var root = new RootFolder { Path = path.AsOsAgnostic() };
 
             Subject.Add(root);
@@ -136,10 +123,6 @@ namespace NzbDrone.Core.Test.RootFolderTests
                   .Setup(s => s.Get(It.IsAny<int>()))
                   .Returns(rootFolder);
 
-            Mocker.GetMock<ISeriesRepository>()
-                  .Setup(s => s.AllSeriesPaths())
-                  .Returns(new Dictionary<int, string>());
-
             Mocker.GetMock<IDiskProvider>()
                   .Setup(s => s.GetDirectories(rootFolder.Path))
                   .Returns(folders);
@@ -151,45 +134,30 @@ namespace NzbDrone.Core.Test.RootFolderTests
         }
 
         [Test]
-        public void should_get_unmapped_folders_inside_letter_subfolder()
+        public void should_not_list_folders_holding_library_games_as_unmapped()
         {
-            _namingConfig.SeriesFolderFormat = "{Series TitleFirstCharacter}\\{Series Title}".AsOsAgnostic();
-
-            var rootFolderPath = @"C:\Test\TV".AsOsAgnostic();
+            var rootFolderPath = @"C:\Test\Games".AsOsAgnostic();
             var rootFolder = Builder<RootFolder>.CreateNew()
                 .With(r => r.Path = rootFolderPath)
                 .Build();
 
-            var subFolderPath = Path.Combine(rootFolderPath, "S");
-
-            var subFolders = new[]
-            {
-                "Series1",
-                "Series2",
-                "Series3",
-            };
-
-            var folders = subFolders.Select(f => Path.Combine(subFolderPath, f)).ToArray();
+            var folders = new[] { "n64", "snes" }.Select(f => Path.Combine(rootFolderPath, f)).ToArray();
 
             Mocker.GetMock<IRootFolderRepository>()
                 .Setup(s => s.Get(It.IsAny<int>()))
                 .Returns(rootFolder);
 
-            Mocker.GetMock<ISeriesRepository>()
-                .Setup(s => s.AllSeriesPaths())
-                .Returns(new Dictionary<int, string>());
+            Mocker.GetMock<IPlatformReleaseRepository>()
+                .Setup(s => s.All())
+                .Returns(new List<PlatformRelease> { new PlatformRelease { Path = Path.Combine(rootFolderPath, "n64", "Super Mario 64") } });
 
             Mocker.GetMock<IDiskProvider>()
                 .Setup(s => s.GetDirectories(rootFolder.Path))
-                .Returns(new[] { subFolderPath });
-
-            Mocker.GetMock<IDiskProvider>()
-                .Setup(s => s.GetDirectories(subFolderPath))
                 .Returns(folders);
 
             var unmappedFolders = Subject.Get(rootFolder.Id, false).UnmappedFolders;
 
-            unmappedFolders.Count.Should().Be(3);
+            unmappedFolders.Should().ContainSingle(u => u.Name == "snes");
         }
     }
 }

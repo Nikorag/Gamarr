@@ -6,10 +6,11 @@ using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.TrackedDownloads;
+using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Queue;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.Test.QueueTests
 {
@@ -28,25 +29,24 @@ namespace NzbDrone.Core.Test.QueueTests
                                         .With(v => v.DownloadClientInfo = downloadClientInfo)
                                         .Build();
 
-            var series = Builder<Series>.CreateNew()
+            var game = Builder<Game>.CreateNew()
                                         .Build();
 
-            var episodes = Builder<Episode>.CreateListOfSize(3)
-                                          .All()
-                                          .With(e => e.SeriesId = series.Id)
-                                          .Build();
+            var platformRelease = Builder<PlatformRelease>.CreateNew()
+                                        .With(p => p.GameId = game.Id)
+                                        .Build();
 
-            var remoteEpisode = Builder<RemoteEpisode>.CreateNew()
-                                                   .With(r => r.Series = series)
-                                                   .With(r => r.Episodes = new List<Episode>(episodes))
-                                                   .With(r => r.ParsedEpisodeInfo = new ParsedEpisodeInfo())
+            var remoteGame = Builder<RemoteGame>.CreateNew()
+                                                   .With(r => r.Game = game)
+                                                   .With(r => r.PlatformRelease = platformRelease)
+                                                   .With(r => r.ParsedRelease = new ParsedGameRelease())
                                                    .Build();
 
             _trackedDownloads = Builder<TrackedDownload>.CreateListOfSize(1)
                 .All()
                 .With(v => v.IsTrackable = true)
                 .With(v => v.DownloadItem = downloadItem)
-                .With(v => v.RemoteEpisode = remoteEpisode)
+                .With(v => v.RemoteGame = remoteGame)
                 .Build()
                 .ToList();
         }
@@ -58,13 +58,10 @@ namespace NzbDrone.Core.Test.QueueTests
 
             var queue = Subject.GetQueue();
 
-            queue.Should().HaveCount(3);
+            queue.Should().HaveCount(1);
 
             queue.All(v => v.Id > 0).Should().BeTrue();
-
-            var distinct = queue.Select(v => v.Id).Distinct().ToArray();
-
-            distinct.Should().HaveCount(3);
+            queue.Single().PlatformRelease.Should().Be(_trackedDownloads.Single().RemoteGame.PlatformRelease);
         }
     }
 }

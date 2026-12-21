@@ -5,6 +5,7 @@ using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Languages;
+using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Test.Framework;
 
 namespace NzbDrone.Core.Test.GamesTests
@@ -74,6 +75,7 @@ namespace NzbDrone.Core.Test.GamesTests
                 GameId = game.Id,
                 PlatformReleaseId = release.Id,
                 RelativePath = "Final Fantasy VII (Europe).m3u",
+                Quality = new QualityModel(Quality.Redump),
                 Regions = new List<Region> { Region.Europe },
                 Flags = RomReleaseFlags.Verified,
                 Verification = VerificationStatus.Matched,

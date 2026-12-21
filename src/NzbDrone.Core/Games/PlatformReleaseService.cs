@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NLog;
 using NzbDrone.Common.Disk;
+using NzbDrone.Common.Extensions;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Events;
 
@@ -12,12 +13,14 @@ namespace NzbDrone.Core.Games
         PlatformRelease Get(int id);
         List<PlatformRelease> Get(IEnumerable<int> ids);
         List<PlatformRelease> GetAll();
+        List<string> GetAllPaths();
         List<PlatformRelease> GetByGameId(int gameId);
         PlatformRelease Find(int gameId, string platformId, string edition);
         PlatformRelease Insert(PlatformRelease release);
         PlatformRelease Update(PlatformRelease release);
         List<PlatformRelease> Update(List<PlatformRelease> releases);
         void SetMonitored(IEnumerable<int> ids, bool monitored);
+        void UpdateLastSearchTime(PlatformRelease release);
         void Delete(int id, bool deleteFiles);
     }
 
@@ -63,6 +66,21 @@ namespace NzbDrone.Core.Games
             _eventAggregator.PublishEvent(new PlatformReleaseUpdatedEvent(updated));
 
             return updated;
+        }
+
+        public void UpdateLastSearchTime(PlatformRelease release)
+        {
+            _repository.SetFields(release, r => r.LastSearchTime);
+        }
+
+        // Where each platform release's files live or will live: its own folder, else its root folder.
+        public List<string> GetAllPaths()
+        {
+            return _repository.All()
+                .Select(r => r.Path.IsNotNullOrWhiteSpace() ? r.Path : r.RootFolderPath)
+                .Where(p => p.IsNotNullOrWhiteSpace())
+                .Distinct()
+                .ToList();
         }
 
         public List<PlatformRelease> Update(List<PlatformRelease> releases)

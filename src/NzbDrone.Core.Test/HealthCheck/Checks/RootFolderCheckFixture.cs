@@ -1,14 +1,12 @@
 using System.Collections.Generic;
-using System.Linq;
-using FizzWare.NBuilder;
 using Moq;
 using NUnit.Framework;
 using NzbDrone.Common.Disk;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.HealthCheck.Checks;
 using NzbDrone.Core.Localization;
 using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Core.Tv;
 using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.HealthCheck.Checks
@@ -26,13 +24,9 @@ namespace NzbDrone.Core.Test.HealthCheck.Checks
 
         private void GivenMissingRootFolder(string rootFolderPath)
         {
-            var series = Builder<Series>.CreateListOfSize(1)
-                                        .Build()
-                                        .ToList();
-
-            Mocker.GetMock<ISeriesService>()
-                  .Setup(s => s.GetAllSeriesPaths())
-                  .Returns(series.ToDictionary(s => s.Id, s => s.Path));
+            Mocker.GetMock<IPlatformReleaseService>()
+                  .Setup(s => s.GetAllPaths())
+                  .Returns(new List<string> { @"C:\Games\n64\Super Mario 64".AsOsAgnostic() });
 
             Mocker.GetMock<IRootFolderService>()
                   .Setup(s => s.GetBestRootFolderPath(It.IsAny<string>()))
@@ -44,17 +38,17 @@ namespace NzbDrone.Core.Test.HealthCheck.Checks
         }
 
         [Test]
-        public void should_not_return_error_when_no_series()
+        public void should_not_return_error_when_no_platform_releases()
         {
-            Mocker.GetMock<ISeriesService>()
-                  .Setup(s => s.GetAllSeriesPaths())
-                  .Returns(new Dictionary<int, string>());
+            Mocker.GetMock<IPlatformReleaseService>()
+                  .Setup(s => s.GetAllPaths())
+                  .Returns(new List<string>());
 
             Subject.Check().ShouldBeOk();
         }
 
         [Test]
-        public void should_return_error_if_series_parent_is_missing()
+        public void should_return_error_if_platform_release_parent_is_missing()
         {
             GivenMissingRootFolder(@"C:\TV".AsOsAgnostic());
 

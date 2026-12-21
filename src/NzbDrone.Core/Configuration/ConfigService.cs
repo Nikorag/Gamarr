@@ -6,10 +6,8 @@ using NLog;
 using NzbDrone.Common.EnsureThat;
 using NzbDrone.Common.Http.Proxy;
 using NzbDrone.Core.Configuration.Events;
-using NzbDrone.Core.ImportLists;
 using NzbDrone.Core.Languages;
 using NzbDrone.Core.MediaFiles;
-using NzbDrone.Core.MediaFiles.EpisodeImport;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Security;
@@ -122,6 +120,30 @@ namespace NzbDrone.Core.Configuration
             get { return GetValueInt("MinimumAge", 0); }
 
             set { SetValue("MinimumAge", value); }
+        }
+
+        // Releases matched with less confidence than this (0-100) are never grabbed automatically.
+        public int MatchConfidenceThreshold
+        {
+            get { return GetValueInt("MatchConfidenceThreshold", Games.Releases.GameReleaseMatcher.AutomaticConfidence); }
+
+            set { SetValue("MatchConfidenceThreshold", value); }
+        }
+
+        // One search per line; tokens are listed in IndexerSearch.SearchQueryBuilder.
+        public string SearchQueryTemplates
+        {
+            get { return GetValue("SearchQueryTemplates", IndexerSearch.SearchQueryBuilder.DefaultTemplates); }
+
+            set { SetValue("SearchQueryTemplates", value); }
+        }
+
+        // Hours between searches for missing and cutoff-unmet platform releases; 0 turns them off.
+        public int ScheduledSearchInterval
+        {
+            get { return GetValueInt("ScheduledSearchInterval", 24); }
+
+            set { SetValue("ScheduledSearchInterval", value); }
         }
 
         public ProperDownloadTypes DownloadPropersAndRepacks
@@ -250,13 +272,6 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("RescanAfterRefresh", value); }
         }
 
-        public EpisodeTitleRequiredType EpisodeTitleRequired
-        {
-            get { return GetValueEnum("EpisodeTitleRequired", EpisodeTitleRequiredType.Always); }
-
-            set { SetValue("EpisodeTitleRequired", value); }
-        }
-
         public bool SetPermissionsLinux
         {
             get { return GetValueBoolean("SetPermissionsLinux", false); }
@@ -276,18 +291,6 @@ namespace NzbDrone.Core.Configuration
             get { return GetValue("ChownGroup", ""); }
 
             set { SetValue("ChownGroup", value); }
-        }
-
-        public ListSyncLevelType ListSyncLevel
-        {
-            get { return GetValueEnum("ListSyncLevel", ListSyncLevelType.Disabled); }
-            set { SetValue("ListSyncLevel", value); }
-        }
-
-        public int ListSyncTag
-        {
-            get { return GetValueInt("ListSyncTag"); }
-            set { SetValue("ListSyncTag", value); }
         }
 
         public int FirstDayOfWeek

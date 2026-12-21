@@ -6,19 +6,15 @@ import TableRowCell from 'Components/Table/Cells/TableRowCell';
 import Column from 'Components/Table/Column';
 import TableRow from 'Components/Table/TableRow';
 import Tooltip from 'Components/Tooltip/Tooltip';
-import episodeEntities from 'Episode/episodeEntities';
 import EpisodeFormats from 'Episode/EpisodeFormats';
 import EpisodeLanguages from 'Episode/EpisodeLanguages';
 import EpisodeQuality from 'Episode/EpisodeQuality';
-import EpisodeTitleLink from 'Episode/EpisodeTitleLink';
-import SeasonEpisodeNumber from 'Episode/SeasonEpisodeNumber';
-import useEpisode from 'Episode/useEpisode';
+import GameTitleLink from 'Game/GameTitleLink';
+import PlatformName from 'Game/PlatformName';
 import usePrevious from 'Helpers/Hooks/usePrevious';
 import { icons, tooltipPositions } from 'Helpers/Props';
 import Language from 'Language/Language';
 import { QualityModel } from 'Quality/Quality';
-import SeriesTitleLink from 'Series/SeriesTitleLink';
-import useSeries from 'Series/useSeries';
 import { fetchHistory, markAsFailed } from 'Store/Actions/historyActions';
 import CustomFormat from 'typings/CustomFormat';
 import { HistoryData, HistoryEventType } from 'typings/History';
@@ -29,8 +25,10 @@ import styles from './HistoryRow.css';
 
 interface HistoryRowProps {
   id: number;
-  episodeId: number;
-  seriesId: number;
+  gameId: number;
+  gameTitle?: string;
+  platformId?: string;
+  edition?: string;
   languages: Language[];
   quality: QualityModel;
   customFormats?: CustomFormat[];
@@ -49,8 +47,10 @@ interface HistoryRowProps {
 function HistoryRow(props: HistoryRowProps) {
   const {
     id,
-    episodeId,
-    seriesId,
+    gameId,
+    gameTitle,
+    platformId,
+    edition,
     languages,
     quality,
     customFormats = [],
@@ -68,8 +68,6 @@ function HistoryRow(props: HistoryRowProps) {
 
   const wasMarkingAsFailed = usePrevious(isMarkingAsFailed);
   const dispatch = useDispatch();
-  const series = useSeries(seriesId);
-  const episode = useEpisode(episodeId, 'episodes');
 
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
 
@@ -98,10 +96,6 @@ function HistoryRow(props: HistoryRowProps) {
     dispatch,
   ]);
 
-  if (!series || !episode) {
-    return null;
-  }
-
   return (
     <TableRow>
       {columns.map((column) => {
@@ -121,44 +115,18 @@ function HistoryRow(props: HistoryRowProps) {
           );
         }
 
-        if (name === 'series.sortTitle') {
+        if (name === 'games.sortTitle') {
           return (
             <TableRowCell key={name}>
-              <SeriesTitleLink
-                titleSlug={series.titleSlug}
-                title={series.title}
-              />
+              <GameTitleLink gameId={gameId} title={gameTitle} />
             </TableRowCell>
           );
         }
 
-        if (name === 'episode') {
+        if (name === 'platform') {
           return (
             <TableRowCell key={name}>
-              <SeasonEpisodeNumber
-                seasonNumber={episode.seasonNumber}
-                episodeNumber={episode.episodeNumber}
-                absoluteEpisodeNumber={episode.absoluteEpisodeNumber}
-                seriesType={series.seriesType}
-                alternateTitles={series.alternateTitles}
-                sceneSeasonNumber={episode.sceneSeasonNumber}
-                sceneEpisodeNumber={episode.sceneEpisodeNumber}
-                sceneAbsoluteEpisodeNumber={episode.sceneAbsoluteEpisodeNumber}
-              />
-            </TableRowCell>
-          );
-        }
-
-        if (name === 'episodes.title') {
-          return (
-            <TableRowCell key={name}>
-              <EpisodeTitleLink
-                episodeId={episodeId}
-                episodeEntity={episodeEntities.EPISODES}
-                seriesId={series.id}
-                episodeTitle={episode.title}
-                showOpenSeriesButton={true}
-              />
+              <PlatformName platformId={platformId} edition={edition} />
             </TableRowCell>
           );
         }

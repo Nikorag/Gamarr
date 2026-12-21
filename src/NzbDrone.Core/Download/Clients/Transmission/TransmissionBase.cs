@@ -48,26 +48,26 @@ namespace NzbDrone.Core.Download.Clients.Transmission
             {
                 var outputPath = new OsPath(torrent.DownloadDir);
 
-                if (Settings.TvCategory.IsNotNullOrWhiteSpace() && SupportsLabels && torrent.Labels is { Count: > 0 })
+                if (Settings.GameCategory.IsNotNullOrWhiteSpace() && SupportsLabels && torrent.Labels is { Count: > 0 })
                 {
-                    if (!torrent.Labels.Contains(Settings.TvCategory, StringComparer.InvariantCultureIgnoreCase))
+                    if (!torrent.Labels.Contains(Settings.GameCategory, StringComparer.InvariantCultureIgnoreCase))
                     {
                         continue;
                     }
                 }
                 else
                 {
-                    if (Settings.TvDirectory.IsNotNullOrWhiteSpace())
+                    if (Settings.GameDirectory.IsNotNullOrWhiteSpace())
                     {
-                        if (!new OsPath(Settings.TvDirectory).Contains(outputPath))
+                        if (!new OsPath(Settings.GameDirectory).Contains(outputPath))
                         {
                             continue;
                         }
                     }
-                    else if (Settings.TvCategory.IsNotNullOrWhiteSpace())
+                    else if (Settings.GameCategory.IsNotNullOrWhiteSpace())
                     {
                         var directories = outputPath.FullPath.Split('\\', '/');
-                        if (!directories.Contains(Settings.TvCategory))
+                        if (!directories.Contains(Settings.GameCategory))
                         {
                             continue;
                         }
@@ -79,9 +79,9 @@ namespace NzbDrone.Core.Download.Clients.Transmission
                 var item = new DownloadClientItem
                 {
                     DownloadId = torrent.HashString.ToUpper(),
-                    Category = Settings.TvCategory,
+                    Category = Settings.GameCategory,
                     Title = torrent.Name,
-                    DownloadClientInfo = DownloadClientItemClientInfo.FromDownloadClient(this, Settings.TvImportedCategory.IsNotNullOrWhiteSpace() && SupportsLabels),
+                    DownloadClientInfo = DownloadClientItemClientInfo.FromDownloadClient(this, Settings.GameImportedCategory.IsNotNullOrWhiteSpace() && SupportsLabels),
                     OutputPath = GetOutputPath(outputPath, torrent),
                     TotalSize = torrent.TotalSize,
                     RemainingSize = torrent.LeftUntilDone,
@@ -191,18 +191,18 @@ namespace NzbDrone.Core.Download.Clients.Transmission
         {
             string destDir;
 
-            if (Settings.TvDirectory.IsNotNullOrWhiteSpace())
+            if (Settings.GameDirectory.IsNotNullOrWhiteSpace())
             {
-                destDir = Settings.TvDirectory;
+                destDir = Settings.GameDirectory;
             }
             else
             {
                 var config = _proxy.GetConfig(Settings);
                 destDir = config.DownloadDir;
 
-                if (Settings.TvCategory.IsNotNullOrWhiteSpace())
+                if (Settings.GameCategory.IsNotNullOrWhiteSpace())
                 {
-                    destDir = $"{destDir}/{Settings.TvCategory}";
+                    destDir = $"{destDir}/{Settings.GameCategory}";
                 }
             }
 
@@ -213,15 +213,15 @@ namespace NzbDrone.Core.Download.Clients.Transmission
             };
         }
 
-        protected override string AddFromMagnetLink(RemoteEpisode remoteEpisode, string hash, string magnetLink)
+        protected override string AddFromMagnetLink(RemoteGame remoteGame, string hash, string magnetLink)
         {
             _proxy.AddTorrentFromUrl(magnetLink, GetDownloadDirectory(), Settings);
-            _proxy.SetTorrentSeedingConfiguration(hash, remoteEpisode.SeedConfiguration, Settings);
+            _proxy.SetTorrentSeedingConfiguration(hash, remoteGame.SeedConfiguration, Settings);
 
-            var isRecentEpisode = remoteEpisode.IsRecentEpisode();
+            var isRecentRelease = remoteGame.IsRecentRelease();
 
-            if ((isRecentEpisode && Settings.RecentTvPriority == (int)TransmissionPriority.First) ||
-                (!isRecentEpisode && Settings.OlderTvPriority == (int)TransmissionPriority.First))
+            if ((isRecentRelease && Settings.RecentGamePriority == (int)TransmissionPriority.First) ||
+                (!isRecentRelease && Settings.OlderGamePriority == (int)TransmissionPriority.First))
             {
                 _proxy.MoveTorrentToTopInQueue(hash, Settings);
             }
@@ -229,15 +229,15 @@ namespace NzbDrone.Core.Download.Clients.Transmission
             return hash;
         }
 
-        protected override string AddFromTorrentFile(RemoteEpisode remoteEpisode, string hash, string filename, byte[] fileContent)
+        protected override string AddFromTorrentFile(RemoteGame remoteGame, string hash, string filename, byte[] fileContent)
         {
             _proxy.AddTorrentFromData(fileContent, GetDownloadDirectory(), Settings);
-            _proxy.SetTorrentSeedingConfiguration(hash, remoteEpisode.SeedConfiguration, Settings);
+            _proxy.SetTorrentSeedingConfiguration(hash, remoteGame.SeedConfiguration, Settings);
 
-            var isRecentEpisode = remoteEpisode.IsRecentEpisode();
+            var isRecentRelease = remoteGame.IsRecentRelease();
 
-            if ((isRecentEpisode && Settings.RecentTvPriority == (int)TransmissionPriority.First) ||
-                (!isRecentEpisode && Settings.OlderTvPriority == (int)TransmissionPriority.First))
+            if ((isRecentRelease && Settings.RecentGamePriority == (int)TransmissionPriority.First) ||
+                (!isRecentRelease && Settings.OlderGamePriority == (int)TransmissionPriority.First))
             {
                 _proxy.MoveTorrentToTopInQueue(hash, Settings);
             }
@@ -263,12 +263,12 @@ namespace NzbDrone.Core.Download.Clients.Transmission
 
         protected string GetDownloadDirectory()
         {
-            if (Settings.TvDirectory.IsNotNullOrWhiteSpace())
+            if (Settings.GameDirectory.IsNotNullOrWhiteSpace())
             {
-                return Settings.TvDirectory;
+                return Settings.GameDirectory;
             }
 
-            if (!Settings.TvCategory.IsNotNullOrWhiteSpace())
+            if (!Settings.GameCategory.IsNotNullOrWhiteSpace())
             {
                 return null;
             }
@@ -276,7 +276,7 @@ namespace NzbDrone.Core.Download.Clients.Transmission
             var config = _proxy.GetConfig(Settings);
             var destDir = config.DownloadDir;
 
-            return $"{destDir.TrimEnd('/')}/{Settings.TvCategory}";
+            return $"{destDir.TrimEnd('/')}/{Settings.GameCategory}";
         }
 
         protected ValidationFailure TestConnection()
