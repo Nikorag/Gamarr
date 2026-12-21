@@ -4,6 +4,7 @@ using System.Collections.Specialized;
 using System.Linq;
 using FluentValidation.Results;
 using NLog;
+using NzbDrone.Common;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Processes;
@@ -50,7 +51,7 @@ namespace NzbDrone.Core.Notifications.CustomScript
 
         public override string Name => _localizationService.GetLocalizedString("NotificationsCustomScriptSettingsName");
 
-        public override string Link => "https://wiki.servarr.com/sonarr/settings#connections";
+        public override string Link => GamarrLinks.Connections;
 
         public override ProviderMessage Message => new ProviderMessage(_localizationService.GetLocalizedString("NotificationsCustomScriptSettingsProviderMessage", new Dictionary<string, object> { { "eventTypeTest", "Test" } }), ProviderMessageType.Warning);
 

@@ -9,6 +9,7 @@ import InlineMarkdown from 'Components/Markdown/InlineMarkdown';
 import PageSectionContent from 'Components/Page/PageSectionContent';
 import { icons, kinds } from 'Helpers/Props';
 import { fetchRemotePathMappings } from 'Store/Actions/settingsActions';
+import gamarrLinks from 'Utilities/gamarrLinks';
 import translate from 'Utilities/String/translate';
 import EditRemotePathMappingModal from './EditRemotePathMappingModal';
 import RemotePathMapping from './RemotePathMapping';
@@ -47,8 +48,7 @@ function RemotePathMappings() {
         <Alert kind={kinds.INFO}>
           <InlineMarkdown
             data={translate('RemotePathMappingsInfo', {
-              wikiLink:
-                'https://wiki.servarr.com/sonarr/settings#remote-path-mappings',
+              wikiLink: gamarrLinks.remotePathMappings,
             })}
           />
         </Alert>

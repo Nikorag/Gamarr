@@ -46,14 +46,14 @@
   flex-grow: 1;
 }
 
-.seriesContainer {
+.gameContainer {
   @add-mixin scrollbar;
   @add-mixin scrollbarTrack;
   @add-mixin scrollbarThumb;
 }
 
 .containerOpen {
-  .seriesContainer {
+  .gameContainer {
     position: absolute;
     top: 42px;
     z-index: 1;
@@ -90,7 +90,7 @@
   color: var(--disabledColor);
 }
 
-.addNewSeriesSuggestion {
+.addNewGameSuggestion {
   padding: 5px 3px;
   cursor: pointer;
 }

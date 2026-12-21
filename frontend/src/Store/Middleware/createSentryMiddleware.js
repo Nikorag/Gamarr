@@ -64,15 +64,14 @@ export default function createSentryMiddleware() {
     branch,
     version,
     release,
-    isProduction
+    isProduction,
+    sentryDsn: dsn
   } = window.Sonarr;
 
-  if (!analytics) {
+  // Only report to a Sentry project the operator configured (GAMARR_SENTRY_DSN).
+  if (!analytics || !dsn) {
     return;
   }
-
-  const dsn = isProduction ? 'https://b80ca60625b443c38b242e0d21681eb7@sentry.sonarr.tv/13' :
-    'https://8dbaacdfe2ff4caf97dc7945aecf9ace@sentry.sonarr.tv/12';
 
   sentry.init({
     dsn,

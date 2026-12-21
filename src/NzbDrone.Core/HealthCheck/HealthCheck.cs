@@ -1,4 +1,5 @@
 ﻿using System;
+using NzbDrone.Common;
 using System.Text.RegularExpressions;
 using NzbDrone.Common.Http;
 using NzbDrone.Core.Datastore;
@@ -39,7 +40,7 @@ namespace NzbDrone.Core.HealthCheck
 
         private static HttpUri MakeWikiUrl(string fragment)
         {
-            return new HttpUri("https://wiki.servarr.com/sonarr/system") + new HttpUri(fragment);
+            return new HttpUri(GamarrLinks.HealthChecks) + new HttpUri(fragment);
         }
     }
 

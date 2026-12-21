@@ -1,8 +1,7 @@
-import React from 'react';
-import { useSelector } from 'react-redux';
+import React, { useMemo } from 'react';
 import { CommandBody } from 'Commands/Command';
 import TableRowCell from 'Components/Table/Cells/TableRowCell';
-import createMultiSeriesSelector from 'Store/Selectors/createMultiSeriesSelector';
+import { useGames } from 'Game/useGames';
 import sortByProp from 'Utilities/Array/sortByProp';
 import translate from 'Utilities/String/translate';
 import styles from './QueuedTaskRowNameCell.css';
@@ -33,30 +32,22 @@ export default function QueuedTaskRowNameCell(
   props: QueuedTaskRowNameCellProps
 ) {
   const { commandName, body, clientUserAgent } = props;
-  const seriesIds = [...(body.seriesIds ?? [])];
+  const { data: games = [] } = useGames();
 
-  if (body.seriesId) {
-    seriesIds.push(body.seriesId);
-  }
+  const titles = useMemo(() => {
+    const gameIds = new Set(body.gameIds ?? []);
 
-  const series = useSelector(createMultiSeriesSelector(seriesIds));
-  const sortedSeries = series.sort(sortByProp('sortTitle'));
+    return games
+      .filter((g) => gameIds.has(g.id))
+      .sort(sortByProp('sortTitle'))
+      .map((g) => g.title);
+  }, [games, body.gameIds]);
 
   return (
     <TableRowCell>
       <span className={styles.commandName}>
         {commandName}
-        {sortedSeries.length ? (
-          <span> - {formatTitles(sortedSeries.map((s) => s.title))}</span>
-        ) : null}
-        {body.seasonNumber ? (
-          <span>
-            {' '}
-            {translate('SeasonNumberToken', {
-              seasonNumber: body.seasonNumber,
-            })}
-          </span>
-        ) : null}
+        {titles.length ? <span> - {formatTitles(titles)}</span> : null}
       </span>
 
       {clientUserAgent ? (

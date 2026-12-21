@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useHistory } from 'react-router';
+import AppState from 'App/State/AppState';
 import * as commandNames from 'Commands/commandNames';
 import Alert from 'Components/Alert';
 import EnhancedSelectInput from 'Components/Form/Select/EnhancedSelectInput';
@@ -28,6 +29,7 @@ import Game from 'Game/Game';
 import GamePlatformLabels from 'Game/GamePlatformLabels';
 import GamePoster from 'Game/GamePoster';
 import { getLibraryStatus } from 'Game/gameStatus';
+import { getRegionName } from 'Game/regions';
 import { useGames, usePlatforms } from 'Game/useGames';
 import { align, icons, kinds } from 'Helpers/Props';
 import { SortDirection } from 'Helpers/Props/sortDirections';
@@ -75,6 +77,17 @@ function matchesStatus(game: Game, status: GameStatusFilter) {
   }
 }
 
+// Released in the region, or a copy from that region is in the library.
+function matchesRegion(game: Game, region: string) {
+  return game.platformReleases.some(
+    (r) =>
+      r.regionalReleases.some((rr) => rr.region === region) ||
+      r.files.some((f) => f.regions.includes(region))
+  );
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 const libraryStatusKeys = {
   available: 'LibraryStatusAvailable',
   partial: 'LibraryStatusPartial',
@@ -92,13 +105,18 @@ function GameIndex() {
   const { isFetching, isLoading, error, data: games = [] } = useGames();
   const { data: platforms = [] } = usePlatforms();
   const { options, setOption } = useGameIndexOptions();
+  const qualityProfiles = useSelector(
+    (state: AppState) => state.settings.qualityProfiles.items
+  );
   const [filterText, setFilterText] = useState('');
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const isRefreshing = useSelector(
     createCommandExecutingSelector(commandNames.REFRESH_GAME)
   );
 
   const items = useMemo(() => {
     const text = filterText.trim().toLowerCase();
+    const now = Date.now();
     const direction = options.sortDirection === 'ascending' ? 1 : -1;
 
     return games
@@ -108,6 +126,22 @@ function GameIndex() {
           game.platformReleases.some((r) => r.platformId === options.platformId)
       )
       .filter((game) => matchesStatus(game, options.status))
+      .filter((game) => !options.region || matchesRegion(game, options.region))
+      .filter((game) => !options.genre || game.genres.includes(options.genre))
+      .filter((game) => !options.year || String(game.year) === options.year)
+      .filter(
+        (game) =>
+          !options.qualityProfileId ||
+          game.platformReleases.some(
+            (r) => r.qualityProfileId === options.qualityProfileId
+          )
+      )
+      .filter(
+        (game) =>
+          !options.addedWithinDays ||
+          now - new Date(game.added).getTime() <=
+            options.addedWithinDays * DAY_MS
+      )
       .filter(
         (game) =>
           !text ||
@@ -138,6 +172,78 @@ function GameIndex() {
     [platforms]
   );
 
+  // Only values that occur in the library are offered.
+  const regionOptions = useMemo(() => {
+    const regions = new Set<string>();
+
+    for (const release of games.flatMap((g) => g.platformReleases)) {
+      release.regionalReleases.forEach((rr) => regions.add(rr.region));
+      release.files.flatMap((f) => f.regions).forEach((r) => regions.add(r));
+    }
+
+    return [
+      { key: '', value: translate('AllRegions') },
+      ...Array.from(regions)
+        .map((r) => ({ key: r, value: getRegionName(r) }))
+        .sort((a, b) => a.value.localeCompare(b.value)),
+    ];
+  }, [games]);
+
+  const genreOptions = useMemo(
+    () => [
+      { key: '', value: translate('AllGenres') },
+      ...Array.from(new Set(games.flatMap((g) => g.genres)))
+        .sort((a, b) => a.localeCompare(b))
+        .map((g) => ({ key: g, value: g })),
+    ],
+    [games]
+  );
+
+  const yearOptions = useMemo(
+    () => [
+      { key: '', value: translate('AllYears') },
+      ...Array.from(new Set(games.map((g) => g.year).filter((y) => y > 0)))
+        .sort((a, b) => b - a)
+        .map((y) => ({ key: String(y), value: String(y) })),
+    ],
+    [games]
+  );
+
+  const qualityProfileOptions = useMemo(
+    () => [
+      { key: 0, value: translate('AllQualityProfiles') },
+      ...qualityProfiles.map((p) => ({ key: p.id, value: p.name })),
+    ],
+    [qualityProfiles]
+  );
+
+  const addedOptions = useMemo(
+    () => [
+      { key: 0, value: translate('AddedAnyTime') },
+      { key: 7, value: translate('AddedInLastDays', { days: 7 }) },
+      { key: 30, value: translate('AddedInLastDays', { days: 30 }) },
+      { key: 90, value: translate('AddedInLastDays', { days: 90 }) },
+    ],
+    []
+  );
+
+  const hasMoreFilters =
+    !!options.region ||
+    !!options.genre ||
+    !!options.year ||
+    !!options.qualityProfileId ||
+    !!options.addedWithinDays;
+
+  const isFiltered =
+    !!filterText ||
+    !!options.platformId ||
+    options.status !== 'all' ||
+    !!options.region ||
+    !!options.genre ||
+    !!options.year ||
+    !!options.qualityProfileId ||
+    !!options.addedWithinDays;
+
   const statusOptions = useMemo<{ key: string; value: string }[]>(
     () => [
       { key: 'all', value: translate('All') },
@@ -163,6 +269,51 @@ function GameIndex() {
     ({ value }: InputChanged<string>) =>
       setOption({ status: value as GameStatusFilter }),
     [setOption]
+  );
+
+  const handleRegionChange = useCallback(
+    ({ value }: InputChanged<string>) => setOption({ region: value }),
+    [setOption]
+  );
+
+  const handleGenreChange = useCallback(
+    ({ value }: InputChanged<string>) => setOption({ genre: value }),
+    [setOption]
+  );
+
+  const handleYearChange = useCallback(
+    ({ value }: InputChanged<string>) => setOption({ year: value }),
+    [setOption]
+  );
+
+  const handleQualityProfileChange = useCallback(
+    ({ value }: InputChanged<number>) =>
+      setOption({ qualityProfileId: Number(value) }),
+    [setOption]
+  );
+
+  const handleAddedChange = useCallback(
+    ({ value }: InputChanged<number>) =>
+      setOption({ addedWithinDays: Number(value) }),
+    [setOption]
+  );
+
+  const handleClearFiltersPress = useCallback(() => {
+    setFilterText('');
+    setOption({
+      platformId: '',
+      status: 'all',
+      region: '',
+      genre: '',
+      year: '',
+      qualityProfileId: 0,
+      addedWithinDays: 0,
+    });
+  }, [setOption]);
+
+  const handleMoreFiltersPress = useCallback(
+    () => setShowMoreFilters((shown) => !shown),
+    []
   );
 
   const handleViewSelect = useCallback(
@@ -261,6 +412,15 @@ function GameIndex() {
         </PageToolbarSection>
 
         <PageToolbarSection alignContent={align.RIGHT}>
+          <PageToolbarButton
+            label={translate('Filter')}
+            iconName={icons.FILTER}
+            isDisabled={!games.length}
+            onPress={handleMoreFiltersPress}
+          />
+
+          <PageToolbarSeparator />
+
           <ViewMenu alignMenu={align.RIGHT}>
             <MenuContent>
               <ViewMenuItem
@@ -360,6 +520,11 @@ function GameIndex() {
                   onChange={handleStatusChange}
                 />
               </div>
+              {isFiltered ? (
+                <Button onPress={handleClearFiltersPress}>
+                  {translate('ClearFilters')}
+                </Button>
+              ) : null}
               <span className={styles.count}>
                 {isFetching && !isLoading
                   ? translate('Updating')
@@ -369,6 +534,65 @@ function GameIndex() {
                     })}
               </span>
             </div>
+
+            {showMoreFilters || hasMoreFilters ? (
+              <div className={styles.filterBar}>
+                {regionOptions.length > 1 ? (
+                  <div className={styles.filterSelect}>
+                    <EnhancedSelectInput
+                      name="region"
+                      value={options.region}
+                      values={regionOptions}
+                      onChange={handleRegionChange}
+                    />
+                  </div>
+                ) : null}
+                {genreOptions.length > 1 ? (
+                  <div className={styles.filterSelect}>
+                    <EnhancedSelectInput
+                      name="genre"
+                      value={options.genre}
+                      values={genreOptions}
+                      onChange={handleGenreChange}
+                    />
+                  </div>
+                ) : null}
+                {yearOptions.length > 1 ? (
+                  <div className={styles.filterSelect}>
+                    <EnhancedSelectInput
+                      name="year"
+                      value={options.year}
+                      values={yearOptions}
+                      onChange={handleYearChange}
+                    />
+                  </div>
+                ) : null}
+                {qualityProfileOptions.length > 2 ? (
+                  <div className={styles.filterSelect}>
+                    <EnhancedSelectInput
+                      name="qualityProfileId"
+                      value={options.qualityProfileId}
+                      values={qualityProfileOptions}
+                      onChange={handleQualityProfileChange}
+                    />
+                  </div>
+                ) : null}
+                <div className={styles.filterSelect}>
+                  <EnhancedSelectInput
+                    name="addedWithinDays"
+                    value={options.addedWithinDays}
+                    values={addedOptions}
+                    onChange={handleAddedChange}
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            {items.length ? null : (
+              <Alert kind={kinds.INFO}>
+                {translate('NoGamesMatchFilters')}
+              </Alert>
+            )}
 
             {options.view === 'grid' ? (
               <div className={styles.grid}>

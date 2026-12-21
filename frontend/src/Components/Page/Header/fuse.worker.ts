@@ -1,7 +1,7 @@
 // eslint-disable filenames/match-exported
 
 import Fuse from 'fuse.js';
-import { SuggestedSeries } from './SeriesSearchInput';
+import { SuggestedGame } from './GameSearchInput';
 
 const fuseOptions = {
   shouldSort: true,
@@ -10,27 +10,19 @@ const fuseOptions = {
   threshold: 0.3,
   maxPatternLength: 32,
   minMatchCharLength: 1,
-  keys: [
-    'title',
-    'alternateTitles.title',
-    'tvdbId',
-    'tvMazeId',
-    'imdbId',
-    'tmdbId',
-    'tags.label',
-  ],
+  keys: ['title', 'alternativeTitles.title', 'ids', 'tags.label'],
 };
 
-function getSuggestions(series: SuggestedSeries[], value: string) {
+function getSuggestions(games: SuggestedGame[], value: string) {
   const limit = 10;
   let suggestions = [];
 
   if (value.length === 1) {
-    for (let i = 0; i < series.length; i++) {
-      const s = series[i];
+    for (let i = 0; i < games.length; i++) {
+      const s = games[i];
       if (s.firstCharacter === value.toLowerCase()) {
         suggestions.push({
-          item: series[i],
+          item: games[i],
           indices: [[0, 0]],
           matches: [
             {
@@ -46,7 +38,7 @@ function getSuggestions(series: SuggestedSeries[], value: string) {
       }
     }
   } else {
-    const fuse = new Fuse(series, fuseOptions);
+    const fuse = new Fuse(games, fuseOptions);
     suggestions = fuse.search(value, { limit });
   }
 
@@ -58,9 +50,9 @@ onmessage = function (e) {
     return;
   }
 
-  const { series, value } = e.data;
+  const { items, value } = e.data;
 
-  const suggestions = getSuggestions(series, value);
+  const suggestions = getSuggestions(items, value);
 
   const results = {
     value,

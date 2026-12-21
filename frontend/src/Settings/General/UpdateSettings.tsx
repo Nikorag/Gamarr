@@ -9,6 +9,7 @@ import useSystemStatus from 'System/useSystemStatus';
 import { InputChanged } from 'typings/inputs';
 import { PendingSection } from 'typings/pending';
 import General from 'typings/Settings/General';
+import gamarrLinks from 'Utilities/gamarrLinks';
 import titleCase from 'Utilities/String/titleCase';
 import translate from 'Utilities/String/translate';
 
@@ -64,7 +65,7 @@ function UpdateSettings({
               ? translate('BranchUpdateMechanism')
               : translate('BranchUpdate')
           }
-          helpLink="https://wiki.servarr.com/sonarr/settings#updates"
+          helpLink={gamarrLinks.updates}
           {...branch}
           values={branchValues}
           readOnly={usingExternalUpdateMechanism}
@@ -102,7 +103,7 @@ function UpdateSettings({
             name="updateMechanism"
             values={updateOptions}
             helpText={translate('UpdateMechanismHelpText')}
-            helpLink="https://wiki.servarr.com/sonarr/settings#updates"
+            helpLink={gamarrLinks.updates}
             onChange={onInputChange}
             {...updateMechanism}
           />

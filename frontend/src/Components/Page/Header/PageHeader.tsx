@@ -6,9 +6,9 @@ import Link from 'Components/Link/Link';
 import useKeyboardShortcuts from 'Helpers/Hooks/useKeyboardShortcuts';
 import { icons } from 'Helpers/Props';
 import { setIsSidebarVisible } from 'Store/Actions/appActions';
+import GameSearchInput from './GameSearchInput';
 import KeyboardShortcutsModal from './KeyboardShortcutsModal';
 import PageHeaderActionsMenu from './PageHeaderActionsMenu';
-import SeriesSearchInput from './SeriesSearchInput';
 import styles from './PageHeader.css';
 
 function PageHeader() {
@@ -69,7 +69,7 @@ function PageHeader() {
         />
       </div>
 
-      <SeriesSearchInput />
+      <GameSearchInput />
 
       <div className={styles.right}>
         <PageHeaderActionsMenu

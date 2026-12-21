@@ -22,6 +22,7 @@ import createUISettingsSelector from 'Store/Selectors/createUISettingsSelector';
 import { UpdateMechanism } from 'typings/Settings/General';
 import formatDate from 'Utilities/Date/formatDate';
 import formatDateTime from 'Utilities/Date/formatDateTime';
+import gamarrLinks from 'Utilities/gamarrLinks';
 import translate from 'Utilities/String/translate';
 import UpdateChanges from './UpdateChanges';
 import useUpdates from './useUpdates';
@@ -270,8 +271,8 @@ function Updates() {
               <div>
                 <InlineMarkdown
                   data={translate('InstallMajorVersionUpdateMessageLink', {
-                    domain: 'sonarr.tv',
-                    url: 'https://sonarr.tv/#downloads',
+                    domain: 'github.com/Nikorag/gamarr',
+                    url: gamarrLinks.releases,
                   })}
                 />
               </div>

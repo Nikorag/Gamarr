@@ -26,7 +26,7 @@ Gamarr is built from Sonarr (GPL-3.0); upstream copyright and licence notices ar
 - [x] Remaining TV-only cloud calls removed (1B): SkyHook, services.sonarr.tv scene mappings and daily series, TheXEM,
       MyAnimeList import list; the series refresh task is unscheduled. RetiredSeriesMetadataSource stands in for the
       TV metadata interfaces (it refuses every call, no network) until the TV code goes in 1C
-- [ ] Packaging scripts, Debian unit, macOS bundle, Windows installer names (1E)
+- [x] Packaging scripts, Debian unit, macOS bundle, Windows installer names (1E-2)
 
 ## Phase 1B: Metadata and library
 - [x] IGDB source (Twitch client-credentials, token cache, 401 retry, 4 req/s)
@@ -93,9 +93,9 @@ Notes:
       auto tagging, episode naming, interactive import (game import UI comes with 1D)
 - [ ] Prowlarr: indexers can be added from Prowlarr as individual Torznab/Newznab feeds. Prowlarr's application sync
       has no Gamarr app type, so automatic sync is not available
-- [ ] Remaining TV Redux slices that nothing dispatches (Store/Actions series, episode, calendar...) to delete with
-      the 1E UI work
-- [ ] Help links still point at the Sonarr wiki (17 places) until Gamarr's own docs exist (1E)
+- [x] Remaining TV Redux slices that nothing dispatches (Store/Actions series, episode, calendar...) deleted (1E-2)
+- [x] Help links point at Gamarr's docs (GamarrLinks.cs / gamarrLinks.ts) instead of the Sonarr wiki (1E-2).
+      The target pages are written in 1E-3
 
 Notes:
 - Verified against a stub Torznab indexer serving fixture titles (no ROM content) and a blackhole client; no real
@@ -171,8 +171,30 @@ Split into 1E-1 (deployment, dependencies, tests), 1E-2 (UI redesign, dashboard)
       platform release status never left "missing" (now Downloading / DownloadFailed / Available / Missing from
       grabs, failures, imports and deletes); an unreachable webhook URL gave a server error instead of a message
 
-### 1E-2: UI redesign
-- [ ] Full UI redesign, dashboard, library views and filters, empty/loading/error states
+### 1E-2: Functional gaps (no visual redesign)
+Decision 2026-12-21: the UI keeps Sonarr's layout with the Gamarr logo and purple accents. The spec's redesign and
+dashboard are dropped; only functional gaps are filled, using Sonarr's own components.
+- [x] Library filters: region, genre, year, quality profile and recently added, behind a toolbar Filter button so the
+      default view is unchanged; Clear Filters; a message when filters hide every game
+- [x] Header search finds games (it searched the empty TV series list): title, alternative titles, metadata ids
+      ("igdb:1074") and tags, and opens the game page
+- [x] Quality profile "in use" check and the queued-task names read games instead of series
+- [x] TV leftovers removed: 13 Redux slices, their state types, the series/season filter types, unused TV typings
+      and utilities
+- [x] Packaging: release folder, archives, macOS Gamarr.app (games category, versioned by CI), Debian gamarr.service,
+      Debian install script (installs a downloaded release archive, port 6464), Windows installer (Gamarr paths and
+      executables); the broken Mono-era dev packager removed
+- [x] Help links, More Info and test notifications name Gamarr and its docs, issues and releases; Sonarr is credited
+      as the upstream project
+- [x] Safety fixes found on the way, all of which could damage a Sonarr install on the same machine:
+      - first start no longer adopts and then deletes Sonarr's legacy NzbDrone app-data folder or nzbdrone.db
+      - backup restore only accepts gamarr.db, not a Sonarr database
+      - the Windows installer has its own AppId (Sonarr's made Windows treat Gamarr as a Sonarr upgrade), no longer
+        stops/deletes the nzbdrone service or deletes ProgramData\NzbDrone\bin
+      - browser errors went to Sonarr's Sentry by default; now only to a DSN set with GAMARR_SENTRY_DSN. The unused
+        Piwik script is removed
+- [ ] Not verified here: the Windows installer, macOS bundle and Debian script need Windows, a Mac release build and
+      Debian; they are exercised by CI packaging (Windows/macOS) or by hand (Debian)
 
 ### 1E-3: Documentation
 - [ ] Documentation set and screenshots

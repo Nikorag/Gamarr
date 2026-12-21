@@ -1,11 +1,12 @@
 #!/bin/bash
-### Description: Sonarr .NET Debian install
+### Description: Gamarr .NET Debian install
 ### Originally written for Radarr by: DoctorArr - doctorarr@the-rowlands.co.uk on 2021-10-01 v1.0
 ### Updates for servarr suite made by Bakerboy448, DoctorArr, brightghost, aeramor and VP-EN
 ### Version v1.0.0 2023-12-29 - StevieTV - adapted from servarr script for Sonarr installs
 ### Version V1.0.1 2024-01-02 - StevieTV - remove UTF8-BOM
 ### Version V1.0.2 2024-01-03 - markus101 - Get user input from /dev/tty
 ### Version V1.0.3 2024-01-06 - StevieTV - exit script when it is ran from install directory
+### Version V1.1.0 2026-12-21 - adapted for Gamarr: installs from a downloaded release archive
 
 ### Boilerplate Warning
 #THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
@@ -16,12 +17,23 @@
 #OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 #WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-scriptversion="1.0.3"
-scriptdate="2024-01-06"
+scriptversion="1.1.0"
+scriptdate="2026-12-21"
 
 set -euo pipefail
 
-echo "Running Sonarr Install Script - Version [$scriptversion] as of [$scriptdate]"
+echo "Running Gamarr Install Script - Version [$scriptversion] as of [$scriptdate]"
+
+# Usage: install.sh /path/to/Gamarr.<branch>.<version>.linux-<arch>.tar.gz
+# Download the archive for your architecture from the project's releases or the CI build artifacts.
+archive="${1:-}"
+
+if [ -z "$archive" ] || [ ! -f "$archive" ]; then
+    echo "Usage: $0 /path/to/Gamarr.<branch>.<version>.linux-<arch>.tar.gz"
+    exit 1
+fi
+
+archive="$(readlink -f -- "$archive")"
 
 # Am I root?, need root!
 
@@ -30,11 +42,10 @@ if [ "$EUID" -ne 0 ]; then
     exit
 fi
 
-app="sonarr"
-app_port="8989"
+app="gamarr"
+app_port="6464"
 app_prereq="curl sqlite3 wget"
 app_umask="0002"
-branch="main"
 
 # Constants
 ### Update these variables as required for your specific instance
@@ -72,14 +83,14 @@ if ! getent passwd "$app_uid" >/dev/null; then
     adduser --system --no-create-home --ingroup "$app_guid" "$app_uid"
     echo "Created and added User [$app_uid] to Group [$app_guid]"
 fi
-if ! getent group "$app_guid" | grep -qw "$app_uid"; then
+if ! grep -qw "$app_uid" <<<"$(getent group "$app_guid")"; then
     echo "User [$app_uid] did not exist in Group [$app_guid]"
     usermod -a -G "$app_guid" "$app_uid"
     echo "Added User [$app_uid] to Group [$app_guid]"
 fi
 
 # Stop the App if running
-if service --status-all | grep -Fq "$app"; then
+if grep -Fq "$app" <<<"$(service --status-all 2>&1)"; then
     systemctl stop "$app"
     systemctl disable "$app".service
     echo "Stopped existing $app"
@@ -101,39 +112,38 @@ echo "Installing pre-requisite Packages"
 apt update && apt install -y $app_prereq
 echo ""
 ARCH=$(dpkg --print-architecture)
-# get arch
-dlbase="https://services.sonarr.tv/v1/download/$branch/latest?version=4&os=linux"
 case "$ARCH" in
-"amd64") DLURL="${dlbase}&arch=x64" ;;
-"armhf") DLURL="${dlbase}&arch=arm" ;;
-"arm64") DLURL="${dlbase}&arch=arm64" ;;
+"amd64") expected="linux-x64" ;;
+"armhf") expected="linux-arm" ;;
+"arm64") expected="linux-arm64" ;;
 *)
     echo "Arch not supported"
     exit 1
     ;;
 esac
+
+case "$(basename -- "$archive")" in
+*".$expected.tar.gz") ;;
+*)
+    echo "$(basename -- "$archive") is not the $expected build. Download the $expected archive for this machine."
+    exit 1
+    ;;
+esac
+
+workdir="$(mktemp -d)"
 echo ""
-echo "Removing previous tarballs"
-# -f to Force so we fail if it doesn't exist
-rm -f "${app^}".*.tar.gz
-echo ""
-echo "Downloading..."
-wget --content-disposition "$DLURL"
-tar -xvzf "${app^}".*.tar.gz
-echo ""
-echo "Installation files downloaded and extracted"
+echo "Extracting..."
+tar -xzf "$archive" -C "$workdir"
+echo "Installation files extracted"
 
 # remove existing installs
 echo "Removing existing installation"
 rm -rf "$bindir"
 echo "Installing..."
-mv "${app^}" $installdir
+mv "$workdir/${app^}" $installdir
 chown "$app_uid":"$app_guid" -R "$bindir"
 chmod 775 "$bindir"
-rm -rf "${app^}.*.tar.gz"
-# Ensure we check for an update in case user installs older version or different branch
-touch "$datadir"/update_required
-chown "$app_uid":"$app_guid" "$datadir"/update_required
+rm -rf "$workdir"
 echo "App Installed"
 # Configure Autostart
 

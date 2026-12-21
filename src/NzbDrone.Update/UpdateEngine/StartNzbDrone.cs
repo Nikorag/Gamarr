@@ -67,7 +67,7 @@ namespace NzbDrone.Update.UpdateEngine
 
         private void StartConsole(string installationFolder)
         {
-            Start(installationFolder, "Sonarr.Console".ProcessNameToExe());
+            Start(installationFolder, "Gamarr.Console".ProcessNameToExe());
         }
 
         private void Start(string installationFolder, string fileName)

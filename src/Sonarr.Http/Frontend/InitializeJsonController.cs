@@ -1,3 +1,4 @@
+using System;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -53,6 +54,10 @@ namespace Sonarr.Http.Frontend
             builder.AppendLine($"  \"theme\": \"{_configFileProvider.Theme.ToString()}\",");
             builder.AppendLine($"  \"branch\": \"{_configFileProvider.Branch.ToLower()}\",");
             builder.AppendLine($"  \"analytics\": {_analyticsService.IsEnabled.ToString().ToLowerInvariant()},");
+
+            // Browser errors go to Sentry only when the operator configures their own project; never to Sonarr's.
+            var sentryDsn = _analyticsService.IsEnabled ? Environment.GetEnvironmentVariable("GAMARR_SENTRY_DSN") ?? string.Empty : string.Empty;
+            builder.AppendLine($"  \"sentryDsn\": {System.Text.Json.JsonSerializer.Serialize(sentryDsn.Trim())},");
             builder.AppendLine($"  \"userHash\": \"{HashUtil.AnonymousToken()}\",");
             builder.AppendLine($"  \"urlBase\": \"{_urlBase}\",");
             builder.AppendLine($"  \"isProduction\": {RuntimeInfo.IsProduction.ToString().ToLowerInvariant()}");

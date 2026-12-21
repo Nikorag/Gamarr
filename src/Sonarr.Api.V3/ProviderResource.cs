@@ -1,3 +1,4 @@
+using NzbDrone.Common;
 using System.Collections.Generic;
 using NzbDrone.Common.Reflection;
 using NzbDrone.Core.ThingiProvider;
@@ -38,7 +39,7 @@ namespace Sonarr.Api.V3
                 Tags = definition.Tags,
                 Fields = SchemaBuilder.ToSchema(definition.Settings),
 
-                InfoLink = $"https://wiki.servarr.com/sonarr/supported#{definition.Implementation.ToLower()}"
+                InfoLink = $"{GamarrLinks.SupportedProviders}#{definition.Implementation.ToLower()}"
             };
         }
 

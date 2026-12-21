@@ -18,6 +18,7 @@ import { kinds, scrollDirections } from 'Helpers/Props';
 import { clearPaths, fetchPaths } from 'Store/Actions/pathActions';
 import createSystemStatusSelector from 'Store/Selectors/createSystemStatusSelector';
 import { InputChanged } from 'typings/inputs';
+import gamarrLinks from 'Utilities/gamarrLinks';
 import translate from 'Utilities/String/translate';
 import createPathsSelector from './createPathsSelector';
 import FileBrowserRow from './FileBrowserRow';
@@ -145,7 +146,7 @@ function FileBrowserModalContent(props: FileBrowserModalContentProps) {
           <Alert className={styles.mappedDrivesWarning} kind={kinds.WARNING}>
             <InlineMarkdown
               data={translate('MappedNetworkDrivesWindowsService', {
-                url: 'https://wiki.servarr.com/sonarr/faq#why-cant-sonarr-see-my-files-on-a-remote-server',
+                url: gamarrLinks.remoteFiles,
               })}
             />
           </Alert>

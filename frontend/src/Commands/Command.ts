@@ -25,10 +25,6 @@ export interface CommandBody {
   suppressMessages: boolean;
   gameIds?: number[];
   platformReleaseIds?: number[];
-  seriesId?: number;
-  seriesIds?: number[];
-  seasonNumber?: number;
-  episodeIds?: number[];
   [key: string]: string | number | boolean | number[] | undefined;
 }
 

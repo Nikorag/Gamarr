@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using FluentValidation.Results;
+using NzbDrone.Common;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Games;
@@ -20,7 +21,7 @@ namespace NzbDrone.Core.Notifications.Webhook
             _proxy = proxy;
         }
 
-        public override string Link => "https://wiki.servarr.com/sonarr/settings#connections";
+        public override string Link => GamarrLinks.Connections;
 
         public override void OnGrab(GrabMessage message)
         {

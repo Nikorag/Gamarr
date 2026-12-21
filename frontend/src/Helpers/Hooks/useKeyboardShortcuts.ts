@@ -33,7 +33,7 @@ export const shortcuts = {
     },
   },
 
-  focusSeriesSearchInput: {
+  focusGameSearchInput: {
     key: 's',
     get name() {
       return translate('KeyboardShortcutsFocusSearchBox');

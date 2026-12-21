@@ -11,6 +11,7 @@ import ModalFooter from 'Components/Modal/ModalFooter';
 import ModalHeader from 'Components/Modal/ModalHeader';
 import { kinds } from 'Helpers/Props';
 import { fetchCustomFormatSpecificationSchema } from 'Store/Actions/settingsActions';
+import gamarrLinks from 'Utilities/gamarrLinks';
 import translate from 'Utilities/String/translate';
 import AddSpecificationItem from './AddSpecificationItem';
 import styles from './AddSpecificationModalContent.css';
@@ -50,8 +51,8 @@ function AddSpecificationModalContent({
               <div>{translate('SupportedCustomConditions')}</div>
               <div>
                 {translate('VisitTheWikiForMoreDetails')}
-                <Link to="https://wiki.servarr.com/sonarr/settings#custom-formats-2">
-                  {translate('Wiki')}
+                <Link to={gamarrLinks.customFormats}>
+                  {translate('Documentation')}
                 </Link>
               </div>
             </Alert>

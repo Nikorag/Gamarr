@@ -1,0 +1,20 @@
+# This file is owned by the gamarr package, DO NOT MODIFY MANUALLY
+# Instead use 'dpkg-reconfigure -plow gamarr' to modify User/Group/UMask/-data
+# Or use systemd built-in override functionality using 'systemctl edit gamarr'
+[Unit]
+Description=Gamarr Daemon
+After=network.target
+
+[Service]
+User=gamarr
+Group=gamarr
+UMask=002
+
+Type=simple
+ExecStart=/opt/Gamarr/Gamarr -nobrowser -data=/var/lib/gamarr
+TimeoutStopSec=20
+KillMode=process
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

@@ -13,6 +13,7 @@ import ModalBody from 'Components/Modal/ModalBody';
 import ModalContent from 'Components/Modal/ModalContent';
 import ModalFooter from 'Components/Modal/ModalFooter';
 import ModalHeader from 'Components/Modal/ModalHeader';
+import { useGames } from 'Game/useGames';
 import useMeasure from 'Helpers/Hooks/useMeasure';
 import usePrevious from 'Helpers/Hooks/usePrevious';
 import { inputTypes, kinds, sizes } from 'Helpers/Props';
@@ -22,7 +23,6 @@ import {
   setQualityProfileValue,
 } from 'Store/Actions/settingsActions';
 import { createProviderSettingsSelectorHook } from 'Store/Selectors/createProviderSettingsSelector';
-import createQualityProfileInUseSelector from 'Store/Selectors/createQualityProfileInUseSelector';
 import dimensions from 'Styles/Variables/dimensions';
 import { InputChanged } from 'typings/inputs';
 import QualityProfile, {
@@ -73,7 +73,12 @@ function EditQualityProfileModalContent({
       >('qualityProfiles', id)
     );
 
-  const isInUse = useSelector(createQualityProfileInUseSelector(id));
+  const { data: games = [] } = useGames();
+  const isInUse =
+    !!id &&
+    games.some((g) =>
+      g.platformReleases.some((r) => r.qualityProfileId === id)
+    );
 
   const [measureHeaderRef, { height: headerHeight }] = useMeasure();
   const [measureBodyRef, { height: bodyHeight }] = useMeasure();
@@ -730,11 +735,7 @@ function EditQualityProfileModalContent({
         {id ? (
           <div
             className={styles.deleteButtonContainer}
-            title={
-              isInUse
-                ? translate('QualityProfileInUseSeriesListCollection')
-                : undefined
-            }
+            title={isInUse ? translate('QualityProfileInUseGames') : undefined}
           >
             <Button
               kind={kinds.DANGER}

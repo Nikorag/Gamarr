@@ -25,6 +25,7 @@ import {
 import { fetchStatus } from 'Store/Actions/systemActions';
 import createSettingsSectionSelector from 'Store/Selectors/createSettingsSectionSelector';
 import { InputChanged } from 'typings/inputs';
+import gamarrLinks from 'Utilities/gamarrLinks';
 import translate from 'Utilities/String/translate';
 import styles from './AuthenticationRequiredModalContent.css';
 
@@ -105,7 +106,7 @@ export default function AuthenticationRequiredModalContent() {
                     ? translate('AuthenticationMethodHelpTextWarning')
                     : undefined
                 }
-                helpLink="https://wiki.servarr.com/sonarr/faq#forced-authentication"
+                helpLink={gamarrLinks.forcedAuthentication}
                 onChange={onInputChange}
                 {...authenticationMethod}
               />

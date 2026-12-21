@@ -15,6 +15,11 @@ export interface GameIndexOptions {
   sortDirection: SortDirection;
   platformId: string;
   status: GameStatusFilter;
+  region: string;
+  genre: string;
+  year: string;
+  qualityProfileId: number;
+  addedWithinDays: number;
 }
 
 const STORAGE_KEY = 'gamarr.gameIndex';
@@ -25,6 +30,11 @@ const defaults: GameIndexOptions = {
   sortDirection: 'ascending',
   platformId: '',
   status: 'all',
+  region: '',
+  genre: '',
+  year: '',
+  qualityProfileId: 0,
+  addedWithinDays: 0,
 };
 
 function load(): GameIndexOptions {
