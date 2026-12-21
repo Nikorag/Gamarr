@@ -21,6 +21,9 @@ namespace NzbDrone.Core.Games
         List<PlatformRelease> Update(List<PlatformRelease> releases);
         void SetMonitored(IEnumerable<int> ids, bool monitored);
         void UpdateLastSearchTime(PlatformRelease release);
+
+        // Writes only the release dates from metadata, keeping changes the user made meanwhile.
+        void UpdateReleaseDates(List<PlatformRelease> releases);
         void Delete(int id, bool deleteFiles);
     }
 
@@ -71,6 +74,21 @@ namespace NzbDrone.Core.Games
         public void UpdateLastSearchTime(PlatformRelease release)
         {
             _repository.SetFields(release, r => r.LastSearchTime);
+        }
+
+        public void UpdateReleaseDates(List<PlatformRelease> releases)
+        {
+            if (releases.Empty())
+            {
+                return;
+            }
+
+            _repository.SetFields(releases, r => r.ReleaseDate, r => r.RegionalReleases);
+
+            foreach (var release in _repository.Get(releases.Select(r => r.Id)))
+            {
+                _eventAggregator.PublishEvent(new PlatformReleaseUpdatedEvent(release));
+            }
         }
 
         // Where each platform release's files live or will live: its own folder, else its root folder.

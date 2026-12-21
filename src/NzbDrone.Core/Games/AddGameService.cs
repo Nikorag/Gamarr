@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Net;
 using System.Text.RegularExpressions;
 using NLog;
@@ -250,6 +251,26 @@ namespace NzbDrone.Core.Games
     // Copies source metadata onto a game; shared by add and refresh.
     public static class GameMetadataApplier
     {
+        // The columns Apply sets. Refresh writes only these, so it never overwrites the user's settings.
+        public static readonly Expression<Func<Game, object>>[] Fields =
+        {
+            g => g.Title,
+            g => g.CleanTitle,
+            g => g.SortTitle,
+            g => g.Overview,
+            g => g.GameType,
+            g => g.FirstReleaseDate,
+            g => g.Year,
+            g => g.AlternativeTitles,
+            g => g.Developers,
+            g => g.Publishers,
+            g => g.Genres,
+            g => g.GameModes,
+            g => g.Franchises,
+            g => g.Images,
+            g => g.LastInfoSync
+        };
+
         public static void Apply(Game game, GameMetadataResult metadata)
         {
             game.Title = metadata.Title;
