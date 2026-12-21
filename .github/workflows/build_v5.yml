@@ -32,6 +32,10 @@ on:
         description: "Name used in archive file names, e.g. main or nightly"
         type: string
         required: true
+      skip_network_tests:
+        description: "Skip tests that call third-party sites (category NetworkTest), so their outages cannot block a release"
+        type: boolean
+        default: false
 
 concurrency:
   group: build-${{ inputs.ref || github.event.pull_request.number || github.ref }}
@@ -188,7 +192,7 @@ jobs:
           os: ${{ matrix.os }}
           artifact: ${{ matrix.artifact }}
           pattern: Sonarr.*.Test.dll
-          filter: ${{ matrix.filter }}
+          filter: ${{ matrix.filter }}${{ inputs.skip_network_tests && '&TestCategory!=NetworkTest' || '' }}
           integration_tests: true
           binary_artifact: ${{ matrix.binary_artifact }}
           binary_path: ${{ matrix.binary_path }}

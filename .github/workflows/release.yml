@@ -105,6 +105,8 @@ jobs:
       ref: ${{ needs.prepare.outputs.tag }}
       version: ${{ needs.prepare.outputs.version }}
       branch: ${{ needs.prepare.outputs.branch }}
+      # Third-party test sites (badssl.com, httpbin) must not block a release; pushes to main still run them.
+      skip_network_tests: true
 
   github_release:
     needs: [prepare, docker]

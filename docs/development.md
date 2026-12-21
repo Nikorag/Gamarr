@@ -213,3 +213,7 @@ Dockerfile and its design are described in [ADR 0009](adr/0009-deployment.md); d
 CI runs on GitHub's Linux runners only: the Build workflow builds `linux-x64` and runs the unit tests (SQLite and
 PostgreSQL) and integration tests there. Releases are the Docker image; the Windows, macOS and archive packaging in
 `distribution/` and `.github/actions/package` is not run.
+
+Tests marked `[NetworkTest]` call third-party sites (badssl.com, Sonarr's httpbin servers). They run on pushes and
+pull requests but are skipped by release and nightly builds, so an outage at one of those sites cannot block a
+release.
