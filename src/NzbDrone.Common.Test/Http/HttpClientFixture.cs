@@ -809,8 +809,9 @@ namespace NzbDrone.Common.Test.Http
             Thread.CurrentThread.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
             try
             {
-                // the date is bad in the below - should be 13-Jul-2026
-                var malformedCookie = @"__cfduid=d29e686a9d65800021c66faca0a29b4261436890790; expires=Mon, 13-Jul-26 16:19:50 GMT; path=/; HttpOnly";
+                // The date is malformed: a two-digit year (13-Jul-48, read as 2048). It must stay in the future, or the
+                // cookie has expired and is rightly not sent; upstream's 13-Jul-26 stopped working in July 2026.
+                var malformedCookie = @"__cfduid=d29e686a9d65800021c66faca0a29b4261436890790; expires=Mon, 13-Jul-48 16:19:50 GMT; path=/; HttpOnly";
                 var requestSet = new HttpRequestBuilder($"https://{_httpBinHost}/response-headers")
                     .AddQueryParam("Set-Cookie", malformedCookie)
                     .Build();
@@ -839,7 +840,8 @@ namespace NzbDrone.Common.Test.Http
             }
         }
 
-        [TestCase("lang_code=en; expires=Wed, 23-Dec-2026 18:09:14 GMT; Max-Age=31536000; path=/; domain=.abc.com")]
+        // Expires far in the future, so the cookie is refused for its domain, not because it has expired.
+        [TestCase("lang_code=en; expires=Sat, 23-Dec-2045 18:09:14 GMT; Max-Age=31536000; path=/; domain=.abc.com")]
         public async Task should_reject_malformed_domain_cookie(string malformedCookie)
         {
             try

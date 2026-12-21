@@ -30,7 +30,10 @@ ARG BRANCH="docker"
 
 WORKDIR /build
 
-COPY global.json ./
+# .editorconfig holds the analyzer settings the build is checked against (warnings are errors); SolutionDir
+# (set below) points the analyzers at src/stylecop.json, as building the solution does; Core embeds Logo/64.png.
+COPY global.json .editorconfig ./
+COPY Logo ./Logo
 COPY src ./src
 
 # Gamarr.Console is the application; Sonarr.Mono is loaded at runtime on Linux for file system and
@@ -49,7 +52,7 @@ RUN set -eu; \
     for project in src/NzbDrone.Console/Sonarr.Console.csproj src/NzbDrone.Mono/Sonarr.Mono.csproj; do \
       dotnet msbuild -restore "$project" -nologo -v:minimal \
         -p:Configuration=Release -p:Platform=Posix -p:SelfContained=true \
-        -p:RuntimeIdentifiers=$rid -t:PublishAllRids; \
+        -p:RuntimeIdentifiers=$rid -p:SolutionDir=/build/src/ -t:PublishAllRids; \
     done; \
     mkdir -p /app; \
     cp -r "_output/net8.0/$rid/publish" /app/bin; \
