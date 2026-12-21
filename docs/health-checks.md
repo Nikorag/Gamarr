@@ -9,6 +9,21 @@ Health checks run at start-up, every 6 hours, and when a related setting changes
 
 For problems that don't show up as a health check, see [Troubleshooting](troubleshooting.md).
 
+## Metadata sources
+
+### No metadata sources available with search enabled
+
+No metadata source is enabled with **Enable Search** turned on. Gamarr needs one to add games, to match releases and
+files in your library to games, and to scan an existing library: until there is one, adding a game finds nothing and
+the library scan fails. Add IGDB, ScreenScraper or TheGamesDB in **Settings > Metadata Sources** and turn on
+**Enable Search**. See [Metadata providers](metadata-providers.md).
+
+### Metadata sources are unavailable due to failures
+
+Every metadata source with search enabled has stopped being used for a while because its requests failed. Gamarr
+backs off for longer each time and tries again later. Check the source's credentials with **Test** in
+**Settings > Metadata Sources**, and look at the logs for the error.
+
 ## Indexers
 
 ### Indexers are unavailable due to failures

@@ -91,8 +91,8 @@ Notes:
       Gotify, Pushcut, Notifiarr, Webhook, custom script with Gamarr_* variables)
 - [x] TV UI and state removed from reachable code: series, episodes, calendar, import lists, metadata (Kodi etc.),
       auto tagging, episode naming, interactive import (game import UI comes with 1D)
-- [ ] Prowlarr: indexers can be added from Prowlarr as individual Torznab/Newznab feeds. Prowlarr's application sync
-      has no Gamarr app type, so automatic sync is not available
+- [x] Prowlarr: Prowlarr's Sonarr application type syncs indexers to Gamarr. Newznab/Torznab settings keep hidden
+      animeCategories and seedCriteria.seasonPackSeedTime fields, which Prowlarr sets on every indexer (ProwlarrSyncFixture)
 - [x] Remaining TV Redux slices that nothing dispatches (Store/Actions series, episode, calendar...) deleted (1E-2)
 - [x] Help links point at Gamarr's docs (GamarrLinks.cs / gamarrLinks.ts) instead of the Sonarr wiki (1E-2).
       The target pages are written in 1E-3

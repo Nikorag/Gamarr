@@ -37,16 +37,16 @@ namespace NzbDrone.Core.Download.Clients.Transmission
             GameCategory = "gamarr";
         }
 
-        // TODO: Remove this in v5
-        // This constructor is used when deserializing from JSON, it will set the
-        // category to the deserialized value, defaulting to null.
+        // This constructor is used when deserializing from JSON, it will set the category to the deserialized value,
+        // defaulting to null. The parameter name must match a property (GameCategory), or System.Text.Json refuses
+        // to read any saved Transmission or Vuze client.
         [JsonConstructor]
-        public TransmissionSettings(string tvCategory = null)
+        public TransmissionSettings(string gameCategory = null)
         {
             Host = "localhost";
             Port = 9091;
             UrlBase = "/transmission/";
-            GameCategory = tvCategory;
+            GameCategory = gameCategory;
         }
 
         [FieldDefinition(0, Label = "Host", Type = FieldType.Textbox)]

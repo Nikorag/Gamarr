@@ -42,5 +42,10 @@ namespace NzbDrone.Core.Indexers
 
         [FieldDefinition(1, Type = FieldType.Number, Label = "IndexerSettingsSeedTime", Unit = "minutes", HelpText = "IndexerSettingsSeedTimeHelpText", Advanced = true)]
         public int? SeedTime { get; set; }
+
+        // Not used by Gamarr (there are no season packs). Prowlarr's Sonarr application sets this field on every
+        // torrent indexer it syncs and fails if it is missing, so it is kept, hidden.
+        [FieldDefinition(2, Type = FieldType.Number, Label = "IndexerSettingsSeasonPackSeedTime", Unit = "minutes", Hidden = HiddenType.Hidden)]
+        public int? SeasonPackSeedTime { get; set; }
     }
 }

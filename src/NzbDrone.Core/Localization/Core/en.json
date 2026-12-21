@@ -898,6 +898,8 @@
   "GameMetadataScreenScraperDevPassword": "Developer Password",
   "GameMetadataScreenScraperSoftName": "Software Name",
   "GameMetadataScreenScraperUserHelpText": "Optional ScreenScraper member account. Members get more requests per day and more threads",
+  "GameMetadataSourceNoSourcesAvailableHealthCheckMessage": "All metadata sources with search enabled are temporarily unavailable due to recent errors",
+  "GameMetadataSourceNoSourcesEnabledHealthCheckMessage": "No metadata sources available with search enabled, {appName} cannot add games or match releases and library files to games",
   "GameMetadataTheGamesDbApiKeyHelpText": "Request a public or private API key from TheGamesDB. Keys have a monthly request allowance",
   "Games": "Games",
   "GameStatusAvailable": "Available",
