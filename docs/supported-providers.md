@@ -39,9 +39,8 @@ interactive search, minimum seeders and seed goals. Don't use Jackett's "all" en
 
 ### DirectIndexer
 
-**Stub, not functional yet.** The indexer half of a Direct pair, for a source you run yourself, such as a tool that
-searches your NAS. Its methods only write a line to the console and return no results; they are there to be filled
-in (`src/NzbDrone.Core/Indexers/Direct/DirectIndexer.cs`). See [Direct pairs](#direct-pairs).
+Searches the configured Direct source targets for a game. Existing preferred targets stay first for their platforms;
+RomsFun is also searched where it has a matching platform catalog. See [Direct pairs](#direct-pairs).
 
 ## Download clients
 
@@ -126,8 +125,7 @@ id.
 
 ### DirectDownload
 
-**Stub, not functional yet.** The download client half of a Direct pair. Its methods only write a line to the
-console (`src/NzbDrone.Core/Download/Clients/Direct/DirectDownload.cs`). See [Direct pairs](#direct-pairs).
+Downloads releases from the Direct source targets, including RomsFun pages. See [Direct pairs](#direct-pairs).
 
 ## Direct pairs
 

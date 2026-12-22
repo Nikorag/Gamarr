@@ -63,7 +63,28 @@ namespace NzbDrone.Core.Indexers.Direct
             ("dlarchive", Array.Empty<string>()),
             ("nps", new[] { "ps3" }),
             ("nps", new[] { "psv" }),
-            ("dlpsgame", Array.Empty<string>())
+            ("dlpsgame", Array.Empty<string>()),
+            ("romsfun", Array.Empty<string>())
+        };
+
+        // RomsFun is searched as a fallback after each platform's existing preferred provider.
+        private static readonly Dictionary<string, string> RomsFunPlatforms = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["nds"] = "nintendo-ds",
+            ["3ds"] = "nintendo-3ds",
+            ["ps1"] = "playstation",
+            ["psx"] = "playstation",
+            ["ps2"] = "playstation-2",
+            ["psp"] = "psp",
+            ["genesis"] = "sega-genesis",
+            ["mastersystem"] = "sega-master-system",
+            ["sms"] = "sega-master-system",
+            ["dreamcast"] = "dreamcast",
+            ["saturn"] = "sega-saturn",
+            ["wii"] = "wii",
+            ["arcade"] = "arcade",
+            ["mame"] = "arcade",
+            ["neogeo"] = "neo-geo"
         };
 
         internal System.Net.Http.HttpClient HttpClient { get; set; } = DefaultClient;
@@ -92,7 +113,13 @@ namespace NzbDrone.Core.Indexers.Direct
             }
             else if (Platforms.TryGetValue(platform, out var configured))
             {
-                providers = new[] { configured };
+                providers = RomsFunPlatforms.ContainsKey(platform)
+                    ? new[] { configured, ("romsfun", new[] { RomsFunPlatforms[platform] }) }
+                    : new[] { configured };
+            }
+            else if (RomsFunPlatforms.TryGetValue(platform, out var romsFunSlug))
+            {
+                providers = new[] { ("romsfun", new[] { romsFunSlug }) };
             }
             else
             {
@@ -220,6 +247,35 @@ namespace NzbDrone.Core.Indexers.Direct
                     if (!string.IsNullOrWhiteSpace(href))
                     {
                         output.Add(Create(title, href, 0, "dlpsgame"));
+                    }
+                }
+            }
+            else if (kind == "romsfun")
+            {
+                var url = $"https://romsfun.com/wp-json/wp/v2/rom?search={encoded}&per_page=10";
+                using var response = await HttpClient.GetAsync(url).ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+                foreach (var item in doc.RootElement.EnumerateArray())
+                {
+                    var title = GetString(item, "title");
+                    if (item.TryGetProperty("title", out var titleElement) && titleElement.ValueKind == JsonValueKind.Object)
+                    {
+                        title = GetString(titleElement, "rendered");
+                    }
+
+                    var gameUrl = GetString(item, "link");
+                    if (string.IsNullOrWhiteSpace(title) || !Uri.TryCreate(gameUrl, UriKind.Absolute, out var gameUri) ||
+                        (platforms.Length > 0 && !gameUri.AbsolutePath.Contains("/roms/" + platform + "/", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        continue;
+                    }
+
+                    var slug = GetString(item, "slug");
+                    var id = GetString(item, "id");
+                    if (!string.IsNullOrWhiteSpace(slug) && !string.IsNullOrWhiteSpace(id))
+                    {
+                        output.Add(Create(title, $"https://romsfun.com/download/{slug}-{id}", 0, "romsfun"));
                     }
                 }
             }

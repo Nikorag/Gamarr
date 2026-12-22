@@ -31,6 +31,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
         {
             "uptobox.dlarchive.my.id",
             "romsgames.net",
+            "romsfun.com",
             "archive.org",
             "nopaystation.com",
             "dlpsgame.com"
@@ -239,9 +240,13 @@ namespace NzbDrone.Core.Download.Clients.Direct
                     request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(offset, null);
                 }
 
-                if (IsHostOrSubdomain(url, "romsgames.net"))
+                if (referer != null)
                 {
-                    request.Headers.Referrer = referer ?? RomsGamesReferer;
+                    request.Headers.Referrer = referer;
+                }
+                else if (IsHostOrSubdomain(url, "romsgames.net"))
+                {
+                    request.Headers.Referrer = RomsGamesReferer;
                 }
 
                 response = await Send(client, request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
@@ -398,6 +403,26 @@ namespace NzbDrone.Core.Download.Clients.Direct
                 using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token).ConfigureAwait(false));
                 referer = uri;
                 uri = new Uri(doc.RootElement.GetProperty("downloadUrl").GetString());
+            }
+            else if (IsHostOrSubdomain(uri, "romsfun.com"))
+            {
+                var page = uri;
+                using var client = CreateHttpClient();
+                var html = await GetString(client, page, token).ConfigureAwait(false);
+                var links = Regex.Matches(html, "(?:href|data-href|data-url)\\s*=\\s*[\\\"']([^\\\"']+)[\\\"']", RegexOptions.IgnoreCase)
+                    .Select(m => WebUtility.HtmlDecode(m.Groups[1].Value))
+                    .Select(link => Uri.TryCreate(page, link, out var candidate) ? candidate : null)
+                    .Where(candidate => candidate != null && candidate != page && IsHostOrSubdomain(candidate, "romsfun.com"))
+                    .ToList();
+                var download = links.FirstOrDefault(candidate => GetExtension(null, candidate) != null) ??
+                               links.FirstOrDefault(candidate => candidate.AbsolutePath.Contains("download", StringComparison.OrdinalIgnoreCase));
+                if (download == null)
+                {
+                    throw new InvalidOperationException("RomsFun download link was not found on the page.");
+                }
+
+                uri = download;
+                referer = page;
             }
 
             return (uri, referer);
