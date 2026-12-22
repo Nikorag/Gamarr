@@ -1,3 +1,4 @@
+using System.IO;
 using System.Linq;
 using NLog;
 using NzbDrone.Common.EnvironmentInfo;
@@ -23,18 +24,21 @@ namespace NzbDrone.Core.Download
         private readonly IConfigService _configService;
         private readonly IProvideImportItemService _provideImportItemService;
         private readonly IGameImportService _importService;
+        private readonly IFailedDownloadService _failedDownloadService;
         private readonly Logger _logger;
 
         public CompletedDownloadService(IEventAggregator eventAggregator,
                                         IProvideImportItemService provideImportItemService,
                                         IGameImportService importService,
                                         IConfigService configService,
+                                        IFailedDownloadService failedDownloadService,
                                         Logger logger)
         {
             _eventAggregator = eventAggregator;
             _configService = configService;
             _provideImportItemService = provideImportItemService;
             _importService = importService;
+            _failedDownloadService = failedDownloadService;
             _logger = logger;
         }
 
@@ -109,6 +113,21 @@ namespace NzbDrone.Core.Download
                 DownloadId = trackedDownload.DownloadItem.DownloadId,
                 Transfer = ImportTransfer.Auto
             });
+
+            // An infected download fails: it is blocklisted and, with automatic redownload on, another is searched for.
+            if (result.Infected.Any())
+            {
+                trackedDownload.Warn(new TrackedDownloadStatusMessage(trackedDownload.DownloadItem.Title, result.Problems));
+
+                var found = string.Join(", ", result.Infected.Select(f => $"{f.Detail} in {Path.GetFileName(f.Path)}"));
+
+                if (!_failedDownloadService.MarkAsFailed(trackedDownload, $"Virus found: {found}"))
+                {
+                    SetStateToImportBlocked(trackedDownload);
+                }
+
+                return;
+            }
 
             if (result.Imported.Empty())
             {

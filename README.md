@@ -44,7 +44,8 @@ that you have the right to.
   removes or blocklists downloads it did not grab.
 - **Import**: safe archive inspection and extraction (zip, 7z, rar), archives kept or extracted per platform,
   multi-disc sets and generated `.m3u` playlists, CRC32/MD5/SHA-1 of every file, move, copy or hardlink, upgrades
-  to the recycle bin, and manual import from the queue.
+  to the recycle bin, and manual import from the queue. Optional virus scanning of every file with your own ClamAV
+  (clamd): an infected download is failed and nothing from it is imported.
 - **Library layouts** per root folder: EmuDeck, RomM, Combined (EmuDeck folders under `roms/`) or a custom template.
 - **DAT verification**: upload No-Intro, Redump or TOSEC DATs (or point Gamarr at a folder of them) and files are
   labelled Verified, Bad dump, Not in DAT or Not checked. Labels only: nothing is blocked or removed.
@@ -119,6 +120,7 @@ Using Gamarr:
 - [Indexers](docs/indexers.md)
 - [Download clients](docs/download-clients.md)
 - [Library organisation](docs/library-organisation.md)
+- [Virus scanning](docs/virus-scanning.md)
 - [EmuDeck](docs/emudeck.md)
 - [RomM](docs/romm.md)
 - [Supported providers](docs/supported-providers.md)

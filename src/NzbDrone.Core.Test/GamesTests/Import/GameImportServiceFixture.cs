@@ -21,6 +21,7 @@ using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Test.Framework;
 using NzbDrone.Core.Test.GamesTests.Components;
 using NzbDrone.Core.Test.GamesTests.Import.ArchiveTests;
+using NzbDrone.Core.VirusScanning;
 using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.GamesTests.Import
@@ -1185,6 +1186,103 @@ namespace NzbDrone.Core.Test.GamesTests.Import
 
             result.Imported.Should().ContainSingle();
             result.Problems.Should().ContainSingle(p => p.StartsWith("Missing Quest: not found"));
+        }
+
+        private List<string> GivenVirusScan(System.Func<string, VirusScanReport> scan, VirusScanFailureAction failureAction = VirusScanFailureAction.Hold)
+        {
+            var scanned = new List<string>();
+
+            Mocker.GetMock<IVirusScanService>().SetupGet(s => s.Enabled).Returns(true);
+            Mocker.GetMock<IVirusScanService>().SetupGet(s => s.FailureAction).Returns(failureAction);
+            Mocker.GetMock<IVirusScanService>()
+                  .Setup(s => s.Scan(It.IsAny<IEnumerable<string>>()))
+                  .Returns<IEnumerable<string>>(paths =>
+                  {
+                      var list = paths.ToList();
+                      scanned.AddRange(list);
+
+                      // Extracted files are only on disk while the import runs: record that they were.
+                      scanned.AddRange(list.Where(File.Exists).Select(p => "exists:" + Path.GetFileName(p)));
+
+                      return list.Select(scan).FirstOrDefault(r => !r.IsClean) ?? new VirusScanReport();
+                  });
+
+            return scanned;
+        }
+
+        [Test]
+        public void should_not_scan_when_virus_scanning_is_off()
+        {
+            Download("Super Mario World (USA).sfc", TestArchives.Bytes(100, 1));
+
+            Subject.Import(Request()).Success.Should().BeTrue();
+
+            Mocker.GetMock<IVirusScanService>().Verify(s => s.Scan(It.IsAny<IEnumerable<string>>()), Times.Never());
+        }
+
+        [Test]
+        public void should_scan_files_extracted_from_archives_before_importing()
+        {
+            GivenArchiveHandling(ArchiveHandling.AlwaysExtract);
+            var scanned = GivenVirusScan(p => new VirusScanReport());
+            TestArchives.CreateZip(Path.Combine(_downloads, "smw.zip"), ("Super Mario World (USA).sfc", TestArchives.Bytes(100, 1)));
+
+            var result = Subject.Import(Request());
+
+            result.Success.Should().BeTrue();
+            scanned.Should().Contain(p => p.EndsWith("Super Mario World (USA).sfc") && !p.StartsWith(_downloads));
+            scanned.Should().Contain("exists:Super Mario World (USA).sfc");
+        }
+
+        [Test]
+        public void should_scan_an_archive_that_is_kept_as_it_is()
+        {
+            var scanned = GivenVirusScan(p => new VirusScanReport());
+            TestArchives.CreateZip(Path.Combine(_downloads, "smw.zip"), ("Super Mario World (USA).sfc", TestArchives.Bytes(100, 1)));
+
+            Subject.Import(Request()).Success.Should().BeTrue();
+
+            scanned.Should().Contain(Path.Combine(_downloads, "smw.zip"));
+        }
+
+        [Test]
+        public void should_import_nothing_when_a_file_is_infected()
+        {
+            Download("Super Mario World (USA).sfc", TestArchives.Bytes(100, 1));
+            Download("Super Mario World (Europe).sfc", TestArchives.Bytes(100, 2));
+            GivenVirusScan(p => p.Contains("Europe")
+                ? new VirusScanReport { Infected = { new VirusScanFinding { Path = p, Detail = "Win.Test.EICAR_HDB-1" } } }
+                : new VirusScanReport());
+
+            var result = Subject.Import(Request());
+
+            result.Imported.Should().BeEmpty();
+            result.Infected.Should().ContainSingle(f => f.Detail == "Win.Test.EICAR_HDB-1");
+            result.Problems.Should().ContainSingle(p => p == "Super Mario World (Europe).sfc: virus found (Win.Test.EICAR_HDB-1)");
+            File.Exists(Library("snes", "Super Mario World (USA).sfc")).Should().BeFalse();
+            _inserted.Should().BeEmpty();
+        }
+
+        [Test]
+        public void should_hold_the_import_when_a_file_could_not_be_scanned()
+        {
+            Download("Super Mario World (USA).sfc", TestArchives.Bytes(100, 1));
+            GivenVirusScan(p => new VirusScanReport { Failed = { new VirusScanFinding { Path = p, Detail = "INSTREAM size limit exceeded." } } });
+
+            var result = Subject.Import(Request());
+
+            result.Imported.Should().BeEmpty();
+            result.Infected.Should().BeEmpty();
+            result.Problems.Should().ContainSingle(p => p.Contains("couldn't be scanned for viruses (INSTREAM size limit exceeded.)"));
+        }
+
+        [Test]
+        public void should_import_files_that_could_not_be_scanned_when_set_to_import_anyway()
+        {
+            Download("Super Mario World (USA).sfc", TestArchives.Bytes(100, 1));
+            GivenVirusScan(p => new VirusScanReport { Failed = { new VirusScanFinding { Path = p, Detail = "clamd unreachable" } } }, VirusScanFailureAction.ImportAnyway);
+
+            Subject.Import(Request()).Success.Should().BeTrue();
         }
     }
 }

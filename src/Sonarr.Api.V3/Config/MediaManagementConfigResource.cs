@@ -2,6 +2,7 @@ using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Games.Import;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Qualities;
+using NzbDrone.Core.VirusScanning;
 using Sonarr.Http.REST;
 
 namespace Sonarr.Api.V3.Config
@@ -26,6 +27,11 @@ namespace Sonarr.Api.V3.Config
         public bool CopyUsingHardlinks { get; set; }
         public ArchiveHandling ArchiveHandling { get; set; }
         public int UpdatesToKeep { get; set; }
+        public bool VirusScanEnabled { get; set; }
+        public string VirusScanHost { get; set; }
+        public int VirusScanPort { get; set; }
+        public VirusScanMethod VirusScanMethod { get; set; }
+        public VirusScanFailureAction VirusScanFailureAction { get; set; }
         public bool UseScriptImport { get; set; }
         public string ScriptImportPath { get; set; }
         public bool ImportExtraFiles { get; set; }
@@ -57,6 +63,11 @@ namespace Sonarr.Api.V3.Config
                 CopyUsingHardlinks = model.CopyUsingHardlinks,
                 ArchiveHandling = model.ArchiveHandling,
                 UpdatesToKeep = model.UpdatesToKeep,
+                VirusScanEnabled = model.VirusScanEnabled,
+                VirusScanHost = model.VirusScanHost,
+                VirusScanPort = model.VirusScanPort,
+                VirusScanMethod = model.VirusScanMethod,
+                VirusScanFailureAction = model.VirusScanFailureAction,
                 UseScriptImport = model.UseScriptImport,
                 ScriptImportPath = model.ScriptImportPath,
                 ImportExtraFiles = model.ImportExtraFiles,

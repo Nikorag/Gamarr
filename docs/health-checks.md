@@ -194,6 +194,24 @@ user running Gamarr".
 Gamarr moves replaced and deleted files to the recycle bin set in **Settings > Media Management**. Create the folder
 and give Gamarr's user write access, or clear the setting.
 
+## Virus scanning
+
+### Virus scanning is on but clamd can't be used
+
+Message: "Virus scanning is on but clamd can't be used: *reason*".
+
+Gamarr couldn't reach clamd at the host and port in **Settings > Media Management > Virus Scanning**, or clamd has no
+virus definitions loaded. Imports are held (or imported unscanned, if **When a Scan Can't Finish** is set to import
+anyway) until it can. Check that clamd is running and listening on TCP, and use **Test**. clamd takes a minute or two
+to load its definitions after starting. See [Virus scanning](virus-scanning.md).
+
+### clamd's virus definitions are out of date
+
+Message: "clamd's virus definitions are from *date*. Check that freshclam is running".
+
+The definitions are more than 3 days old. freshclam, which updates them, usually runs alongside clamd (the
+`clamav/clamav` image runs it); check its logs and that it can reach ClamAV's update servers.
+
 ## Connections
 
 ### Notifications are unavailable due to failures

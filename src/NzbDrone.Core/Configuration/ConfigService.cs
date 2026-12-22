@@ -12,6 +12,7 @@ using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Security;
+using NzbDrone.Core.VirusScanning;
 
 namespace NzbDrone.Core.Configuration
 {
@@ -244,6 +245,42 @@ namespace NzbDrone.Core.Configuration
             get { return GetValueInt("UpdatesToKeep", 1); }
 
             set { SetValue("UpdatesToKeep", value); }
+        }
+
+        // Scan files with clamd before importing them.
+        public bool VirusScanEnabled
+        {
+            get { return GetValueBoolean("VirusScanEnabled", false); }
+
+            set { SetValue("VirusScanEnabled", value); }
+        }
+
+        public string VirusScanHost
+        {
+            get { return GetValue("VirusScanHost", string.Empty); }
+
+            set { SetValue("VirusScanHost", value); }
+        }
+
+        public int VirusScanPort
+        {
+            get { return GetValueInt("VirusScanPort", 3310); }
+
+            set { SetValue("VirusScanPort", value); }
+        }
+
+        public VirusScanMethod VirusScanMethod
+        {
+            get { return GetValueEnum("VirusScanMethod", VirusScanMethod.Stream); }
+
+            set { SetValue("VirusScanMethod", value); }
+        }
+
+        public VirusScanFailureAction VirusScanFailureAction
+        {
+            get { return GetValueEnum("VirusScanFailureAction", VirusScanFailureAction.Hold); }
+
+            set { SetValue("VirusScanFailureAction", value); }
         }
 
         public bool CopyUsingHardlinks
