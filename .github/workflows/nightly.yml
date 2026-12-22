@@ -1,7 +1,8 @@
 name: Nightly
 
 # Every morning, tag main as nightly-YYYYMMDD and release it as a pre-release, unless main hasn't changed since the
-# last nightly. The newest few nightly releases are kept.
+# last nightly. A manual run on a day that already has a nightly tags nightly-YYYYMMDD.2, .3 and so on. The newest
+# few nightly releases are kept.
 
 on:
   schedule:
@@ -45,12 +46,14 @@ jobs:
             exit 0
           fi
 
-          tag="nightly-$(date -u +%Y%m%d)"
-
-          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
-            echo "$tag already exists; no second nightly today"
-            exit 0
-          fi
+          # A second nightly on the same day (a manual run after main moved on) gets a suffix: nightly-YYYYMMDD.2, .3...
+          date=$(date -u +%Y%m%d)
+          tag="nightly-$date"
+          n=1
+          while git rev-parse -q --verify "refs/tags/$tag" > /dev/null; do
+            n=$((n + 1))
+            tag="nightly-$date.$n"
+          done
 
           # The version continues from the latest release: v1.2.0 then 1.2.0.<run>, which sorts after 1.2.0.0 and
           # before the next release. Before the first release it is 10.0.0.<run>, as untagged builds are.

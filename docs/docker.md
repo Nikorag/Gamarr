@@ -24,7 +24,7 @@ Images are published by releases and from the `main` branch:
 | `latest` | The newest release. Use this (or a version) unless you want to test changes |
 | `X.Y.Z`, `X.Y`, `X` | A release (`vX.Y.Z`) |
 | `nightly` | The newest nightly pre-release: `main` as it was that morning |
-| `nightly-YYYYMMDD` | A particular nightly |
+| `nightly-YYYYMMDD` | A particular nightly (`nightly-YYYYMMDD.N` for a later run the same day) |
 | `main` | Every push to `main`, untested beyond CI. For development |
 
 `latest` appears with the first release; until then use `nightly`.
