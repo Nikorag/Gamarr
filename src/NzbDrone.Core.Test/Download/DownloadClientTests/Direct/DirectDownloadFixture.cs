@@ -188,6 +188,21 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
         }
 
         [Test]
+        public async Task download_should_fetch_directly_from_static_romsgames_host()
+        {
+            var stub = new StubHttpMessageHandler(_ => BytesResponse("rom-bytes"));
+            Subject.TestMessageHandler = stub;
+
+            await Subject.Download(GameWith("Static", "https://static.romsgames.net/rom.zip"), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            VerifyCompleted(item);
+            File.ReadAllText(item.OutputPath.FullPath).Should().Be("rom-bytes");
+            stub.Requests.Should().ContainSingle(r => r.Method == HttpMethod.Get);
+        }
+
+        [Test]
         public async Task download_should_follow_relative_and_allowed_redirects()
         {
             var stub = new StubHttpMessageHandler(req =>

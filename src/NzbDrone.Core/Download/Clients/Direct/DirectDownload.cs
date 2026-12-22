@@ -28,7 +28,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
         private static readonly string[] AllowedHosts =
         {
             "uptobox.dlarchive.my.id",
-            "www.romsgames.net",
+            "romsgames.net",
             "archive.org",
             "nopaystation.com",
             "dlpsgame.com"
