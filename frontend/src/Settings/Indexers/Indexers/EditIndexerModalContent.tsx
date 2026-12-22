@@ -74,6 +74,9 @@ function EditIndexerModalContent({
     downloadClientId,
   } = item;
 
+  // A Direct indexer downloads only with the Direct download client paired with it.
+  const isDirect = protocol.value === 'direct';
+
   const handleInputChange = useCallback(
     (change: InputChanged) => {
       // @ts-expect-error - actions are not typed
@@ -124,6 +127,12 @@ function EditIndexerModalContent({
             validationErrors={validationErrors}
             validationWarnings={validationWarnings}
           >
+            {isDirect ? (
+              <Alert kind={kinds.INFO}>
+                {translate('DirectIndexerPairingInfo')}
+              </Alert>
+            ) : null}
+
             <FormGroup>
               <FormLabel>{translate('Name')}</FormLabel>
 
@@ -229,22 +238,39 @@ function EditIndexerModalContent({
               />
             </FormGroup>
 
-            <FormGroup
-              advancedSettings={showAdvancedSettings}
-              isAdvanced={true}
-            >
-              <FormLabel>{translate('DownloadClient')}</FormLabel>
+            {isDirect ? (
+              <FormGroup>
+                <FormLabel>{translate('PairedDownloadClient')}</FormLabel>
 
-              <FormInputGroup
-                type={inputTypes.DOWNLOAD_CLIENT_SELECT}
-                name="downloadClientId"
-                helpText={translate('IndexerDownloadClientHelpText')}
-                {...downloadClientId}
-                includeAny={true}
-                protocol={protocol.value}
-                onChange={handleInputChange}
-              />
-            </FormGroup>
+                <FormInputGroup
+                  type={inputTypes.DOWNLOAD_CLIENT_SELECT}
+                  name="downloadClientId"
+                  helpText={translate('DirectIndexerDownloadClientHelpText')}
+                  {...downloadClientId}
+                  includeAny={false}
+                  protocol="direct"
+                  indexerId={id}
+                  onChange={handleInputChange}
+                />
+              </FormGroup>
+            ) : (
+              <FormGroup
+                advancedSettings={showAdvancedSettings}
+                isAdvanced={true}
+              >
+                <FormLabel>{translate('DownloadClient')}</FormLabel>
+
+                <FormInputGroup
+                  type={inputTypes.DOWNLOAD_CLIENT_SELECT}
+                  name="downloadClientId"
+                  helpText={translate('IndexerDownloadClientHelpText')}
+                  {...downloadClientId}
+                  includeAny={true}
+                  protocol={protocol.value}
+                  onChange={handleInputChange}
+                />
+              </FormGroup>
+            )}
 
             <FormGroup>
               <FormLabel>{translate('Tags')}</FormLabel>

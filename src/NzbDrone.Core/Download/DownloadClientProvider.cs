@@ -83,6 +83,12 @@ namespace NzbDrone.Core.Download
                 }
             }
 
+            // Direct releases go only to the client their indexer is paired with, never to any Direct client.
+            if (downloadProtocol == DownloadProtocol.Direct)
+            {
+                throw new DownloadClientUnavailableException("Direct releases download only with their indexer's paired download client");
+            }
+
             if (blockedProviders.Any())
             {
                 var nonBlockedProviders = availableProviders.Where(v => !blockedProviders.Contains(v.Definition.Id)).ToList();

@@ -14,14 +14,27 @@ import EnhancedSelectInput, {
 
 function createDownloadClientsSelector(
   includeAny: boolean,
-  protocol: Protocol
+  protocol: Protocol,
+  indexerId: number
 ) {
   return createSelector(
     (state: AppState) => state.settings.downloadClients,
-    (downloadClients) => {
+    (state: AppState) => state.settings.indexers.items,
+    (downloadClients, indexers) => {
       const { isFetching, isPopulated, error, items } = downloadClients;
 
-      const filteredItems = items.filter((item) => item.protocol === protocol);
+      // A Direct client is paired with one indexer, so clients other indexers already use aren't offered.
+      const pairedElsewhere = new Set(
+        protocol === 'direct'
+          ? indexers
+              .filter((i) => i.protocol === 'direct' && i.id !== indexerId)
+              .map((i) => i.downloadClientId)
+          : []
+      );
+
+      const filteredItems = items.filter(
+        (item) => item.protocol === protocol && !pairedElsewhere.has(item.id)
+      );
 
       const values = filteredItems
         .sort(sortByProp('name'))
@@ -60,17 +73,20 @@ export interface DownloadClientSelectInputProps
   value: number;
   includeAny?: boolean;
   protocol?: Protocol;
+  // The indexer being edited, for Direct clients: clients paired with other indexers are left out.
+  indexerId?: number;
   onChange: (change: EnhancedSelectInputChanged<number>) => void;
 }
 
 function DownloadClientSelectInput({
   includeAny = false,
   protocol = 'torrent',
+  indexerId = 0,
   ...otherProps
 }: DownloadClientSelectInputProps) {
   const dispatch = useDispatch();
   const { isFetching, isPopulated, values } = useSelector(
-    createDownloadClientsSelector(includeAny, protocol)
+    createDownloadClientsSelector(includeAny, protocol, indexerId)
   );
 
   useEffect(() => {

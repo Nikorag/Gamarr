@@ -1,12 +1,16 @@
 import React, { useCallback, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import AppState from 'App/State/AppState';
 import Card from 'Components/Card';
 import Label from 'Components/Label';
 import IconButton from 'Components/Link/IconButton';
 import ConfirmModal from 'Components/Modal/ConfirmModal';
 import TagList from 'Components/TagList';
 import { icons, kinds } from 'Helpers/Props';
-import { deleteIndexer } from 'Store/Actions/settingsActions';
+import {
+  deleteIndexer,
+  fetchDownloadClients,
+} from 'Store/Actions/settingsActions';
 import createTagsSelector from 'Store/Selectors/createTagsSelector';
 import IndexerModel from 'typings/Indexer';
 import translate from 'Utilities/String/translate';
@@ -28,11 +32,22 @@ function Indexer({
   supportsRss,
   supportsSearch,
   priority,
+  protocol,
+  downloadClientId,
   showPriority,
   onCloneIndexerPress,
 }: IndexerProps) {
   const dispatch = useDispatch();
   const tagList = useSelector(createTagsSelector());
+
+  // A Direct indexer and its download client are one pair, deleted together.
+  const pairedClient = useSelector((state: AppState) =>
+    protocol === 'direct'
+      ? state.settings.downloadClients.items.find(
+          (c) => c.id === downloadClientId
+        )
+      : undefined
+  );
 
   const [isEditIndexerModalOpen, setIsEditIndexerModalOpen] = useState(false);
   const [isDeleteIndexerModalOpen, setIsDeleteIndexerModalOpen] =
@@ -56,8 +71,12 @@ function Indexer({
   }, []);
 
   const handleConfirmDeleteIndexer = useCallback(() => {
-    dispatch(deleteIndexer({ id }));
-  }, [id, dispatch]);
+    Promise.resolve(dispatch(deleteIndexer({ id }))).then(() => {
+      if (pairedClient) {
+        dispatch(fetchDownloadClients());
+      }
+    });
+  }, [id, pairedClient, dispatch]);
 
   const handleCloneIndexerPress = useCallback(() => {
     onCloneIndexerPress(id);
@@ -93,6 +112,16 @@ function Indexer({
           <Label kind={kinds.SUCCESS}>{translate('InteractiveSearch')}</Label>
         ) : null}
 
+        {pairedClient ? (
+          <Label kind={kinds.INFO} outline={true}>
+            {translate('PairedWith', { name: pairedClient.name })}
+          </Label>
+        ) : null}
+
+        {protocol === 'direct' && !pairedClient ? (
+          <Label kind={kinds.DANGER}>{translate('NotPaired')}</Label>
+        ) : null}
+
         {showPriority ? (
           <Label kind={kinds.DEFAULT}>
             {translate('Priority')}: {priority}
@@ -119,7 +148,14 @@ function Indexer({
         isOpen={isDeleteIndexerModalOpen}
         kind={kinds.DANGER}
         title={translate('DeleteIndexer')}
-        message={translate('DeleteIndexerMessageText', { name })}
+        message={
+          pairedClient
+            ? translate('DeleteDirectIndexerMessageText', {
+                name,
+                downloadClientName: pairedClient.name,
+              })
+            : translate('DeleteIndexerMessageText', { name })
+        }
         confirmLabel={translate('Delete')}
         onConfirm={handleConfirmDeleteIndexer}
         onCancel={handleDeleteIndexerModalClose}

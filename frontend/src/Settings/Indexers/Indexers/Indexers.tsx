@@ -6,7 +6,11 @@ import FieldSet from 'Components/FieldSet';
 import Icon from 'Components/Icon';
 import PageSectionContent from 'Components/Page/PageSectionContent';
 import { icons } from 'Helpers/Props';
-import { cloneIndexer, fetchIndexers } from 'Store/Actions/settingsActions';
+import {
+  cloneIndexer,
+  fetchDownloadClients,
+  fetchIndexers,
+} from 'Store/Actions/settingsActions';
 import createSortedSectionSelector from 'Store/Selectors/createSortedSectionSelector';
 import IndexerModel from 'typings/Indexer';
 import sortByProp from 'Utilities/Array/sortByProp';
@@ -58,6 +62,8 @@ function Indexers() {
 
   useEffect(() => {
     dispatch(fetchIndexers());
+    // For the Direct indexers' paired download clients.
+    dispatch(fetchDownloadClients());
   }, [dispatch]);
 
   return (

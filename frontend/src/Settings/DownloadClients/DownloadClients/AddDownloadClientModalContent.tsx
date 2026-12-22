@@ -30,16 +30,23 @@ function AddDownloadClientModalContent({
   const { isSchemaFetching, isSchemaPopulated, schemaError, schema } =
     useSelector((state: AppState) => state.settings.downloadClients);
 
-  const { usenetDownloadClients, torrentDownloadClients } = useMemo(() => {
+  const {
+    usenetDownloadClients,
+    torrentDownloadClients,
+    directDownloadClients,
+  } = useMemo(() => {
     return schema.reduce<{
       usenetDownloadClients: DownloadClient[];
       torrentDownloadClients: DownloadClient[];
+      directDownloadClients: DownloadClient[];
     }>(
       (acc, item) => {
         if (item.protocol === 'usenet') {
           acc.usenetDownloadClients.push(item);
         } else if (item.protocol === 'torrent') {
           acc.torrentDownloadClients.push(item);
+        } else if (item.protocol === 'direct') {
+          acc.directDownloadClients.push(item);
         }
 
         return acc;
@@ -47,6 +54,7 @@ function AddDownloadClientModalContent({
       {
         usenetDownloadClients: [],
         torrentDownloadClients: [],
+        directDownloadClients: [],
       }
     );
   }, [schema]);
@@ -104,6 +112,27 @@ function AddDownloadClientModalContent({
                 })}
               </div>
             </FieldSet>
+
+            {directDownloadClients.length ? (
+              <FieldSet legend={translate('Direct')}>
+                <Alert kind={kinds.INFO}>
+                  {translate('DirectDownloadClientsPairingInfo')}
+                </Alert>
+
+                <div className={styles.downloadClients}>
+                  {directDownloadClients.map((downloadClient) => {
+                    return (
+                      <AddDownloadClientItem
+                        key={downloadClient.implementation}
+                        {...downloadClient}
+                        implementation={downloadClient.implementation}
+                        onDownloadClientSelect={onDownloadClientSelect}
+                      />
+                    );
+                  })}
+                </div>
+              </FieldSet>
+            ) : null}
           </div>
         ) : null}
       </ModalBody>

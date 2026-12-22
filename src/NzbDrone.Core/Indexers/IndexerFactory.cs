@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using FluentValidation.Results;
 using NLog;
+using NzbDrone.Core.Indexers.Direct;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.ThingiProvider;
 
@@ -20,6 +21,7 @@ namespace NzbDrone.Core.Indexers
     {
         private readonly IIndexerRepository _indexerRepository;
         private readonly IIndexerStatusService _indexerStatusService;
+        private readonly IDirectPairingService _directPairingService;
         private readonly Logger _logger;
 
         public IndexerFactory(IIndexerStatusService indexerStatusService,
@@ -27,12 +29,30 @@ namespace NzbDrone.Core.Indexers
                               IEnumerable<IIndexer> providers,
                               IServiceProvider container,
                               IEventAggregator eventAggregator,
+                              IDirectPairingService directPairingService,
                               Logger logger)
             : base(providerRepository, providers, container, eventAggregator, logger)
         {
             _indexerRepository = providerRepository;
             _indexerStatusService = indexerStatusService;
+            _directPairingService = directPairingService;
             _logger = logger;
+        }
+
+        // A Direct indexer and its download client are one pair: deleting the indexer deletes its client too.
+        public override void Delete(int id)
+        {
+            Delete(new[] { id });
+        }
+
+        public override void Delete(IEnumerable<int> ids)
+        {
+            var idList = ids.ToList();
+            var pairedClients = _directPairingService.PairedClients(idList);
+
+            base.Delete(idList);
+
+            _directPairingService.DeletePairedClients(pairedClients);
         }
 
         protected override List<IndexerDefinition> Active()

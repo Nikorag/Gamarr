@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import AppState from 'App/State/AppState';
 import Card from 'Components/Card';
 import Label from 'Components/Label';
 import ConfirmModal from 'Components/Modal/ConfirmModal';
@@ -7,6 +8,7 @@ import TagList from 'Components/TagList';
 import { kinds } from 'Helpers/Props';
 import { deleteDownloadClient } from 'Store/Actions/settingsActions';
 import useTags from 'Tags/useTags';
+import { Protocol } from 'typings/DownloadClient';
 import translate from 'Utilities/String/translate';
 import EditDownloadClientModal from './EditDownloadClientModal';
 import styles from './DownloadClient.css';
@@ -14,6 +16,7 @@ import styles from './DownloadClient.css';
 interface DownloadClientProps {
   id: number;
   name: string;
+  protocol: Protocol;
   enable: boolean;
   priority: number;
   tags: number[];
@@ -22,12 +25,22 @@ interface DownloadClientProps {
 function DownloadClient({
   id,
   name,
+  protocol,
   enable,
   priority,
   tags,
 }: DownloadClientProps) {
   const dispatch = useDispatch();
   const tagList = useTags();
+
+  // A Direct client belongs to the indexer paired with it.
+  const pairedIndexer = useSelector((state: AppState) =>
+    protocol === 'direct'
+      ? state.settings.indexers.items.find(
+          (i) => i.protocol === 'direct' && i.downloadClientId === id
+        )
+      : undefined
+  );
 
   const [isEditDownloadClientModalOpen, setIsEditDownloadClientModalOpen] =
     useState(false);
@@ -73,6 +86,16 @@ function DownloadClient({
           </Label>
         )}
 
+        {pairedIndexer ? (
+          <Label kind={kinds.INFO} outline={true}>
+            {translate('PairedWith', { name: pairedIndexer.name })}
+          </Label>
+        ) : null}
+
+        {protocol === 'direct' && !pairedIndexer ? (
+          <Label kind={kinds.DANGER}>{translate('NotPaired')}</Label>
+        ) : null}
+
         {priority > 1 ? (
           <Label kind={kinds.DISABLED} outline={true}>
             {translate('PrioritySettings', { priority })}
@@ -85,8 +108,11 @@ function DownloadClient({
       <EditDownloadClientModal
         id={id}
         isOpen={isEditDownloadClientModalOpen}
+        pairedIndexerName={pairedIndexer?.name}
         onModalClose={handleEditDownloadClientModalClose}
-        onDeleteDownloadClientPress={handleDeleteDownloadClientPress}
+        onDeleteDownloadClientPress={
+          pairedIndexer ? undefined : handleDeleteDownloadClientPress
+        }
       />
 
       <ConfirmModal
