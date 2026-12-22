@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Equ;
 using FluentValidation;
-using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Annotations;
 using NzbDrone.Core.Languages;
 using NzbDrone.Core.Validation;
@@ -14,7 +13,7 @@ namespace NzbDrone.Core.Indexers.Direct
         public DirectIndexerSettingsValidator()
         {
             RuleFor(c => c.BaseUrl).NotEmpty().When(c => c.BaseUrl != null);
-            RuleFor(c => c.BaseUrl).Must(value => string.IsNullOrWhiteSpace(value) || Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+            RuleFor(c => c.BaseUrl).Must(value => string.IsNullOrWhiteSpace(value) || (Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)))
                 .WithMessage("Source must be an absolute HTTP or HTTPS URL.");
         }
     }
@@ -33,7 +32,7 @@ namespace NzbDrone.Core.Indexers.Direct
         [FieldDefinition(0, Label = "IndexerSettingsDirectSource", HelpText = "IndexerSettingsDirectSourceHelpText")]
         public string BaseUrl { get; set; }
 
-        [FieldDefinition(1, Type = FieldType.Text, Label = "IndexerSettingsDirectProviderHosts", HelpText = "IndexerSettingsDirectProviderHostsHelpText", Advanced = true)]
+        [FieldDefinition(1, Type = FieldType.Textbox, Label = "IndexerSettingsDirectProviderHosts", HelpText = "IndexerSettingsDirectProviderHostsHelpText", Advanced = true)]
         public string ProviderHosts { get; set; }
 
         [FieldDefinition(2, Type = FieldType.Select, SelectOptions = typeof(RealLanguageFieldConverter), Label = "IndexerSettingsMultiLanguageRelease", HelpText = "IndexerSettingsMultiLanguageReleaseHelpText", Advanced = true)]

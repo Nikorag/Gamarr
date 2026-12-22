@@ -1,4 +1,3 @@
-using System;
 using FluentValidation;
 using NzbDrone.Core.Annotations;
 using NzbDrone.Core.Validation;
@@ -23,7 +22,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
         [FieldDefinition(0, Label = "DownloadClientDirectDownloadFolder", Type = FieldType.Path, HelpText = "DownloadClientDirectDownloadFolderHelpText")]
         public string DownloadFolder { get; set; }
 
-        [FieldDefinition(1, Type = FieldType.Text, Label = "DownloadClientDirectAllowedHosts", HelpText = "DownloadClientDirectAllowedHostsHelpText")]
+        [FieldDefinition(1, Type = FieldType.Textbox, Label = "DownloadClientDirectAllowedHosts", HelpText = "DownloadClientDirectAllowedHostsHelpText")]
         public string AllowedHosts { get; set; } = "uptobox.dlarchive.my.id,www.romsgames.net,archive.org,nopaystation.com,dlpsgame.com";
 
         [FieldDefinition(2, Type = FieldType.Number, Label = "DownloadClientDirectMaxParallelDownloads", HelpText = "DownloadClientDirectMaxParallelDownloadsHelpText", Advanced = true)]

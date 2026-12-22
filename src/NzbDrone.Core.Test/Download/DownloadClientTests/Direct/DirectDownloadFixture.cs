@@ -1,0 +1,456 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using FluentAssertions;
+using NUnit.Framework;
+using NzbDrone.Common.Disk;
+using NzbDrone.Core.Download;
+using NzbDrone.Core.Download.Clients.Direct;
+using NzbDrone.Core.Indexers;
+using NzbDrone.Core.Parser.Model;
+
+namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
+{
+    [TestFixture]
+    public class DirectDownloadFixture : DownloadClientFixtureBase<DirectDownload>
+    {
+        private string _downloadFolder;
+
+        private sealed class StubHttpMessageHandler : HttpMessageHandler
+        {
+            private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _handler;
+
+            public StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> handler)
+            {
+                _handler = (req, _) => Task.FromResult(handler(req));
+            }
+
+            public StubHttpMessageHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler)
+            {
+                _handler = handler;
+            }
+
+            public List<HttpRequestMessage> Requests { get; } = new();
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                Requests.Add(request);
+                return _handler(request, cancellationToken);
+            }
+        }
+
+        [SetUp]
+        public void Setup()
+        {
+            _downloadFolder = Path.Combine(Path.GetTempPath(), "gamarr-direct-test-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_downloadFolder);
+
+            Subject.Definition = new DownloadClientDefinition
+            {
+                Id = 7,
+                Name = "Direct Client",
+                Settings = new DirectDownloadSettings
+                {
+                    DownloadFolder = _downloadFolder,
+                    AllowedHosts = "archive.org,uptobox.dlarchive.my.id,www.romsgames.net,cdn.example.com",
+                    MaxParallelDownloads = 2
+                }
+            };
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (Directory.Exists(_downloadFolder))
+            {
+                Directory.Delete(_downloadFolder, true);
+            }
+        }
+
+        private DirectDownloadSettings ClientSettings => (DirectDownloadSettings)Subject.Definition.Settings;
+
+        private RemoteGame GameWith(string title, string url, long size = 0)
+        {
+            var game = CreateRemoteGame();
+            game.Release.Title = title;
+            game.Release.DownloadUrl = url;
+            game.Release.Size = size;
+            return game;
+        }
+
+        private static HttpResponseMessage BytesResponse(string content, HttpStatusCode status = HttpStatusCode.OK) =>
+            new(status) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(content)) };
+
+        private static HttpResponseMessage JsonResponse(string json, HttpStatusCode status = HttpStatusCode.OK) =>
+            new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+        private static HttpResponseMessage RedirectResponse(HttpStatusCode status, string location)
+        {
+            var response = new HttpResponseMessage(status);
+            if (location != null)
+            {
+                response.Headers.Location = new Uri(location, UriKind.RelativeOrAbsolute);
+            }
+
+            return response;
+        }
+
+        [Test]
+        public void should_expose_expected_metadata_and_status()
+        {
+            Subject.Name.Should().Be("Direct Download");
+            Subject.Protocol.Should().Be(DownloadProtocol.Direct);
+
+            var status = Subject.GetStatus();
+            status.IsLocalhost.Should().BeTrue();
+            status.OutputRootFolders.Should().ContainSingle(p => p.FullPath == _downloadFolder);
+        }
+
+        [Test]
+        public void test_should_validate_folder_and_allowed_hosts()
+        {
+            Mocker.GetMock<IDiskProvider>().Setup(d => d.FolderExists(_downloadFolder)).Returns(true);
+            Mocker.GetMock<IDiskProvider>().Setup(d => d.FolderWritable(_downloadFolder)).Returns(true);
+
+            Subject.Test().IsValid.Should().BeTrue();
+
+            ClientSettings.AllowedHosts = "   ";
+            var result = Subject.Test();
+            result.IsValid.Should().BeFalse();
+            result.Errors.Should().Contain(e => e.PropertyName == "AllowedHosts");
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("ftp://archive.org/file.zip")]
+        [TestCase("not-a-url")]
+        public void download_should_reject_invalid_urls(string url)
+        {
+            Assert.ThrowsAsync<InvalidOperationException>(() => Subject.Download(GameWith("Bad", url), CreateIndexer()));
+        }
+
+        [Test]
+        public void download_should_reject_disallowed_host()
+        {
+            Assert.ThrowsAsync<InvalidOperationException>(() => Subject.Download(GameWith("Bad", "https://evil.example/game.zip"), CreateIndexer()));
+        }
+
+        [Test]
+        public async Task download_should_complete_transfer_and_report_item()
+        {
+            Subject.TestMessageHandler = new StubHttpMessageHandler(_ => BytesResponse("payload-data"));
+
+            var id = await Subject.Download(GameWith("Cool:Game?", "https://sub.cdn.example.com/game.bin", 12), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            VerifyCompleted(item);
+            item.DownloadId.Should().Be(id);
+            item.Category.Should().Be(DirectDownload.Category);
+            item.Title.Should().Be("Cool:Game?");
+            item.TotalSize.Should().Be(12);
+            item.CanMoveFiles.Should().BeTrue();
+            item.CanBeRemoved.Should().BeTrue();
+            Path.GetFileName(item.OutputPath.FullPath).Should().Be("Cool Game");
+            File.ReadAllText(item.OutputPath.FullPath).Should().Be("payload-data");
+        }
+
+        [Test]
+        public async Task download_should_sanitize_filename_edge_cases()
+        {
+            Subject.TestMessageHandler = new StubHttpMessageHandler(_ => BytesResponse("ok"));
+
+            await Subject.Download(GameWith("..", "https://cdn.example.com/1.bin"), CreateIndexer());
+            await Subject.Download(GameWith(new string('A', 200), "https://cdn.example.com/2.bin"), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var items = Subject.GetItems().ToList();
+            items.Should().Contain(i => Path.GetFileName(i.OutputPath.FullPath) == "download");
+            items.Should().Contain(i => Path.GetFileName(i.OutputPath.FullPath).Length == 140);
+        }
+
+        [Test]
+        public async Task download_should_follow_relative_and_allowed_redirects()
+        {
+            var stub = new StubHttpMessageHandler(req =>
+            {
+                if (req.RequestUri.AbsolutePath == "/start")
+                {
+                    return RedirectResponse(HttpStatusCode.Found, "/next");
+                }
+
+                if (req.RequestUri.AbsolutePath == "/next")
+                {
+                    return RedirectResponse(HttpStatusCode.PermanentRedirect, "https://archive.org/final");
+                }
+
+                return BytesResponse("final-bytes");
+            });
+            Subject.TestMessageHandler = stub;
+
+            await Subject.Download(GameWith("Redirected", "https://cdn.example.com/start"), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            VerifyCompleted(item);
+            File.ReadAllText(item.OutputPath.FullPath).Should().Be("final-bytes");
+            stub.Requests.Should().HaveCount(3);
+        }
+
+        [Test]
+        public async Task download_should_fail_on_missing_redirect_location_or_too_many_redirects_or_disallowed_redirect()
+        {
+            Subject.TestMessageHandler = new StubHttpMessageHandler(_ => RedirectResponse(HttpStatusCode.Found, null));
+            await Subject.Download(GameWith("NoLoc", "https://cdn.example.com/noloc"), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            Subject.TestMessageHandler = new StubHttpMessageHandler(_ => RedirectResponse(HttpStatusCode.Found, "https://blocked.example/file"));
+            await Subject.Download(GameWith("BlockedRedir", "https://cdn.example.com/blocked"), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            Subject.TestMessageHandler = new StubHttpMessageHandler(_ => RedirectResponse(HttpStatusCode.TemporaryRedirect, "https://cdn.example.com/loop"));
+            await Subject.Download(GameWith("Loop", "https://cdn.example.com/loop"), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var items = Subject.GetItems().ToList();
+            items.Single(i => i.Title == "NoLoc").Message.Should().Contain("location");
+            items.Single(i => i.Title == "BlockedRedir").Message.Should().Contain("not in the configured allowlist");
+            items.Single(i => i.Title == "Loop").Message.Should().Contain("Too many redirects");
+            items.Should().OnlyContain(i => i.Status == DownloadItemStatus.Failed);
+        }
+
+        [Test]
+        public async Task download_should_resume_partial_content_with_range_header()
+        {
+            var id = Guid.NewGuid().ToString("N");
+            var folder = Path.Combine(_downloadFolder, id);
+            Directory.CreateDirectory(folder);
+            await File.WriteAllTextAsync(Path.Combine(folder, "Game.part"), "hello ");
+            await File.WriteAllTextAsync(
+                Path.Combine(folder, "download.json"),
+                JsonSerializer.Serialize(new
+                {
+                    Id = id,
+                    Title = "Game",
+                    Url = "https://cdn.example.com/game.bin",
+                    FileName = "Game",
+                    TotalSize = 11L,
+                    Status = DownloadItemStatus.Queued
+                }));
+
+            var stub = new StubHttpMessageHandler(req =>
+            {
+                req.Headers.Range.Ranges.Single().From.Should().Be(6);
+                var response = BytesResponse("world", HttpStatusCode.PartialContent);
+                response.Content.Headers.ContentRange = new ContentRangeHeaderValue(6, 10, 11);
+                return response;
+            });
+            Subject.TestMessageHandler = stub;
+
+            Subject.GetItems().ToList();
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            VerifyCompleted(item);
+            item.TotalSize.Should().Be(11);
+            File.ReadAllText(item.OutputPath.FullPath).Should().Be("hello world");
+        }
+
+        [Test]
+        public async Task download_should_overwrite_part_file_when_server_ignores_range()
+        {
+            var id = Guid.NewGuid().ToString("N");
+            var folder = Path.Combine(_downloadFolder, id);
+            Directory.CreateDirectory(folder);
+            await File.WriteAllTextAsync(Path.Combine(folder, "Game.part"), "stale");
+            await File.WriteAllTextAsync(
+                Path.Combine(folder, "download.json"),
+                JsonSerializer.Serialize(new
+                {
+                    Id = id,
+                    Title = "Game",
+                    Url = "https://cdn.example.com/game.bin",
+                    FileName = "Game",
+                    TotalSize = 0L,
+                    Status = DownloadItemStatus.Downloading
+                }));
+
+            Subject.TestMessageHandler = new StubHttpMessageHandler(_ => BytesResponse("fresh"));
+
+            Subject.GetItems().ToList();
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            VerifyCompleted(item);
+            File.ReadAllText(item.OutputPath.FullPath).Should().Be("fresh");
+        }
+
+        [Test]
+        public async Task download_should_resolve_dlarchive_archive_org_and_romsgames_urls()
+        {
+            Subject.TestMessageHandler = new StubHttpMessageHandler(req =>
+            {
+                if (req.RequestUri.Host == "uptobox.dlarchive.my.id")
+                {
+                    return JsonResponse(@"{ ""url"": ""https://cdn.example.com/dl.zip"" }");
+                }
+
+                if (req.RequestUri.Host == "archive.org" && req.RequestUri.AbsolutePath.StartsWith("/metadata/"))
+                {
+                    return JsonResponse(@"{ ""files"": [{ ""name"": ""meta.xml"" }, { ""name"": ""item.torrent"" }, { ""name"": ""My Game.zip"" }] }");
+                }
+
+                if (req.RequestUri.Host == "www.romsgames.net" && req.Method == HttpMethod.Get)
+                {
+                    return BytesResponse(@"<form id=""download-form"" action=""/api/dl""></form><button data-media-id=""99""></button>");
+                }
+
+                if (req.RequestUri.Host == "www.romsgames.net" && req.Method == HttpMethod.Post)
+                {
+                    return JsonResponse(@"{ ""downloadUrl"": ""https://cdn.example.com/rom.zip"" }");
+                }
+
+                return BytesResponse("from-" + req.RequestUri.AbsolutePath);
+            });
+
+            await Subject.Download(GameWith("DL", "https://uptobox.dlarchive.my.id/files_api.php?action=file-url&id=1"), CreateIndexer());
+            await Subject.Download(GameWith("Arch", "https://archive.org/metadata/my-item"), CreateIndexer());
+            await Subject.Download(GameWith("Rom", "https://www.romsgames.net/nintendo-rom-demo/"), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var items = Subject.GetItems().ToList();
+            items.Should().HaveCount(3);
+            items.Should().OnlyContain(i => i.Status == DownloadItemStatus.Completed);
+            File.ReadAllText(items.Single(i => i.Title == "DL").OutputPath.FullPath).Should().Be("from-/dl.zip");
+            File.ReadAllText(items.Single(i => i.Title == "Arch").OutputPath.FullPath).Should().Be("from-/download/my-item/My%20Game.zip");
+            File.ReadAllText(items.Single(i => i.Title == "Rom").OutputPath.FullPath).Should().Be("from-/rom.zip");
+        }
+
+        [Test]
+        public async Task download_should_fail_when_provider_resolution_fails()
+        {
+            Subject.TestMessageHandler = new StubHttpMessageHandler(req =>
+            {
+                if (req.RequestUri.Host == "uptobox.dlarchive.my.id")
+                {
+                    return JsonResponse(@"{}");
+                }
+
+                if (req.RequestUri.Host == "archive.org")
+                {
+                    return JsonResponse(@"{ ""files"": [{ ""name"": ""only.xml"" }] }");
+                }
+
+                return BytesResponse("<html>no form here</html>");
+            });
+
+            await Subject.Download(GameWith("BadDL", "https://uptobox.dlarchive.my.id/files_api.php?action=file-url&id=1"), CreateIndexer());
+            await Subject.Download(GameWith("BadArch", "https://archive.org/metadata/empty-item"), CreateIndexer());
+            await Subject.Download(GameWith("BadRom", "https://www.romsgames.net/nintendo-rom-missing/"), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var items = Subject.GetItems().ToList();
+            items.Single(i => i.Title == "BadDL").Message.Should().Contain("DLArchive");
+            items.Single(i => i.Title == "BadArch").Message.Should().Contain("no downloadable file");
+            items.Single(i => i.Title == "BadRom").Message.Should().Contain("download form");
+        }
+
+        [Test]
+        public async Task get_items_should_keep_downloading_status_while_transfer_is_active()
+        {
+            var started = new TaskCompletionSource();
+            var release = new TaskCompletionSource();
+
+            Subject.TestMessageHandler = new StubHttpMessageHandler(async (_, token) =>
+            {
+                started.TrySetResult();
+                await release.Task.WaitAsync(token);
+                return BytesResponse("done");
+            });
+
+            await Subject.Download(GameWith("Active", "https://cdn.example.com/slow.bin", 100), CreateIndexer());
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            var active = Subject.GetItems().Single();
+            VerifyDownloading(active);
+
+            release.SetResult();
+            await Subject.WaitForTransfersAsync();
+
+            VerifyCompleted(Subject.GetItems().Single());
+        }
+
+        [Test]
+        public async Task get_items_should_handle_missing_folder_corrupt_state_and_partial_remaining_size()
+        {
+            var missing = Path.Combine(_downloadFolder, "does-not-exist");
+            ClientSettings.DownloadFolder = missing;
+            Subject.GetItems().Should().BeEmpty();
+
+            ClientSettings.DownloadFolder = _downloadFolder;
+            var badFolder = Path.Combine(_downloadFolder, "bad");
+            Directory.CreateDirectory(badFolder);
+            await File.WriteAllTextAsync(Path.Combine(badFolder, "download.json"), "{invalid json");
+
+            var nullFolder = Path.Combine(_downloadFolder, "null");
+            Directory.CreateDirectory(nullFolder);
+            await File.WriteAllTextAsync(Path.Combine(nullFolder, "download.json"), "null");
+
+            var failedFolder = Path.Combine(_downloadFolder, "failed");
+            Directory.CreateDirectory(failedFolder);
+            await File.WriteAllTextAsync(Path.Combine(failedFolder, "Game.part"), "1234");
+            await File.WriteAllTextAsync(
+                Path.Combine(failedFolder, "download.json"),
+                JsonSerializer.Serialize(new
+                {
+                    Id = "failed",
+                    Title = "FailedGame",
+                    Url = "https://cdn.example.com/fail.bin",
+                    FileName = "Game",
+                    Message = "boom",
+                    TotalSize = 10L,
+                    Status = DownloadItemStatus.Failed
+                }));
+
+            var items = Subject.GetItems().ToList();
+            items.Should().ContainSingle();
+            VerifyFailed(items[0]);
+            items[0].RemainingSize.Should().Be(6);
+            items[0].Message.Should().Be("boom");
+        }
+
+        [Test]
+        public async Task remove_item_should_delete_folder_or_state_file_and_block_traversal()
+        {
+            Subject.TestMessageHandler = new StubHttpMessageHandler(_ => BytesResponse("saved-content"));
+
+            await Subject.Download(GameWith("KeepFile", "https://cdn.example.com/1.bin"), CreateIndexer());
+            await Subject.Download(GameWith("DeleteAll", "https://cdn.example.com/2.bin"), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var items = Subject.GetItems().ToList();
+            var keep = items.Single(i => i.Title == "KeepFile");
+            var delete = items.Single(i => i.Title == "DeleteAll");
+
+            Subject.RemoveItem(null, true);
+            Subject.RemoveItem(new DownloadClientItem { DownloadId = "" }, true);
+
+            Subject.RemoveItem(keep, false);
+            File.Exists(keep.OutputPath.FullPath).Should().BeTrue();
+            File.Exists(Path.Combine(Path.GetDirectoryName(keep.OutputPath.FullPath), "download.json")).Should().BeFalse();
+
+            Subject.RemoveItem(delete, true);
+            Directory.Exists(Path.GetDirectoryName(delete.OutputPath.FullPath)).Should().BeFalse();
+
+            Assert.Throws<InvalidOperationException>(() => Subject.RemoveItem(new DownloadClientItem { DownloadId = "../escape" }, true));
+        }
+    }
+}

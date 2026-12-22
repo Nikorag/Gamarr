@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
@@ -17,22 +16,42 @@ namespace NzbDrone.Core.Indexers.Direct
 {
     public class DirectIndexer : IndexerBase<DirectIndexerSettings>
     {
-        private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = true });
+        private static readonly System.Net.Http.HttpClient DefaultClient = new(new HttpClientHandler
+        {
+            AllowAutoRedirect = true,
+            CheckCertificateRevocationList = true
+        });
+
         private static readonly Dictionary<string, string[]> Platforms = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["switch"] = new[] { "dlarchive:switch" }, ["switchports"] = new[] { "dlarchive:switch" },
-            ["nds"] = new[] { "dlarchive:nds" }, ["gba"] = new[] { "dlarchive:gba" }, ["snes"] = new[] { "dlarchive:snes" },
-            ["pc"] = new[] { "dlarchive:pc" }, ["ps3"] = new[] { "nps:ps3" }, ["psv"] = new[] { "nps:psv" },
-            ["ps4"] = new[] { "dlpsgame:ps4" }, ["ps5"] = new[] { "dlpsgame:ps5" },
-            ["nes"] = new[] { "romsgames:nintendo", "archive:nes" }, ["gb"] = new[] { "romsgames:gameboy", "archive:gb" },
-            ["gbc"] = new[] { "romsgames:gameboy-color", "archive:gbc" }, ["n64"] = new[] { "romsgames:nintendo-64", "archive:n64" },
-            ["3ds"] = new[] { "romsgames:nintendo-3ds", "archive:3ds" }, ["gc"] = new[] { "romsgames:gamecube", "archive:gc" },
-            ["wii"] = new[] { "romsgames:nintendo-wii", "archive:wii" }, ["ps1"] = new[] { "romsgames:playstation", "archive:ps1" },
-            ["ps2"] = new[] { "romsgames:playstation-2", "archive:ps2" }, ["psp"] = new[] { "romsgames:playstation-portable", "archive:psp" }
+            ["switch"] = new[] { "dlarchive:switch" },
+            ["switchports"] = new[] { "dlarchive:switch" },
+            ["nds"] = new[] { "dlarchive:nds" },
+            ["gba"] = new[] { "dlarchive:gba" },
+            ["snes"] = new[] { "dlarchive:snes" },
+            ["pc"] = new[] { "dlarchive:pc" },
+            ["ps3"] = new[] { "nps:ps3" },
+            ["psv"] = new[] { "nps:psv" },
+            ["ps4"] = new[] { "dlpsgame:ps4" },
+            ["ps5"] = new[] { "dlpsgame:ps5" },
+            ["nes"] = new[] { "romsgames:nintendo", "archive:nes" },
+            ["gb"] = new[] { "romsgames:gameboy", "archive:gb" },
+            ["gbc"] = new[] { "romsgames:gameboy-color", "archive:gbc" },
+            ["n64"] = new[] { "romsgames:nintendo-64", "archive:n64" },
+            ["3ds"] = new[] { "romsgames:nintendo-3ds", "archive:3ds" },
+            ["gc"] = new[] { "romsgames:gamecube", "archive:gc" },
+            ["wii"] = new[] { "romsgames:nintendo-wii", "archive:wii" },
+            ["ps1"] = new[] { "romsgames:playstation", "archive:ps1" },
+            ["ps2"] = new[] { "romsgames:playstation-2", "archive:ps2" },
+            ["psp"] = new[] { "romsgames:playstation-portable", "archive:psp" }
         };
 
+        internal System.Net.Http.HttpClient HttpClient { get; set; } = DefaultClient;
+
         public DirectIndexer(IIndexerStatusService indexerStatusService, IConfigService configService, Logger logger, ILocalizationService localizationService)
-            : base(indexerStatusService, configService, logger, localizationService) { }
+            : base(indexerStatusService, configService, logger, localizationService)
+        {
+        }
 
         public override string Name => "Direct";
         public override DownloadProtocol Protocol => DownloadProtocol.Direct;
@@ -47,8 +66,13 @@ namespace NzbDrone.Core.Indexers.Direct
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var platform = searchCriteria.PlatformRelease?.PlatformId?.ToLowerInvariant();
             var providers = platform != null && Platforms.TryGetValue(platform, out var configured)
-                ? configured : new[] { "romsgames:", "dlarchive:", "nps:ps3", "dlpsgame:", "archive:" };
-            var queries = (searchCriteria.Queries ?? new List<string>()).Where(q => !string.IsNullOrWhiteSpace(q)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                ? configured
+                : new[] { "romsgames:", "dlarchive:", "nps:ps3", "dlpsgame:", "archive:" };
+            var queries = (searchCriteria.Queries ?? new List<string>())
+                .Where(q => !string.IsNullOrWhiteSpace(q))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
             foreach (var query in queries)
             {
                 foreach (var provider in providers)
@@ -58,13 +82,24 @@ namespace NzbDrone.Core.Indexers.Direct
                         foreach (var item in await SearchProvider(provider, query).ConfigureAwait(false))
                         {
                             var key = item.DownloadUrl + "|" + item.Title;
-                            if (seen.Add(key)) results.Add(item);
+                            if (seen.Add(key))
+                            {
+                                results.Add(item);
+                            }
                         }
                     }
-                    catch (Exception ex) { _logger.Warn(ex, "Direct provider {0} failed for query {1}", provider, query); }
+                    catch (Exception ex)
+                    {
+                        _logger.Warn(ex, "Direct provider {0} failed for query {1}", provider, query);
+                    }
                 }
-                if (results.Count >= 120) break;
+
+                if (results.Count >= 120)
+                {
+                    break;
+                }
             }
+
             return CleanupReleases(results);
         }
 
@@ -75,19 +110,27 @@ namespace NzbDrone.Core.Indexers.Direct
             var platform = parts.Length > 1 ? parts[1] : string.Empty;
             var encoded = Uri.EscapeDataString(query);
             var output = new List<ReleaseInfo>();
+
             if (kind == "dlarchive")
             {
-                var url = $"https://uptobox.dlarchive.my.id/files_api.php?action=list&limit=200&offset=0";
+                var url = "https://uptobox.dlarchive.my.id/files_api.php?action=list&limit=200&offset=0";
                 EnsureProviderAllowed(new Uri(url));
-                using var response = await Client.GetAsync(url).ConfigureAwait(false);
+                using var response = await HttpClient.GetAsync(url).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
                 using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
-                if (doc.RootElement.TryGetProperty("items", out var items)) foreach (var item in items.EnumerateArray())
+                if (doc.RootElement.TryGetProperty("items", out var items))
                 {
-                    var filename = GetString(item, "filename");
-                    if (!ContainsTerms(filename, query)) continue;
-                    var id = GetString(item, "id");
-                    output.Add(Create(filename, $"https://uptobox.dlarchive.my.id/files_api.php?action=file-url&id={Uri.EscapeDataString(id)}", GetLong(item, "size"), "dlarchive"));
+                    foreach (var item in items.EnumerateArray())
+                    {
+                        var filename = GetString(item, "filename");
+                        if (!ContainsTerms(filename, query))
+                        {
+                            continue;
+                        }
+
+                        var id = GetString(item, "id");
+                        output.Add(Create(filename, $"https://uptobox.dlarchive.my.id/files_api.php?action=file-url&id={Uri.EscapeDataString(id)}", GetLong(item, "size"), "dlarchive"));
+                    }
                 }
             }
             else if (kind == "romsgames")
@@ -96,56 +139,83 @@ namespace NzbDrone.Core.Indexers.Direct
                 EnsureProviderAllowed(new Uri(url));
                 using var request = new HttpRequestMessage(HttpMethod.Get, url);
                 request.Headers.Add("X-Requested-With", "XMLHttpRequest");
-                using var response = await Client.SendAsync(request).ConfigureAwait(false);
+                using var response = await HttpClient.SendAsync(request).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
                 using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
                 foreach (var item in doc.RootElement.EnumerateArray())
                 {
                     var href = GetString(item, "url");
                     var title = GetString(item, "name");
-                    if (!href.Contains("/" + platform + "-rom-", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(platform)) continue;
-                    if (!string.IsNullOrWhiteSpace(title)) output.Add(Create(title, new Uri(new Uri("https://www.romsgames.net"), href).ToString(), 0, "romsgames"));
+                    if (!href.Contains("/" + platform + "-rom-", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(platform))
+                    {
+                        continue;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(title))
+                    {
+                        output.Add(Create(title, new Uri(new Uri("https://www.romsgames.net"), href).ToString(), 0, "romsgames"));
+                    }
                 }
             }
             else if (kind == "nps")
             {
                 var catalog = platform == "psv" ? "https://nopaystation.com/tsv/PSV_GAMES.tsv" : "https://nopaystation.com/tsv/PS3_GAMES.tsv";
                 EnsureProviderAllowed(new Uri(catalog));
-                var text = await Client.GetStringAsync(catalog).ConfigureAwait(false);
+                var text = await HttpClient.GetStringAsync(catalog).ConfigureAwait(false);
                 foreach (var line in text.Split('\n').Skip(1))
                 {
                     var columns = line.TrimEnd('\r').Split('\t');
-                    if (columns.Length < 4 || !ContainsTerms(columns[0], query)) continue;
-                    if (Uri.TryCreate(columns[3], UriKind.Absolute, out _)) output.Add(Create(columns[0], columns[3], columns.Length > 4 && long.TryParse(columns[4], out var size) ? size : 0, "nopaystation"));
+                    if (columns.Length < 4 || !ContainsTerms(columns[0], query))
+                    {
+                        continue;
+                    }
+
+                    if (Uri.TryCreate(columns[3], UriKind.Absolute, out _))
+                    {
+                        output.Add(Create(columns[0], columns[3], columns.Length > 4 && long.TryParse(columns[4], out var size) ? size : 0, "nopaystation"));
+                    }
                 }
             }
             else if (kind == "dlpsgame")
             {
                 var url = $"https://dlpsgame.com/wp-json/wp/v2/search?search={encoded}&per_page=20";
                 EnsureProviderAllowed(new Uri(url));
-                using var response = await Client.GetAsync(url).ConfigureAwait(false);
+                using var response = await HttpClient.GetAsync(url).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
                 using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
                 foreach (var item in doc.RootElement.EnumerateArray())
                 {
-                    var href = GetString(item, "url"); var title = GetString(item, "title");
-                    if (!string.IsNullOrEmpty(platform) && !href.Contains(platform, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (!string.IsNullOrWhiteSpace(href)) output.Add(Create(title, href, 0, "dlpsgame"));
+                    var href = GetString(item, "url");
+                    var title = GetString(item, "title");
+                    if (!string.IsNullOrEmpty(platform) && !href.Contains(platform, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(href))
+                    {
+                        output.Add(Create(title, href, 0, "dlpsgame"));
+                    }
                 }
             }
             else if (kind == "archive")
             {
                 var url = $"https://archive.org/advancedsearch.php?q={encoded}+AND+mediatype:software&fl[]=identifier&fl[]=title&rows=50&output=json";
                 EnsureProviderAllowed(new Uri(url));
-                using var response = await Client.GetAsync(url).ConfigureAwait(false);
+                using var response = await HttpClient.GetAsync(url).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
                 using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
                 foreach (var item in doc.RootElement.GetProperty("response").GetProperty("docs").EnumerateArray())
                 {
-                    var id = GetString(item, "identifier"); var title = GetString(item, "title");
-                    if (!string.IsNullOrWhiteSpace(id)) output.Add(Create(title, "https://archive.org/metadata/" + Uri.EscapeDataString(id), 0, "archive.org"));
+                    var id = GetString(item, "identifier");
+                    var title = GetString(item, "title");
+                    if (!string.IsNullOrWhiteSpace(id))
+                    {
+                        output.Add(Create(title, "https://archive.org/metadata/" + Uri.EscapeDataString(id), 0, "archive.org"));
+                    }
                 }
             }
+
             return output;
         }
 
@@ -153,13 +223,22 @@ namespace NzbDrone.Core.Indexers.Direct
         {
             var hosts = (Settings.ProviderHosts ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (!hosts.Any(host => uri.Host.Equals(host, StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith("." + host, StringComparison.OrdinalIgnoreCase)))
+            {
                 throw new InvalidOperationException($"Provider API host '{uri.Host}' is not in the configured provider host list.");
+            }
         }
 
         private static ReleaseInfo Create(string title, string url, long size, string source)
         {
             title = System.Net.WebUtility.HtmlDecode(title ?? string.Empty).Trim();
-            return new ReleaseInfo { Guid = source + ":" + url, Title = title, DownloadUrl = url, Size = size, PublishDate = DateTime.UtcNow };
+            return new ReleaseInfo
+            {
+                Guid = source + ":" + url,
+                Title = title,
+                DownloadUrl = url,
+                Size = size,
+                PublishDate = DateTime.UtcNow
+            };
         }
 
         private static bool ContainsTerms(string title, string query) => query.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(t => title.Contains(t, StringComparison.OrdinalIgnoreCase));
@@ -171,7 +250,10 @@ namespace NzbDrone.Core.Indexers.Direct
         protected override Task Test(List<ValidationFailure> failures)
         {
             if (!Uri.TryCreate(Settings.BaseUrl, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            {
                 failures.Add(new ValidationFailure("BaseUrl", "Enter a valid HTTP or HTTPS source URL."));
+            }
+
             return Task.CompletedTask;
         }
     }
