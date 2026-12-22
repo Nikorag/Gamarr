@@ -16,6 +16,7 @@ using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Platforms;
+using NzbDrone.Core.VirusScanning;
 
 namespace NzbDrone.Core.Games.Import
 {
@@ -63,6 +64,9 @@ namespace NzbDrone.Core.Games.Import
 
         public List<GameFile> Imported { get; set; }
         public List<string> Problems { get; set; }
+
+        // Files the virus scan found infected; nothing is imported when there are any.
+        public List<VirusScanFinding> Infected { get; set; } = new List<VirusScanFinding>();
         public bool Success => Imported.Any() && Problems.Empty();
     }
 
@@ -132,6 +136,7 @@ namespace NzbDrone.Core.Games.Import
         private readonly IGameComponentService _componentService;
         private readonly IGameComponentResolver _componentResolver;
         private readonly IConfigService _configService;
+        private readonly IVirusScanService _virusScanService;
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
 
@@ -148,6 +153,7 @@ namespace NzbDrone.Core.Games.Import
                                  IGameComponentService componentService,
                                  IGameComponentResolver componentResolver,
                                  IConfigService configService,
+                                 IVirusScanService virusScanService,
                                  IEventAggregator eventAggregator,
                                  Logger logger)
         {
@@ -164,6 +170,7 @@ namespace NzbDrone.Core.Games.Import
             _componentService = componentService;
             _componentResolver = componentResolver;
             _configService = configService;
+            _virusScanService = virusScanService;
             _eventAggregator = eventAggregator;
             _logger = logger;
         }
@@ -311,6 +318,11 @@ namespace NzbDrone.Core.Games.Import
 
                 var selected = SelectSets(candidates, request, result);
 
+                if (BlockedByVirusScan(selected, result))
+                {
+                    return result;
+                }
+
                 foreach (var (set, basePath, staged) in selected)
                 {
                     var problems = ValidateSet(set, basePath, platform);
@@ -348,6 +360,43 @@ namespace NzbDrone.Core.Games.Import
             {
                 CleanStaging(stagingFolder, stagedSources.Select(s => s.BasePath));
             }
+        }
+
+        // Every file about to be imported, extracted ones included, is scanned before any is copied. An infected
+        // file blocks the whole import; a file that couldn't be scanned holds it unless set to import anyway.
+        private bool BlockedByVirusScan(List<(GameFileSet Set, string BasePath, bool Staged)> selected, ImportResult result)
+        {
+            if (!_virusScanService.Enabled || selected.Empty())
+            {
+                return false;
+            }
+
+            var paths = selected.SelectMany(s => s.Set.Parts.Select(p => Path.Combine(s.BasePath, p.RelativePath))).ToList();
+            var report = _virusScanService.Scan(paths);
+
+            if (report.Infected.Any())
+            {
+                result.Infected.AddRange(report.Infected);
+                result.Problems.AddRange(report.Infected.Select(f => $"{Path.GetFileName(f.Path)}: virus found ({f.Detail})"));
+
+                return true;
+            }
+
+            if (report.Failed.Empty())
+            {
+                return false;
+            }
+
+            if (_virusScanService.FailureAction == VirusScanFailureAction.ImportAnyway)
+            {
+                _logger.Warn("Importing {0} file(s) that couldn't be scanned for viruses", report.Failed.Count);
+
+                return false;
+            }
+
+            result.Problems.AddRange(report.Failed.Select(f => $"{Path.GetFileName(f.Path)}: couldn't be scanned for viruses ({f.Detail})"));
+
+            return true;
         }
 
         private List<(GameFileSet Set, string BasePath, bool Staged)> SelectSets(List<(GameFileSet Set, string BasePath, bool Staged)> candidates, ImportRequest request, ImportResult result)

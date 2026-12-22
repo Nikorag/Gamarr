@@ -43,6 +43,18 @@ archive and archives that expand far beyond their own size are refused. Extracti
 never leaves partial files in the library. See [Library organisation](../library-organisation.md#archives) for which
 platforms keep archives.
 
+### Virus Scanning
+
+| Setting | Default | What it does |
+|---------|---------|--------------|
+| **Scan Imports** | off | Scan every file with ClamAV (clamd) before importing it. A download with an infected file is marked as failed and nothing from it is imported |
+| **Host**, **Port** | port 3310 | Where clamd listens |
+| **Scan Method** | Send files to clamd | Send each file over the connection, or let clamd read it from the same path (clamd must see Gamarr's download and root folders) |
+| **When a Scan Can't Finish** | Hold the import | Hold the import and retry, or import anyway, when clamd can't be reached, reports an error or a file is over its limits |
+
+**Test** checks the connection and that clamd has virus definitions. See [Virus scanning](../virus-scanning.md) for
+running clamd and its size limits.
+
 ### File Management
 
 All *(advanced)*.

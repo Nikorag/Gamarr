@@ -13,6 +13,9 @@ namespace NzbDrone.Core.Download
     {
         void MarkAsFailed(int historyId, bool skipRedownload = false);
         void MarkAsFailed(TrackedDownload trackedDownload, bool skipRedownload = false);
+
+        // Fails a download Gamarr grabbed, with the reason shown in history. False when it has no grab to fail.
+        bool MarkAsFailed(TrackedDownload trackedDownload, string message);
         void Check(TrackedDownload trackedDownload);
         void ProcessFailed(TrackedDownload trackedDownload);
     }
@@ -66,6 +69,21 @@ namespace NzbDrone.Core.Download
             {
                 PublishDownloadFailedEvent(history.First(), "Manually marked as failed", trackedDownload, skipRedownload: skipRedownload);
             }
+        }
+
+        public bool MarkAsFailed(TrackedDownload trackedDownload, string message)
+        {
+            var history = GetGrabbedHistory(trackedDownload);
+
+            if (history.Empty())
+            {
+                return false;
+            }
+
+            trackedDownload.State = TrackedDownloadState.Failed;
+            PublishDownloadFailedEvent(history.First(), message, trackedDownload);
+
+            return true;
         }
 
         public void Check(TrackedDownload trackedDownload)

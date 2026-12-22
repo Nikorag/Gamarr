@@ -4,6 +4,7 @@ using NzbDrone.Core.Games.Import;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Security;
+using NzbDrone.Core.VirusScanning;
 
 namespace NzbDrone.Core.Configuration
 {
@@ -36,6 +37,11 @@ namespace NzbDrone.Core.Configuration
         string DatFolder { get; set; }
         ArchiveHandling ArchiveHandling { get; set; }
         int UpdatesToKeep { get; set; }
+        bool VirusScanEnabled { get; set; }
+        string VirusScanHost { get; set; }
+        int VirusScanPort { get; set; }
+        VirusScanMethod VirusScanMethod { get; set; }
+        VirusScanFailureAction VirusScanFailureAction { get; set; }
         bool EnableMediaInfo { get; set; }
         bool UseScriptImport { get; set; }
         string ScriptImportPath { get; set; }

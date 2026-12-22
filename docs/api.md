@@ -158,6 +158,7 @@ These work as in Sonarr's v3 API:
 | `/api/v3/delayprofile`, `/api/v3/releaseprofile` | Delay and release profiles |
 | `/api/v3/tag`, `/api/v3/tag/detail` | Tags |
 | `/api/v3/config/host`, `/config/ui`, `/config/indexer`, `/config/downloadclient`, `/config/mediamanagement` | Settings pages. `config/indexer` holds the match confidence threshold, search query templates and scheduled search interval |
+| `POST /api/v3/config/mediamanagement/virusscan/test` | Tests a clamd connection: body `{ "virusScanHost", "virusScanPort", "virusScanMethod" }`; returns `{ "isValid", "message" }` (400 when it fails). The virus scanning settings themselves are part of `config/mediamanagement` |
 | `/api/v3/command` | Start and follow background commands (see below) |
 | `/api/v3/health` | Current health check results |
 | `/api/v3/system/status` | Version, paths and runtime information |

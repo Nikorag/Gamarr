@@ -25,6 +25,7 @@ import { InputChanged } from 'typings/inputs';
 import translate from 'Utilities/String/translate';
 import PlatformFolders from './PlatformFolders/PlatformFolders';
 import AddRootFolder from './RootFolder/AddRootFolder';
+import VirusScanSettings from './VirusScan/VirusScanSettings';
 
 const SECTION = 'mediaManagement';
 
@@ -217,6 +218,11 @@ function MediaManagement() {
                 />
               </FormGroup>
             </FieldSet>
+
+            <VirusScanSettings
+              settings={settings}
+              onInputChange={handleInputChange}
+            />
 
             {showAdvancedSettings ? (
               <FieldSet legend={translate('FileManagement')}>
