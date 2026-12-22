@@ -332,7 +332,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
         {
             var header = new byte[64 * 1024];
             await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, header.Length, true);
-            var length = await stream.ReadAsync(header, 0, header.Length, token).ConfigureAwait(false);
+            var length = await stream.ReadAsync(header.AsMemory(), token).ConfigureAwait(false);
             for (var i = 0; i <= length - 4; i++)
             {
                 if (header[i] == 0x50 && header[i + 1] == 0x4B &&
