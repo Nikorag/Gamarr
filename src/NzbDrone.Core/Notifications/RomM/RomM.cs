@@ -105,12 +105,21 @@ namespace NzbDrone.Core.Notifications.RomM
             return new ValidationResult(failures);
         }
 
-        // RomM names a platform by its folder under roms/, which is the last part of the release's library path.
+        // RomM names a platform by its folder: the last part of the release's library path (roms/<platform>), or the
+        // one above it in RomM's <platform>/roms layout.
         public static string PlatformFolder(IGamePathBuilder pathBuilder, PlatformRelease release)
         {
             var basePath = release == null ? null : pathBuilder.GetReleaseBasePath(release);
 
-            return basePath.IsNullOrWhiteSpace() ? null : Path.GetFileName(basePath.TrimEnd('/', '\\'));
+            if (basePath.IsNullOrWhiteSpace())
+            {
+                return null;
+            }
+
+            var path = basePath.TrimEnd('/', '\\');
+            var folder = Path.GetFileName(path);
+
+            return folder.Equals("roms", StringComparison.OrdinalIgnoreCase) ? Path.GetFileName(Path.GetDirectoryName(path)) : folder;
         }
 
         private void Queue(string folder)

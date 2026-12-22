@@ -153,6 +153,8 @@ namespace NzbDrone.Core.Test.NotificationTests.RomMTests
 
         [TestCase("/data/roms/snes", "snes")]
         [TestCase("/data/roms/snes/", "snes")]
+        [TestCase("/data/snes/roms", "snes")]
+        [TestCase("/data/snes/Roms/", "snes")]
         public void should_name_platform_by_last_folder_of_release_path(string basePath, string folder)
         {
             var builder = new Mock<IGamePathBuilder>();
