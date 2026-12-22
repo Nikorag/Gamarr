@@ -153,7 +153,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             item.TotalSize.Should().Be(12);
             item.CanMoveFiles.Should().BeTrue();
             item.CanBeRemoved.Should().BeTrue();
-            Path.GetFileName(item.OutputPath.FullPath).Should().Be("Cool Game");
+            Path.GetFileName(item.OutputPath.FullPath).Should().Be("Cool Game.bin");
             File.ReadAllText(item.OutputPath.FullPath).Should().Be("payload-data");
         }
 
@@ -167,7 +167,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             await Subject.WaitForTransfersAsync();
 
             var items = Subject.GetItems().ToList();
-            items.Should().Contain(i => Path.GetFileName(i.OutputPath.FullPath) == "default");
+            items.Should().Contain(i => Path.GetFileName(i.OutputPath.FullPath) == "default.bin");
             items.Should().Contain(i => Path.GetFileName(i.OutputPath.FullPath).Length == 140);
         }
 
@@ -175,6 +175,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
         [TestCase("download.json", "default")]
         [TestCase("Back\\Slash", "Back Slash")]
         [TestCase("Super Mario Bros.", "Super Mario Bros.")]
+        [TestCase("Spy vs. Spy (NES)", "Spy vs. Spy (NES)")]
         public async Task download_should_use_safe_filename(string title, string expected)
         {
             Subject.TestMessageHandler = new StubHttpMessageHandler(_ => BytesResponse("ok"));
@@ -184,7 +185,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
 
             var item = Subject.GetItems().Single();
             VerifyCompleted(item);
-            Path.GetFileName(item.OutputPath.FullPath).Should().Be(expected);
+            Path.GetFileName(item.OutputPath.FullPath).Should().Be(expected + ".bin");
         }
 
         [Test]
@@ -242,6 +243,50 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             var item = Subject.GetItems().Single();
             VerifyFailed(item);
             item.Message.Should().Contain("500");
+        }
+
+        [TestCase("attachment; filename=\"game.zip\"", "https://dlpsgame.com/output.bin", "Game.zip")]
+        [TestCase(null, "https://dlpsgame.com/files/game.7z?key=1", "Game.7z")]
+        [TestCase(null, "https://dlpsgame.com/get.php", "Game")]
+        [TestCase(null, "https://dlpsgame.com/get", "Game")]
+        public async Task download_should_take_extension_from_server_or_url(string disposition, string url, string expected)
+        {
+            Subject.TestMessageHandler = new StubHttpMessageHandler(_ =>
+            {
+                var response = BytesResponse("ok");
+                if (disposition != null)
+                {
+                    response.Content.Headers.ContentDisposition = ContentDispositionHeaderValue.Parse(disposition);
+                }
+
+                return response;
+            });
+
+            await Subject.Download(GameWith("Game", url), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            VerifyCompleted(item);
+            Path.GetFileName(item.OutputPath.FullPath).Should().Be(expected);
+            File.Exists(item.OutputPath.FullPath).Should().BeTrue();
+        }
+
+        [Test]
+        public async Task download_should_fail_when_fewer_bytes_arrive_than_announced()
+        {
+            Subject.TestMessageHandler = new StubHttpMessageHandler(_ =>
+            {
+                var response = BytesResponse("short");
+                response.Content.Headers.ContentLength = 100;
+                return response;
+            });
+
+            await Subject.Download(GameWith("Truncated", "https://dlpsgame.com/1.bin"), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            VerifyFailed(item);
+            item.Message.Should().Contain("incomplete");
         }
 
         [Test]
