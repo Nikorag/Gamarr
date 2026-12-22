@@ -1,60 +1,3 @@
-.filterBar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-  gap: 10px;
-}
-
-.searchInput {
-  composes: input from '~Components/Form/TextInput.css';
-
-  max-width: 320px;
-}
-
-.filterSelect {
-  width: 220px;
-}
-
-.count {
-  margin-left: auto;
-  color: var(--helpTextColor);
-  font-size: $smallFontSize;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 18px;
-}
-
-.card {
-  composes: link from '~Components/Link/Link.css';
-
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--borderColor);
-  border-radius: 12px;
-  background-color: var(--cardBackgroundColor);
-  color: inherit;
-  transition: transform 150ms ease, box-shadow 150ms ease;
-
-  &:hover {
-    box-shadow: 0 0 0 1px var(--themeBlue), 0 10px 24px rgba(0, 0, 0, 0.35);
-    color: inherit;
-    text-decoration: none;
-    transform: translateY(-2px);
-  }
-}
-
-.cardPoster {
-  position: relative;
-  aspect-ratio: 3 / 4;
-
-  background-color: var(--pageBackground);
-}
-
 .posterImage {
   position: absolute;
   top: 0;
@@ -62,36 +5,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-.cardStatus {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--cardBackgroundColor);
-  border-radius: 50%;
-}
-
-.available {
-  background-color: var(--successColor);
-}
-
-.partial {
-  background-color: var(--warningColor);
-}
-
-.missing {
-  background-color: var(--dangerColor);
-}
-
-.unmonitored {
-  background-color: var(--disabledColor);
-}
-
-.cardBody {
-  padding: 8px 10px 10px;
 }
 
 .cardTitle {
