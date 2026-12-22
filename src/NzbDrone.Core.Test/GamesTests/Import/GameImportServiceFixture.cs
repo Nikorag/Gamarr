@@ -138,6 +138,83 @@ namespace NzbDrone.Core.Test.GamesTests.Import
             return FileHasher.Hash(stream);
         }
 
+        // Folder games (PC and modern consoles)
+
+        private void GivenWindowsGame()
+        {
+            GivenPlatform("win");
+            _game.Title = "The Witcher 3";
+            _game.CleanTitle = GameTitleNormalizer.Clean("The Witcher 3");
+        }
+
+        [Test]
+        public void should_import_gog_installer_and_its_parts_as_one_copy_in_a_game_folder()
+        {
+            GivenWindowsGame();
+            var folder = "The Witcher 3 GOG";
+            Download($"{folder}/setup_the_witcher_3_4.04_(64bit)_(12345).exe", TestArchives.Bytes(300, 1));
+            Download($"{folder}/setup_the_witcher_3_4.04_(64bit)_(12345)-1.bin", TestArchives.Bytes(400, 2));
+            Download($"{folder}/setup_the_witcher_3_4.04_(64bit)_(12345)-2.bin", TestArchives.Bytes(400, 3));
+            Download($"{folder}/release.nfo", "leftover");
+
+            var result = Subject.Import(Request(Path.Combine(_downloads, folder)));
+
+            result.Problems.Should().BeEmpty();
+            var file = result.Imported.Single();
+
+            file.Parts.Should().HaveCount(3, "the .nfo is a download leftover");
+            file.RelativePath.Should().Be(Path.Combine(folder, "setup_the_witcher_3_4.04_(64bit)_(12345).exe"));
+            file.Quality.Quality.Should().Be(NzbDrone.Core.Qualities.Quality.Gog);
+            file.Parts.Should().OnlyContain(p => p.Md5 == null, "folder games are not hashed");
+
+            File.Exists(Library("win", folder, "setup_the_witcher_3_4.04_(64bit)_(12345)-2.bin")).Should().BeTrue();
+            File.Exists(Library("win", folder, "release.nfo")).Should().BeFalse();
+        }
+
+        [Test]
+        public void should_keep_an_installed_games_subfolders_and_empty_files()
+        {
+            GivenWindowsGame();
+            var folder = "The Witcher 3";
+            Download($"{folder}/bin/x64/witcher3.exe", TestArchives.Bytes(300, 1));
+            Download($"{folder}/content/readme.txt", "part of the game");
+            Download($"{folder}/content/blob0.zip", TestArchives.Bytes(50, 4));
+            Download($"{folder}/content/empty.cfg", System.Array.Empty<byte>());
+
+            var result = Subject.Import(Request(Path.Combine(_downloads, folder)));
+
+            result.Problems.Should().BeEmpty();
+            var file = result.Imported.Single();
+
+            file.Parts.Should().HaveCount(4);
+            file.RelativePath.Should().Be(Path.Combine(folder, "bin", "x64", "witcher3.exe"));
+            file.Quality.Quality.Should().Be(NzbDrone.Core.Qualities.Quality.Portable);
+
+            File.Exists(Library("win", folder, "bin", "x64", "witcher3.exe")).Should().BeTrue();
+            File.Exists(Library("win", folder, "content", "blob0.zip")).Should().BeTrue("an archive beside other files is the game's own");
+            File.Exists(Library("win", folder, "content", "empty.cfg")).Should().BeTrue();
+        }
+
+        [Test]
+        public void should_extract_a_folder_game_delivered_as_an_archive()
+        {
+            GivenWindowsGame();
+            var folder = "The Witcher 3 ISO";
+            Directory.CreateDirectory(Path.Combine(_downloads, folder));
+            TestArchives.CreateZip(Path.Combine(_downloads, folder, "witcher3.zip"),
+                ("witcher3.iso", TestArchives.Bytes(500, 1)),
+                ("autorun.inf", TestArchives.Bytes(10, 2)));
+
+            var result = Subject.Import(Request(Path.Combine(_downloads, folder)));
+
+            result.Problems.Should().BeEmpty();
+            var file = result.Imported.Single();
+
+            file.Parts.Select(p => Path.GetFileName(p.RelativePath)).Should().BeEquivalentTo("witcher3.iso", "autorun.inf");
+            file.RelativePath.Should().Be(Path.Combine(folder, "witcher3.iso"));
+            File.Exists(Library("win", folder, "witcher3.iso")).Should().BeTrue();
+        }
+
         // Loose files
 
         [Test]

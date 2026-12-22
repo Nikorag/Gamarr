@@ -42,6 +42,11 @@ namespace NzbDrone.Core.Platforms
         public List<string> FileExtensions { get; set; }
         public List<string> ArchiveExtensions { get; set; }
         public MultiDiscConvention MultiDisc { get; set; }
+
+        // A game is a folder of files kept as it is (installers, a disc image and its extras, or an installed
+        // game), not ROMs grouped by name: PC and modern consoles. Everything in a download except download
+        // leftovers belongs to the one copy.
+        public bool FolderGames { get; set; }
         public List<BiosRequirement> Bios { get; set; }
         public List<RomNamingConvention> NamingConventions { get; set; }
     }

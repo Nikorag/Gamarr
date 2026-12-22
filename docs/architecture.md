@@ -93,7 +93,7 @@ The domain lives in `src/NzbDrone.Core/Games`, with the platform registry in `sr
   the entry point. Each part stores its size, disc number, CRC32, MD5 and SHA-1. The file also records regions,
   languages, revision, edition, ROM flags, quality, the release it came from and its verification label.
 - **Platform registry** (`Platforms/platforms.json`, `PlatformRegistry.cs`): platforms are not database rows. The
-  registry ships with the application and describes 41 platforms: names and alternative names, manufacturer,
+  registry ships with the application and describes 51 platforms: names and alternative names, manufacturer,
   provider ids per metadata source (IGDB, ScreenScraper and TheGamesDB number platforms differently), EmuDeck folder,
   RomM slug, file and archive extensions, multi-disc convention, BIOS files and naming conventions.
   `PlatformMappings` in the database stores per-install folder overrides.

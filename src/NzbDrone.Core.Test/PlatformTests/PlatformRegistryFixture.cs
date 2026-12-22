@@ -31,7 +31,8 @@ namespace NzbDrone.Core.Test.PlatformTests
                 "sms", "genesis", "segacd", "sega32x", "saturn", "dreamcast", "gamegear",
                 "atari2600", "atari5200", "atari7800", "lynx", "jaguar",
                 "neogeo", "arcade", "mame", "c64", "amiga", "dos", "pcengine", "pcenginecd",
-                "wonderswan", "wonderswancolor", "msx", "msx2"
+                "wonderswan", "wonderswancolor", "msx", "msx2",
+                "win", "mac", "linux", "xbox", "xbox360", "xboxone", "xboxseries", "ps4", "ps5", "switch2"
             });
             ids.Should().OnlyHaveUniqueItems();
         }
@@ -42,10 +43,16 @@ namespace NzbDrone.Core.Test.PlatformTests
             foreach (var platform in Subject.All())
             {
                 platform.Name.Should().NotBeNullOrWhiteSpace(platform.Id);
-                platform.EmuDeckFolder.Should().NotBeNullOrWhiteSpace(platform.Id);
                 platform.RomMSlug.Should().NotBeNullOrWhiteSpace(platform.Id);
-                platform.FileExtensions.Should().NotBeEmpty(platform.Id);
-                platform.FileExtensions.Should().OnlyContain(e => e.StartsWith(".") && e == e.ToLowerInvariant(), platform.Id);
+
+                // EmuDeck has no folder for PC and current consoles, and their games are folders of any files.
+                if (!platform.FolderGames)
+                {
+                    platform.EmuDeckFolder.Should().NotBeNullOrWhiteSpace(platform.Id);
+                    platform.FileExtensions.Should().NotBeEmpty(platform.Id);
+                }
+
+                platform.FileExtensions.Should().NotContain(e => !e.StartsWith(".") || e != e.ToLowerInvariant(), platform.Id);
                 platform.ProviderIds.Should().ContainKey(ExternalIdSources.Igdb, platform.Id);
             }
         }
@@ -105,6 +112,13 @@ namespace NzbDrone.Core.Test.PlatformTests
         [TestCase("thegamesdb", "36", "genesis")]
         [TestCase("screenscraper", "142", "neogeo")]
         [TestCase("screenscraper", "57", "psx")]
+        [TestCase("thegamesdb", "1", "win")]
+        [TestCase("igdb", "6", "win")]
+        [TestCase("igdb", "13", "dos")]
+        [TestCase("screenscraper", "135", "dos")]
+        [TestCase("igdb", "48", "ps4")]
+        [TestCase("igdb", "169", "xboxseries")]
+        [TestCase("thegamesdb", "5021", "switch2")]
         public void should_find_platform_by_provider_id(string source, string id, string expected)
         {
             Subject.FindByProviderId(source, id).Id.Should().Be(expected);

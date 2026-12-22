@@ -166,7 +166,9 @@ namespace NzbDrone.Core.Games.Import
                 return preview;
             }
 
-            foreach (var set in GameFileSets.Build(source.BasePath, source.GameFiles, _diskProvider.GetFileSize))
+            var sourceName = SourceName(sourcePath);
+
+            foreach (var set in BuildSets(platform, source.BasePath, sourceName, source.GameFiles, _diskProvider.GetFileSize))
             {
                 preview.Sets.Add(DescribeSet(set, null, game, ValidateSet(set, source.BasePath, platform)));
             }
@@ -199,7 +201,7 @@ namespace NzbDrone.Core.Games.Import
                     continue;
                 }
 
-                foreach (var set in GameFileSets.Build(virtualBase, entries.Keys, f => entries[f]))
+                foreach (var set in BuildSets(platform, virtualBase, sourceName, entries.Keys, f => entries[f]))
                 {
                     preview.Sets.Add(DescribeSet(set, source.BasePath.GetRelativePath(archive), game, new List<string>()));
                 }
@@ -272,8 +274,9 @@ namespace NzbDrone.Core.Games.Import
 
                     var extracted = _archiveService.Extract(archive, target, ArchiveLimits.Default);
 
-                    // Archives inside archives are not opened: one level is what ROM sets use.
-                    staged.GameFiles = extracted.Where(f => GameFileSets.IsGameFile(platform, f) && !_archiveService.IsArchive(f)).ToList();
+                    // Archives inside archives are not opened: one level is what ROM sets use. On folder-game
+                    // platforms they are part of the game.
+                    staged.GameFiles = extracted.Where(f => GameFileSets.IsGameFile(platform, f) && (platform.FolderGames || !_archiveService.IsArchive(f))).ToList();
                 }
 
                 if (result.Problems.Any())
@@ -283,12 +286,14 @@ namespace NzbDrone.Core.Games.Import
 
                 var candidates = new List<(GameFileSet Set, string BasePath, bool Staged)>();
 
-                candidates.AddRange(GameFileSets.Build(source.BasePath, source.GameFiles, _diskProvider.GetFileSize).Select(s => (s, source.BasePath, false)));
+                var sourceName = SourceName(request.SourcePath);
+
+                candidates.AddRange(BuildSets(platform, source.BasePath, sourceName, source.GameFiles, _diskProvider.GetFileSize).Select(s => (s, source.BasePath, false)));
                 candidates.AddRange(keptArchives.Select(a => (KeptArchiveSet(source.BasePath, a), source.BasePath, false)));
 
                 foreach (var staged in stagedSources)
                 {
-                    candidates.AddRange(GameFileSets.Build(staged.BasePath, staged.GameFiles, _diskProvider.GetFileSize).Select(s => (s, staged.BasePath, true)));
+                    candidates.AddRange(BuildSets(platform, staged.BasePath, sourceName, staged.GameFiles, _diskProvider.GetFileSize).Select(s => (s, staged.BasePath, true)));
                 }
 
                 var selected = SelectSets(candidates, request, result);
@@ -371,9 +376,12 @@ namespace NzbDrone.Core.Games.Import
         {
             var release = request.PlatformRelease;
             var basePath = _pathBuilder.GetReleaseBasePath(release);
-            var setFolder = set.IsMultiFile ? _pathBuilder.GetSetFolderName(set.Name) : string.Empty;
 
-            if (set.IsMultiFile && setFolder.IsNullOrWhiteSpace())
+            // A folder game always gets its own folder and keeps its layout inside it.
+            var inFolder = set.IsMultiFile || platform.FolderGames;
+            var setFolder = inFolder ? _pathBuilder.GetSetFolderName(set.Name) : string.Empty;
+
+            if (inFolder && setFolder.IsNullOrWhiteSpace())
             {
                 throw new IOException($"'{set.Name}' can't be used as a folder name");
             }
@@ -387,7 +395,7 @@ namespace NzbDrone.Core.Games.Import
             {
                 Part = part,
                 Source = Path.Combine(sourceBase, part.RelativePath),
-                Relative = Path.Combine(setFolder, Path.GetFileName(part.RelativePath))
+                Relative = Path.Combine(setFolder, platform.FolderGames ? part.RelativePath : Path.GetFileName(part.RelativePath))
             }).ToList();
 
             var duplicate = targets.GroupBy(t => t.Relative, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
@@ -453,7 +461,8 @@ namespace NzbDrone.Core.Games.Import
                 _diskTransferService.TransferFile(target.Source, destination, mode);
                 SetFilePermissions(destination, mode);
 
-                var hashes = _fileHasher.Hash(destination);
+                // Checksums are for DAT checks, which folder games don't have; hashing a whole PC game is slow.
+                var hashes = platform.FolderGames ? new FileHashes() : _fileHasher.Hash(destination);
 
                 importedParts.Add(new GameFilePart
                 {
@@ -469,7 +478,7 @@ namespace NzbDrone.Core.Games.Import
 
             AddPlaylist(platform, set, basePath, setFolder, importedParts);
 
-            var entryPoint = GameFileSets.EntryPoint(importedParts);
+            var entryPoint = platform.FolderGames ? GameFileSets.FolderEntryPoint(importedParts) : GameFileSets.EntryPoint(importedParts);
             var gameFile = new GameFile
             {
                 GameId = release.GameId,
@@ -484,7 +493,7 @@ namespace NzbDrone.Core.Games.Import
                 ReleaseName = request.RemoteGame?.Release?.Title ?? set.Name,
                 ReleaseGroup = parsed.ReleaseGroup,
                 OriginalFilePath = Path.Combine(sourceBase, set.RelativePath),
-                Quality = request.RemoteGame?.Quality ?? RomQualityParser.Parse(_releaseParser.Parse(set.Name), release.PlatformId),
+                Quality = request.RemoteGame?.Quality ?? RomQualityParser.Parse(_releaseParser.Parse(set.Name), release.PlatformId, importedParts),
                 IndexerFlags = request.RemoteGame?.Release?.IndexerFlags ?? 0,
                 Verification = VerificationStatus.NotChecked,
                 DateAdded = DateTime.UtcNow
@@ -741,7 +750,8 @@ namespace NzbDrone.Core.Games.Import
             {
                 var path = Path.Combine(basePath, part.RelativePath);
 
-                if (part.Size == 0)
+                // Installed games have empty files of their own.
+                if (part.Size == 0 && !platform.FolderGames)
                 {
                     problems.Add($"{Path.GetFileName(part.RelativePath)} is empty");
                 }
@@ -820,6 +830,26 @@ namespace NzbDrone.Core.Games.Import
                     game.AlternativeTitles.Any(t => clean == (t.CleanTitle ?? GameTitleNormalizer.Clean(t.Title))));
         }
 
+        private static List<GameFileSet> BuildSets(PlatformDefinition platform, string basePath, string name, IEnumerable<string> files, Func<string, long> getSize)
+        {
+            if (!platform.FolderGames)
+            {
+                return GameFileSets.Build(basePath, files, getSize);
+            }
+
+            var list = files.ToList();
+
+            return list.Any() ? new List<GameFileSet> { GameFileSets.BuildFolder(basePath, name, list, getSize) } : new List<GameFileSet>();
+        }
+
+        // The download's name: its folder, or a single file without its extension.
+        private string SourceName(string sourcePath)
+        {
+            var trimmed = sourcePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+            return _diskProvider.FileExists(trimmed) ? Path.GetFileNameWithoutExtension(trimmed) : Path.GetFileName(trimmed);
+        }
+
         private SourceFiles ReadSource(string sourcePath, PlatformDefinition platform, List<string> ignored)
         {
             if (_diskProvider.FileExists(sourcePath))
@@ -850,6 +880,13 @@ namespace NzbDrone.Core.Games.Import
             {
                 source.Archives.Add(file);
                 archiveVolumes.UnionWith(_archiveService.GetVolumes(file));
+            }
+
+            // A folder game delivered as an archive is extracted; archives beside other game files are the game's own.
+            if (platform.FolderGames && files.Any(f => !archiveVolumes.Contains(f) && !_archiveService.IsArchive(f) && GameFileSets.IsGameFile(platform, f)))
+            {
+                source.Archives.Clear();
+                archiveVolumes.Clear();
             }
 
             foreach (var file in files.Where(f => !archiveVolumes.Contains(f)))

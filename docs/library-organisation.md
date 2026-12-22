@@ -61,9 +61,11 @@ them keep going to the folder they are already in. Games added afterwards use th
 
 ## Platform folders
 
-Gamarr supports 41 platforms. Their folder names come from the platform registry
+Gamarr supports 51 platforms. Their folder names come from the platform registry
 (`src/NzbDrone.Core/Platforms/platforms.json`). The EmuDeck names were checked against EmuDeck's `roms` folder
-template and the RomM names against RomM's platform slugs on 2026-12-21.
+template and the RomM names against RomM's platform slugs on 2026-12-21; the PC and current-console rows on
+2026-12-22. EmuDeck has no folder for those platforms (its `pc` folder is for DOS games), so the EmuDeck layout uses
+the platform id, shown in italics.
 
 "Archives kept" lists the archive formats kept as they are when the archive holds a single ROM (see
 [Archives](#archives)). "Multi-disc" is how the platform handles games of several discs: `.m3u` means Gamarr writes
@@ -112,6 +114,16 @@ a playlist; "folder" means the discs are kept together in the game's folder.
 | Bandai WonderSwan Color | `wonderswancolor` | `wonderswancolor` | `wonderswan-color` | .zip, .7z | — |
 | MSX | `msx` | `msx` | `msx` | .zip, .7z | .m3u |
 | MSX2 | `msx2` | `msx2` | `msx2` | .zip, .7z | .m3u |
+| Windows PC | `win` | *`win`* | `win` | — | folder game |
+| Mac | `mac` | *`mac`* | `mac` | — | folder game |
+| Linux | `linux` | *`linux`* | `linux` | — | folder game |
+| Microsoft Xbox | `xbox` | `xbox` | `xbox` | — | — |
+| Microsoft Xbox 360 | `xbox360` | `xbox360` | `xbox360` | — | — |
+| Microsoft Xbox One | `xboxone` | *`xboxone`* | `xboxone` | — | folder game |
+| Microsoft Xbox Series X\|S | `xboxseries` | *`xboxseries`* | `series-x-s` | — | folder game |
+| Sony PlayStation 4 | `ps4` | `ps4` | `ps4` | — | — |
+| Sony PlayStation 5 | `ps5` | *`ps5`* | `ps5` | — | folder game |
+| Nintendo Switch 2 | `switch2` | *`switch2`* | `switch-2` | — | folder game |
 
 Arcade, MAME and Neo Geo list `.zip` and `.7z` as game files: a romset's zip is the game, and its contents are chip
 dumps, not separate ROMs. Gamarr keeps these archives whole on import whatever the **Archives** setting, and the
@@ -166,6 +178,35 @@ The same games with the RomM layout and the root folder at `/library`:
 
 Sub-folders inside a download are not kept: all of a set's files go into the one set folder. If two files of a set
 would end up with the same name, the import stops with an error.
+
+## PC games and folder games
+
+On PC (Windows, Mac, Linux) and on Xbox One, Xbox Series, PlayStation 5 and Switch 2, a game is not a ROM. It is a
+folder: an installer and its parts, a disc image with its extras, or an installed game. Gamarr treats the whole
+download as one copy of the game:
+
+- every file in it belongs to the game except download leftovers (`.nfo`, `.sfv`, `.md5`, `.sha1`, `.url`, `.diz`,
+  `.par2`, `.torrent`, `.nzb`, `Thumbs.db`, `.DS_Store`);
+- it goes in a folder named after the download, and its sub-folders are kept as they are;
+- a download that is only an archive is extracted; archives beside other files are the game's own and stay packed;
+- files are not hashed, because there are no DATs for these games to check them against.
+
+The game's starting point, shown on the game page, is its installer (`setup*.exe`, then `install*.exe`), else its
+disc image, else the executable nearest the top of the folder.
+
+```text
+/roms/win/
+├── The Witcher 3 GOG/
+│   ├── setup_the_witcher_3_4.04_(12345).exe
+│   ├── setup_the_witcher_3_4.04_(12345)-1.bin
+│   └── setup_the_witcher_3_4.04_(12345)-2.bin
+└── Half-Life/
+    ├── hl.exe
+    └── valve/...
+```
+
+In a [library scan](#library-scan) each folder under a PC platform folder is one game, and a loose file there (an
+ISO or an installer) is a game of its own.
 
 ## Multi-disc games and playlists
 

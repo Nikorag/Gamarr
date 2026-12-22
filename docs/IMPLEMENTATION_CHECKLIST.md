@@ -12,7 +12,7 @@ Gamarr is built from Sonarr (GPL-3.0); upstream copyright and licence notices ar
 ## Phase 1A: Core transformation
 - [x] Game domain models: Game, PlatformRelease, GameFile (multi-part), GameExternalId, regions, release flags
 - [x] Migration 219: game tables, platform mappings, metadata source tables
-- [x] Platform registry: 41 platforms with IGDB, ScreenScraper, TheGamesDB, EmuDeck and RomM identifiers,
+- [x] Platform registry: 51 platforms with IGDB, ScreenScraper, TheGamesDB, EmuDeck and RomM identifiers,
       extensions, archive formats, multi-disc conventions, BIOS files, naming conventions; user overrides
 - [x] Metadata source framework: provider definitions, priority, status back-off, rate limiting, timeouts,
       retries, caching, failover, platform-id normalisation, search query parsing ("mario kart n64", "igdb:1074")

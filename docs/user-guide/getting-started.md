@@ -67,7 +67,7 @@ next when one is unavailable. See [Metadata providers](../metadata-providers.md)
 
 ## 3. Check your quality profiles
 
-A quality profile decides which releases Gamarr accepts and when it stops upgrading. A new install has two:
+A quality profile decides which releases Gamarr accepts and when it stops upgrading. A new install has three:
 
 - **Retro Standard**: a good playable copy. Accepts Unverified, Scene, GoodTools Verified, TOSEC, No-Intro and
   Redump dumps, and upgrades until it has a No-Intro or Redump (verified) dump. ROM hacks, prototypes and betas,
@@ -76,8 +76,10 @@ A quality profile decides which releases Gamarr accepts and when it stops upgrad
 - **Complete Collector**: archival copies. Accepts only GoodTools Verified, TOSEC, No-Intro and Redump dumps, and
   upgrades until verified. Hacks and trainers are rejected; compressed disc images score lower, so uncompressed
   images that can be checked against a DAT are preferred.
+- **PC Standard**: for Windows, Mac and Linux games. Accepts a portable game, an installer, a disc image or a GOG
+  installer, and upgrades until it has a DRM-free GOG installer. Demos and trainers are rejected.
 
-Both are in **Settings > Profiles**, and you can edit them or make your own. Qualities are explained in
+All three are in **Settings > Profiles**, and you can edit them or make your own. Qualities are explained in
 [Settings](settings.md#quality) and the scores in [Custom formats](settings.md#custom-formats).
 
 ## 4. Add indexers and a download client

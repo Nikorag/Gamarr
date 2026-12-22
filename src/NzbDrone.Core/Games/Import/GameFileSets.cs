@@ -45,9 +45,26 @@ namespace NzbDrone.Core.Games.Import
         // Companions of .ccd and .mdf images.
         public static readonly HashSet<string> CompanionExtensions = new(StringComparer.OrdinalIgnoreCase) { ".sub", ".mds" };
 
+        // What downloads carry besides the game. On folder-game platforms everything else is part of the game:
+        // an installed game's text files and images are its own.
+        public static readonly HashSet<string> DownloadLeftoverExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".nfo", ".sfv", ".md5", ".sha1", ".url", ".diz", ".par2", ".torrent", ".nzb"
+        };
+
+        private static readonly HashSet<string> SystemFileNames = new(StringComparer.OrdinalIgnoreCase) { "Thumbs.db", ".DS_Store" };
+
+        // Installer file names that are the place to start, best first.
+        private static readonly string[] InstallerNames = { "setup", "install", "installer" };
+
         public static bool IsGameFile(PlatformDefinition platform, string path)
         {
             var extension = Path.GetExtension(path);
+
+            if (platform.FolderGames)
+            {
+                return !DownloadLeftoverExtensions.Contains(extension) && !SystemFileNames.Contains(Path.GetFileName(path));
+            }
 
             return extension.IsNotNullOrWhiteSpace() &&
                    (platform.FileExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase) ||
@@ -87,6 +104,53 @@ namespace NzbDrone.Core.Games.Import
             }
 
             return sets.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        // A folder game: all its files are one copy, kept in their folders. Named for the download or folder.
+        public static GameFileSet BuildFolder(string basePath, string name, IEnumerable<string> files, Func<string, long> getSize)
+        {
+            var parts = files.Select(f => new GameFilePart
+            {
+                RelativePath = basePath.GetRelativePath(f),
+                Size = getSize(f),
+                Role = DiscImageExtensions.Contains(Path.GetExtension(f)) ? GameFilePartRole.DiscImage : GameFilePartRole.Rom
+            }).OrderBy(p => p.RelativePath, StringComparer.OrdinalIgnoreCase).ToList();
+
+            var parsed = RomFileNameParser.Parse(name);
+
+            return new GameFileSet
+            {
+                Name = name,
+                RelativePath = FolderEntryPoint(parts).RelativePath,
+                Regions = parsed.Regions,
+                Revision = parsed.Revision,
+                Flags = parsed.Flags,
+                Parts = parts
+            };
+        }
+
+        // Where a folder game starts: an installer (setup.exe, then any installer-named file), a disc image, an
+        // executable near the top, or the first file.
+        public static GameFilePart FolderEntryPoint(List<GameFilePart> parts)
+        {
+            static int Depth(GameFilePart p) => p.RelativePath.Count(c => c == Path.DirectorySeparatorChar || c == Path.AltDirectorySeparatorChar);
+            static bool IsExe(GameFilePart p) => Path.GetExtension(p.RelativePath).Equals(".exe", StringComparison.OrdinalIgnoreCase);
+
+            var byDepth = parts.OrderBy(Depth).ThenBy(p => p.RelativePath, StringComparer.OrdinalIgnoreCase).ToList();
+
+            foreach (var installer in InstallerNames)
+            {
+                var match = byDepth.FirstOrDefault(p => IsExe(p) && Path.GetFileNameWithoutExtension(p.RelativePath).StartsWith(installer, StringComparison.OrdinalIgnoreCase));
+
+                if (match != null)
+                {
+                    return match;
+                }
+            }
+
+            return byDepth.FirstOrDefault(p => p.Role == GameFilePartRole.DiscImage) ??
+                   byDepth.FirstOrDefault(IsExe) ??
+                   byDepth.First();
         }
 
         public static GameFilePartRole PartRole(string extension, bool setHasCue)

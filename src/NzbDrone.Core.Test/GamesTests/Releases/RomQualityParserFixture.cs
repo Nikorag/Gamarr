@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Core.CustomFormats;
@@ -32,6 +33,12 @@ namespace NzbDrone.Core.Test.GamesTests.Releases
         [TestCase("God.of.War.II.USA.PS2.DVD9-GROUP", "ps2", 104)]
         [TestCase("Some Game (USA) (Rip)", "psx", 102)]
         [TestCase("super mario 64", "n64", 103)]
+        [TestCase("The.Witcher.3.Wild.Hunt.GOG", "win", 114)]
+        [TestCase("The Witcher 3 Wild Hunt [PC] [ISO]", "win", 113)]
+        [TestCase("Some.Game.Portable-GROUP", "win", 111)]
+        [TestCase("Some Game Installer", "win", 112)]
+        [TestCase("Some Game", "win", 103)]
+        [TestCase("Some Game [ISO]", "ps2", 103)]
         public void should_parse_rom_quality(string title, string platformId, int qualityId)
         {
             RomQualityParser.Parse(_parser.Parse(title), platformId).Quality.Id.Should().Be(qualityId);
@@ -71,6 +78,37 @@ namespace NzbDrone.Core.Test.GamesTests.Releases
             new RomRevisionSpecification { Min = 1 }.IsSatisfiedBy(input).Should().BeTrue();
             new RomRevisionSpecification { Min = 2 }.IsSatisfiedBy(input).Should().BeFalse();
             new RegionSpecification { Value = (int)Region.Japan, Negate = true }.IsSatisfiedBy(input).Should().BeFalse();
+        }
+
+        [TestCase("setup_the_witcher_3_4.04_(12345).exe|setup_the_witcher_3_4.04_(12345)-1.bin", 114)]
+        [TestCase("Setup.exe|data1.cab", 112)]
+        [TestCase("game.iso|autorun.inf", 113)]
+        [TestCase("bin/game.exe|data/pak0.pak", 111)]
+        public void should_tell_pc_quality_from_files(string files, int qualityId)
+        {
+            var parts = files.Split('|').Select(f => new GameFilePart
+            {
+                RelativePath = f,
+                Role = f.EndsWith(".iso") ? GameFilePartRole.DiscImage : GameFilePartRole.Rom
+            });
+
+            RomQualityParser.Parse(_parser.Parse("Some Game"), "win", parts).Quality.Id.Should().Be(qualityId);
+        }
+
+        [Test]
+        public void should_prefer_the_release_name_to_files_on_pc()
+        {
+            var parts = new[] { new GameFilePart { RelativePath = "setup.exe" } };
+
+            RomQualityParser.Parse(_parser.Parse("Some.Game.GOG"), "win", parts).Quality.Should().Be(Quality.Gog);
+        }
+
+        [Test]
+        public void should_not_use_files_for_rom_platforms()
+        {
+            var parts = new[] { new GameFilePart { RelativePath = "setup.exe" } };
+
+            RomQualityParser.Parse(_parser.Parse("Some Game"), "snes", parts).Quality.Should().Be(Quality.Unverified);
         }
     }
 }

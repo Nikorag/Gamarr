@@ -37,7 +37,7 @@ namespace NzbDrone.Core.Test.Profiles
             Subject.Handle(new ApplicationStartedEvent());
 
             formats.Select(f => f.Name).Should().Contain(GameProfilePresets.Hack).And.HaveCount(GameProfilePresets.DefaultCustomFormats().Count);
-            inserted.Select(p => p.Name).Should().Equal("Retro Standard", "Complete Collector");
+            inserted.Select(p => p.Name).Should().Equal("Retro Standard", "Complete Collector", "PC Standard");
 
             var retro = inserted.First();
             retro.FormatItems.Single(f => f.Format.Name == GameProfilePresets.Hack).Score.Should().Be(-10000);
@@ -45,7 +45,7 @@ namespace NzbDrone.Core.Test.Profiles
             retro.Items.Single(i => i.Quality == Quality.Unverified).Allowed.Should().BeTrue();
             retro.Items.Single(i => i.Quality == Quality.BadDump).Allowed.Should().BeFalse();
 
-            var collector = inserted.Last();
+            var collector = inserted[1];
             collector.Items.Single(i => i.Quality == Quality.Unverified).Allowed.Should().BeFalse();
             collector.Items.Single(i => i.Name == "Verified Dump").Allowed.Should().BeTrue();
             collector.Cutoff.Should().Be(collector.Items.Single(i => i.Name == "Verified Dump").Id);
@@ -86,6 +86,21 @@ namespace NzbDrone.Core.Test.Profiles
             Mocker.GetMock<IQualityProfileRepository>().Verify(v => v.Delete(1), Times.Never());
 
             Mocker.GetMock<IQualityProfileRepository>().Verify(v => v.Update(It.Is<QualityProfile>(p => IsConvertedAny(p))), Times.Once());
+        }
+
+        [Test]
+        public void init_should_add_new_qualities_and_pc_standard_to_profiles_from_before_pc_support()
+        {
+            var profile = Subject.GetDefaultProfile("Mine", Quality.NoIntro, Quality.NoIntro);
+            profile.Items.RemoveAll(i => Quality.PcQualities.Contains(i.Quality));
+
+            Mocker.GetMock<IQualityProfileRepository>().Setup(s => s.All()).Returns(new List<QualityProfile> { profile });
+
+            Subject.Handle(new ApplicationStartedEvent());
+
+            profile.Items.Where(i => Quality.PcQualities.Contains(i.Quality)).Should().HaveCount(4).And.OnlyContain(i => !i.Allowed);
+            Mocker.GetMock<IQualityProfileRepository>().Verify(v => v.Update(profile), Times.Once());
+            Mocker.GetMock<IQualityProfileRepository>().Verify(v => v.Insert(It.Is<QualityProfile>(p => p.Name == "PC Standard" && p.Items.Single(i => i.Quality == Quality.Gog).Allowed)), Times.Once());
         }
 
         private static bool IsConvertedAny(QualityProfile profile)

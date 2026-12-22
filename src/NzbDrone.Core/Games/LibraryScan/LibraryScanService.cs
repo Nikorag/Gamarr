@@ -236,7 +236,7 @@ namespace NzbDrone.Core.Games.LibraryScan
                     Regions = fileSet.Regions,
                     Revision = fileSet.Revision,
                     Flags = fileSet.Flags,
-                    Quality = RomQualityParser.Parse(_releaseParser.Parse(fileSet.Name), release.PlatformId),
+                    Quality = RomQualityParser.Parse(_releaseParser.Parse(fileSet.Name), release.PlatformId, fileSet.Parts),
                     ReleaseName = fileSet.Name,
                     OriginalFilePath = Path.Combine(candidate.PlatformFolder, fileSet.RelativePath),
                     Verification = VerificationStatus.NotChecked,
@@ -371,7 +371,9 @@ namespace NzbDrone.Core.Games.LibraryScan
                     Path = gameFolder,
                     PlatformFolder = platformFolder,
                     IsGameFolder = true,
-                    FileSets = BuildFileSets(platformFolder, files)
+                    FileSets = platform.FolderGames
+                        ? ToScanSets(new List<GameFileSet> { GameFileSets.BuildFolder(platformFolder, Path.GetFileName(gameFolder), files, _diskProvider.GetFileSize) })
+                        : BuildFileSets(platformFolder, files)
                 });
             }
 
@@ -395,7 +397,11 @@ namespace NzbDrone.Core.Games.LibraryScan
                     Path = platformFolder,
                     PlatformFolder = platformFolder,
                     IsGameFolder = false,
-                    FileSets = BuildFileSets(platformFolder, group.ToList())
+
+                    // A loose file on a folder-game platform (an ISO, an installer) is a game of its own.
+                    FileSets = platform.FolderGames
+                        ? ToScanSets(group.Select(f => GameFileSets.BuildFolder(platformFolder, Path.GetFileNameWithoutExtension(f), new[] { f }, _diskProvider.GetFileSize)).ToList())
+                        : BuildFileSets(platformFolder, group.ToList())
                 });
             }
 
@@ -413,7 +419,12 @@ namespace NzbDrone.Core.Games.LibraryScan
 
         private List<LibraryScanFileSet> BuildFileSets(string basePath, List<string> files)
         {
-            return GameFileSets.Build(basePath, files, _diskProvider.GetFileSize)
+            return ToScanSets(GameFileSets.Build(basePath, files, _diskProvider.GetFileSize));
+        }
+
+        private static List<LibraryScanFileSet> ToScanSets(List<GameFileSet> sets)
+        {
+            return sets
                 .Select(set => new LibraryScanFileSet
                 {
                     Name = set.Name,

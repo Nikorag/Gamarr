@@ -32,6 +32,12 @@ namespace NzbDrone.Core.Test.GamesTests.Releases
         [TestCase("Spider-Man.2.USA.PS2-GROUP", "Spider-Man 2", "ps2")]
         [TestCase("Half-Life", "Half-Life", null)]
         [TestCase("The.Legend.of.Zelda.Tears.of.the.Kingdom.NSW-GROUP", "The Legend of Zelda Tears of the Kingdom", "switch")]
+        [TestCase("Cyberpunk.2077.PS5-GROUP", "Cyberpunk 2077", "ps5")]
+        [TestCase("Halo.Infinite.XBOXONE-GROUP", "Halo Infinite", "xboxone")]
+        [TestCase("Halo 3 (USA) [X360]", "Halo 3", "xbox360")]
+        [TestCase("The Witcher 3 Wild Hunt [PC]", "The Witcher 3 Wild Hunt", "win")]
+        [TestCase("Bloodborne.PS4-GROUP", "Bloodborne", "ps4")]
+        [TestCase("Donkey.Kong.Bananza.NS2-GROUP", "Donkey Kong Bananza", "switch2")]
         public void should_parse_title_and_platform(string releaseTitle, string title, string platformId)
         {
             var result = Subject.Parse(releaseTitle);
