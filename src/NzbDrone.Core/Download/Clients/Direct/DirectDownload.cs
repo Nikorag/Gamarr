@@ -292,7 +292,11 @@ namespace NzbDrone.Core.Download.Clients.Direct
                 throw new InvalidOperationException($"Download is incomplete (expected {expectedSize.Value} bytes, got {actualSize}).");
             }
 
-            extension ??= await DetectExtension(part, token).ConfigureAwait(false);
+            var detectedExtension = await DetectExtension(part, token).ConfigureAwait(false);
+            if (extension == null || (extension.Equals(".bin", StringComparison.OrdinalIgnoreCase) && detectedExtension != null))
+            {
+                extension = detectedExtension;
+            }
 
             var fileName = AddExtension(state.FileName, extension);
             destination = Path.Combine(folder, fileName);
