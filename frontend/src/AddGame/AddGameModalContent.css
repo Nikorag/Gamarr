@@ -90,6 +90,7 @@
 .searchInputContainer {
   composes: container from '~Components/Form/CheckInput.css';
 
+  flex: 0 0 auto;
   margin-bottom: 0;
 }
 
@@ -97,6 +98,13 @@
   .modalFooter {
     display: block;
     text-align: center;
+  }
+
+  /* Stacked above the buttons: centre it and keep it clear of them. */
+  .searchLabelContainer {
+    justify-content: center;
+    margin-right: 0;
+    margin-bottom: 15px;
   }
 }
 
