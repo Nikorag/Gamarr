@@ -125,7 +125,9 @@ id.
 
 ### DirectDownload
 
-Downloads releases from the Direct source targets, including RomsFun pages. See [Direct pairs](#direct-pairs).
+Downloads releases from the Direct source targets, including RomsFun pages. RomsFun may require its browser clearance
+cookie; the paired Direct client has optional **RomsFun Browser Cookie** and **RomsFun Browser User-Agent** settings
+for that case. Use the User-Agent from the same browser as the cookie. See [Direct pairs](#direct-pairs).
 
 ## Direct pairs
 

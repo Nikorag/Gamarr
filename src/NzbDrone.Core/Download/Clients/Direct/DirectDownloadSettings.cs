@@ -24,6 +24,12 @@ namespace NzbDrone.Core.Download.Clients.Direct
         [FieldDefinition(1, Type = FieldType.Number, Label = "DownloadClientDirectMaxParallelDownloads", HelpText = "DownloadClientDirectMaxParallelDownloadsHelpText", Advanced = true)]
         public int MaxParallelDownloads { get; set; } = 2;
 
+        [FieldDefinition(2, Type = FieldType.Password, Label = "DownloadClientDirectRomsFunCookie", HelpText = "DownloadClientDirectRomsFunCookieHelpText", Privacy = PrivacyLevel.Password, Advanced = true)]
+        public string RomsFunCookie { get; set; } = string.Empty;
+
+        [FieldDefinition(3, Type = FieldType.Textbox, Label = "DownloadClientDirectRomsFunUserAgent", HelpText = "DownloadClientDirectRomsFunUserAgentHelpText", Advanced = true)]
+        public string RomsFunUserAgent { get; set; } = "Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2.1 Mobile/15E148 Safari/604.1";
+
         public string GameCategory => DirectDownload.Category;
         public override NzbDroneValidationResult Validate() => new(Validator.Validate(this));
     }

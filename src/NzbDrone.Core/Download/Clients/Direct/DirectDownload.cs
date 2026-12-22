@@ -32,6 +32,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
             "uptobox.dlarchive.my.id",
             "romsgames.net",
             "romsfun.com",
+            "romsfast.com",
             "archive.org",
             "nopaystation.com",
             "dlpsgame.com"
@@ -406,27 +407,156 @@ namespace NzbDrone.Core.Download.Clients.Direct
             }
             else if (IsHostOrSubdomain(uri, "romsfun.com"))
             {
-                var page = uri;
-                using var client = CreateHttpClient();
-                var html = await GetString(client, page, token).ConfigureAwait(false);
-                var links = Regex.Matches(html, "(?:href|data-href|data-url)\\s*=\\s*[\\\"']([^\\\"']+)[\\\"']", RegexOptions.IgnoreCase)
-                    .Select(m => WebUtility.HtmlDecode(m.Groups[1].Value))
-                    .Select(link => Uri.TryCreate(page, link, out var candidate) ? candidate : null)
-                    .Where(candidate => candidate != null && candidate != page && IsHostOrSubdomain(candidate, "romsfun.com"))
-                    .ToList();
-                var download = links.FirstOrDefault(candidate => GetExtension(null, candidate) != null) ??
-                               links.FirstOrDefault(candidate => candidate.AbsolutePath.Contains("download", StringComparison.OrdinalIgnoreCase));
-                if (download == null)
-                {
-                    throw new InvalidOperationException("RomsFun download link was not found on the page.");
-                }
-
-                uri = download;
-                referer = page;
+                return await ResolveRomsFun(uri, token).ConfigureAwait(false);
             }
 
             return (uri, referer);
         }
+
+        private async Task<(Uri Url, Uri Referer)> ResolveRomsFun(Uri page, CancellationToken token)
+        {
+            using var client = CreateHttpClient();
+            var html = await GetRomsFunString(client, page, null, token).ConfigureAwait(false);
+            var filePages = Regex.Matches(html, "href=[\\\"']([^\\\"']+/download/[^\\\"']+/\\d+)[\\\"']", RegexOptions.IgnoreCase)
+                .Select(m => WebUtility.HtmlDecode(m.Groups[1].Value))
+                .Select(link => Uri.TryCreate(page, link, out var candidate) ? candidate : null)
+                .Where(candidate => candidate != null && IsHostOrSubdomain(candidate, "romsfun.com"))
+                .Distinct()
+                .ToList();
+
+            var failure = "No RomsFun download mirrors were listed.";
+            foreach (var filePage in filePages)
+            {
+                try
+                {
+                    var fileHtml = await GetRomsFunString(client, filePage, page, token).ConfigureAwait(false);
+                    var ajaxMatch = Regex.Match(fileHtml, "data-ajax-url=[\\\"']([^\\\"']+)", RegexOptions.IgnoreCase);
+                    if (!ajaxMatch.Success)
+                    {
+                        failure = "RomsFun download page did not include its download endpoint.";
+                        continue;
+                    }
+
+                    var ajaxUrl = new Uri(filePage, WebUtility.HtmlDecode(ajaxMatch.Groups[1].Value));
+                    EnsureAllowed(ajaxUrl);
+                    var countdownMatch = Regex.Match(fileHtml, "data-countdown=[\\\"'](\\d+)", RegexOptions.IgnoreCase);
+                    var countdown = countdownMatch.Success && int.TryParse(countdownMatch.Groups[1].Value, out var seconds) ? seconds : 7;
+                    var ticketBody = await PostRomsFun(client, ajaxUrl, filePage, new[]
+                    {
+                        new KeyValuePair<string, string>("action", "k_get_download")
+                    }, token).ConfigureAwait(false);
+                    using var ticketDoc = JsonDocument.Parse(ticketBody);
+                    var ticketData = ticketDoc.RootElement.TryGetProperty("data", out var data) ? data : default;
+                    if (!ticketDoc.RootElement.TryGetProperty("success", out var success) || !success.GetBoolean())
+                    {
+                        failure = GetJsonString(ticketData, "message");
+                        continue;
+                    }
+
+                    var ticket = GetJsonString(ticketData, "ticket");
+                    if (string.IsNullOrWhiteSpace(ticket))
+                    {
+                        failure = "RomsFun did not issue a download ticket.";
+                        continue;
+                    }
+
+                    if (ticketData.TryGetProperty("wait", out var wait) && wait.TryGetInt32(out var waitSeconds))
+                    {
+                        countdown = waitSeconds;
+                    }
+
+                    if (countdown > 0)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(countdown), token).ConfigureAwait(false);
+                    }
+
+                    var linkBody = await PostRomsFun(client, ajaxUrl, filePage, new[]
+                    {
+                        new KeyValuePair<string, string>("action", "k_get_download"),
+                        new KeyValuePair<string, string>("ticket", ticket)
+                    }, token).ConfigureAwait(false);
+                    using var linkDoc = JsonDocument.Parse(linkBody);
+                    if (!linkDoc.RootElement.TryGetProperty("success", out success) || !success.GetBoolean())
+                    {
+                        failure = GetJsonString(linkDoc.RootElement.TryGetProperty("data", out data) ? data : default, "message");
+                        continue;
+                    }
+
+                    var linkData = linkDoc.RootElement.TryGetProperty("data", out data) ? data : default;
+                    var downloadUrl = GetJsonString(linkData, "download_url");
+                    if (!Uri.TryCreate(downloadUrl, UriKind.Absolute, out var download))
+                    {
+                        var fragment = GetJsonString(linkData, "html");
+                        var href = Regex.Match(fragment, "href=[\\\"']([^\\\"']+)[\\\"']", RegexOptions.IgnoreCase);
+                        download = href.Success && Uri.TryCreate(filePage, WebUtility.HtmlDecode(href.Groups[1].Value), out var parsed) ? parsed : null;
+                    }
+
+                    if (download == null)
+                    {
+                        failure = "RomsFun did not return a file URL.";
+                        continue;
+                    }
+
+                    if (!download.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidOperationException("RomsFun returned a non-HTTPS file URL.");
+                    }
+
+                    EnsureAllowed(download);
+                    return (download, filePage);
+                }
+                catch (HttpRequestException ex)
+                {
+                    failure = ex.Message;
+                }
+                catch (JsonException ex)
+                {
+                    failure = ex.Message;
+                }
+            }
+
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(failure) ? "RomsFun download was unavailable." : $"RomsFun download was unavailable: {failure}");
+        }
+
+        private async Task<string> GetRomsFunString(System.Net.Http.HttpClient client, Uri uri, Uri referer, CancellationToken token)
+        {
+            using var request = CreateRomsFunRequest(HttpMethod.Get, uri, referer);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, token).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+        }
+
+        private async Task<string> PostRomsFun(System.Net.Http.HttpClient client, Uri uri, Uri referer, IEnumerable<KeyValuePair<string, string>> fields, CancellationToken token)
+        {
+            using var request = CreateRomsFunRequest(HttpMethod.Post, uri, referer);
+            request.Content = new FormUrlEncodedContent(fields);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, token).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+        }
+
+        private HttpRequestMessage CreateRomsFunRequest(HttpMethod method, Uri uri, Uri referer)
+        {
+            var request = new HttpRequestMessage(method, uri);
+            var userAgent = Settings.RomsFunUserAgent.IsNotNullOrWhiteSpace()
+                ? Settings.RomsFunUserAgent
+                : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+            request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
+            if (Settings.RomsFunCookie.IsNotNullOrWhiteSpace())
+            {
+                request.Headers.TryAddWithoutValidation("Cookie", Settings.RomsFunCookie);
+            }
+
+            if (referer != null)
+            {
+                request.Headers.Referrer = referer;
+            }
+
+            return request;
+        }
+
+        private static string GetJsonString(JsonElement item, string name) =>
+            item.ValueKind == JsonValueKind.Object && item.TryGetProperty(name, out var value) ? value.ToString() : string.Empty;
 
         private async Task<string> GetString(System.Net.Http.HttpClient client, Uri uri, CancellationToken token)
         {

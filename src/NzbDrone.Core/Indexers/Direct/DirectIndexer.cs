@@ -253,7 +253,9 @@ namespace NzbDrone.Core.Indexers.Direct
             else if (kind == "romsfun")
             {
                 var url = $"https://romsfun.com/wp-json/wp/v2/rom?search={encoded}&per_page=10";
-                using var response = await HttpClient.GetAsync(url).ConfigureAwait(false);
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+                using var response = await HttpClient.SendAsync(request).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
                 using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
                 foreach (var item in doc.RootElement.EnumerateArray())
