@@ -205,7 +205,8 @@ Two GitHub Actions workflows run on pushes to `main` and `gamarr/**` and on pull
 - **Nightlies**: the Nightly workflow runs at 05:00 UTC. When `main` has changed since the last nightly it tags it
   `nightly-YYYYMMDD` and runs the same release as a pre-release (version: the latest release's `X.Y.Z` plus the
   run number, `10.0.0.N` before the first release), published as the `nightly` and `nightly-YYYYMMDD` images. The
-  newest seven nightlies are kept. Run it by hand from the Actions tab (**Nightly > Run workflow**).
+  newest seven nightlies are kept. Run it by hand from the Actions tab (**Nightly > Run workflow**); a run on a day
+  that already has a nightly, once `main` has moved on, is tagged `nightly-YYYYMMDD.2`, `.3` and so on.
 
 Pushes to `main` also publish the `main` image; other branches and pull requests build without publishing. The
 Dockerfile and its design are described in [ADR 0009](adr/0009-deployment.md); deployment examples are in `deploy/`.
