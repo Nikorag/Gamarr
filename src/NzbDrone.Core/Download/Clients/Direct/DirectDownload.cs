@@ -36,8 +36,8 @@ namespace NzbDrone.Core.Download.Clients.Direct
             "dlpsgame.com"
         };
         private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-        private readonly ConcurrentDictionary<string, ActiveTransfer> _running = new(StringComparer.OrdinalIgnoreCase);
-        private readonly ConcurrentDictionary<string, SemaphoreSlim> _limits = new(StringComparer.OrdinalIgnoreCase);
+        private static readonly ConcurrentDictionary<string, ActiveTransfer> _running = new(StringComparer.OrdinalIgnoreCase);
+        private static readonly ConcurrentDictionary<string, SemaphoreSlim> _limits = new(StringComparer.OrdinalIgnoreCase);
 
         internal HttpMessageHandler TestMessageHandler { get; set; }
 
@@ -83,12 +83,15 @@ namespace NzbDrone.Core.Download.Clients.Direct
                 Id = id,
                 Title = release.Title,
                 Url = release.DownloadUrl,
-                FileName = SafeFileName(release.Title),
+                FileName = SafeFileName((urlExtension != null || contentDispositionExtension != null) 
+                    ? release.Title + (urlExtension != null ? urlExtension : contentDispositionExtension) : release.Title),
                 Status = DownloadItemStatus.Queued,
                 TotalSize = Math.Max(0, release.Size)
             };
             await SaveState(folder, state).ConfigureAwait(false);
-            StartTransfer(folder, state);
+            
+            // Use static _running for proper concurrent transfer tracking across instances
+            StartTransferStatic(id, folder, state);
             return id;
         }
 
@@ -121,11 +124,32 @@ namespace NzbDrone.Core.Download.Clients.Direct
                 if ((state.Status == DownloadItemStatus.Queued || state.Status == DownloadItemStatus.Downloading) && !_running.ContainsKey(state.Id))
                 {
                     state.Status = DownloadItemStatus.Queued;
-                    StartTransfer(folder, state);
+                    StartTransferStatic(state.Id, folder, state);
                 }
 
                 var part = Path.Combine(folder, state.FileName + ".part");
                 var completed = Path.Combine(folder, state.FileName);
+                // Verify downloaded byte count before marking complete
+                    if (state.Status == DownloadItemStatus.Completed)
+                    {
+                        if (!File.Exists(part))
+                        {
+                            state.Status = DownloadItemStatus.Failed;
+                            state.Message = "Download file was not found.";
+                        }
+                        else
+                        {
+                            var actualSize = new FileInfo(part).Length;
+                            var expectedSize = Math.Max(0, state.TotalSize - (actualSize > state.TotalSize ? 0 : 0));
+                            
+                            if (actualSize < state.TotalSize)
+                            {
+                                state.Status = DownloadItemStatus.Failed;
+                                state.Message = $"Downloaded file is corrupted (expected {state.TotalSize} bytes, got {actualSize})";
+                            }
+                        }
+                    }
+                
                 var remaining = state.Status == DownloadItemStatus.Completed ? 0 : Math.Max(0, state.TotalSize - (File.Exists(part) ? new FileInfo(part).Length : 0));
                 yield return new DownloadClientItem
                 {
@@ -160,9 +184,10 @@ namespace NzbDrone.Core.Download.Clients.Direct
                 return;
             }
 
+            // Use static semaphore for proper concurrent transfer counting across instances
             transfer.Task = Task.Run(async () =>
             {
-                var semaphore = _limits.GetOrAdd("transfers", _ => new SemaphoreSlim(Math.Max(1, Settings.MaxParallelDownloads)));
+                var semaphore = _limits[state.Id];
                 var acquired = false;
                 try
                 {
@@ -171,8 +196,25 @@ namespace NzbDrone.Core.Download.Clients.Direct
                     state.Status = DownloadItemStatus.Downloading;
                     await SaveState(folder, state).ConfigureAwait(false);
                     await Transfer(folder, state, cancellation.Token).ConfigureAwait(false);
-                    state.Status = DownloadItemStatus.Completed;
-                    state.Message = null;
+                    // Verify completion before marking as completed
+                    var partFile = state.FileName + ".part";
+                    if (!File.Exists(partFile))
+                    {
+                        state.Status = DownloadItemStatus.Failed;
+                        state.Message = "Download completed but file is missing.";
+                    }
+                    else
+                    {
+                        var actualSize = new FileInfo(partFile).Length;
+                        var expectedSize = Math.Max(0, state.TotalSize - (actualSize > state.TotalSize ? 0 : 0));
+                        
+                        if (actualSize < state.TotalSize)
+                        {
+                            state.Status = DownloadItemStatus.Failed;
+                            state.Message = $"Downloaded file is corrupted/truncated (expected {state.TotalSize} bytes, got {actualSize})";
+                        }
+                    }
+                    
                     await SaveState(folder, state).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
