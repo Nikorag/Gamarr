@@ -156,7 +156,7 @@ A quality profile lists the qualities a platform release may have, in order, and
   score, and how much better a new release must score to count as an upgrade.
 - **Qualities**: tick the allowed qualities and drag them into order; you can group qualities so they count as equal.
 
-New installs start with **Retro Standard** and **Complete Collector** (see
+New installs start with **Retro Standard**, **Complete Collector** and **PC Standard** (see
 [Getting started](getting-started.md#3-check-your-quality-profiles)). A profile used by any platform release can't
 be deleted.
 
@@ -194,9 +194,21 @@ according to the naming scheme that vouches for it.
 | **TOSEC** | TOSEC names |
 | **No-Intro** | No-Intro names, and DAT-style names (`Title (Region)`) on cartridge and digital platforms |
 | **Redump** | Redump names, and DAT-style names on disc platforms |
+| **Portable** | PC: a game that runs from its folder without installing (`Portable` in the name) |
+| **Installer** | PC: an installer (`setup.exe`, `Installer` in the name) |
+| **Disc Image** | PC: a disc image (`ISO` in the name, or an `.iso` file) |
+| **GOG Installer** | PC: a DRM-free GOG offline installer (`GOG` in the name, or GOG's `setup_<game>_<version>_(<build>).exe`) |
 
 No-Intro and Redump are grouped as **Verified Dump** and rank equally. A revision (`Rev 1`) is a newer revision of
 the same quality (see **Propers and Repacks** under [Media Management](#file-management)).
+
+The four PC qualities apply to Windows, Mac and Linux games only; on other platforms a release keeps its ROM
+quality. When a PC release's name says nothing, Gamarr looks at the files once they are imported: a GOG installer, an
+installer, a disc image, or otherwise a portable game.
+
+Installs from before PC support get the PC qualities added to every profile, not allowed, and a **PC Standard**
+profile: any PC quality allowed, upgrading until a GOG installer, with demos and trainers rejected. Use it for your
+PC games' platform releases. If you delete it, it stays deleted.
 
 The quality comes from the release's name, before anything is downloaded. Whether the file really matches a DAT is
 shown separately, in the [DAT check](#dat-files).

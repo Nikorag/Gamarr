@@ -63,7 +63,22 @@ namespace NzbDrone.Core.Profiles.Qualities
             }
         };
 
-        public static IEnumerable<GameProfilePreset> All => new[] { RetroStandard, CompleteCollector };
+        // PC Standard: a computer game in any installable form, upgraded until it is a DRM-free GOG installer;
+        // no demos or trainers. Scene releases are not allowed.
+        public static GameProfilePreset PcStandard => new()
+        {
+            Name = "PC Standard",
+            Cutoff = Quality.Gog,
+            Allowed = new[] { Quality.Unverified, Quality.Portable, Quality.Installer, Quality.DiscImage, Quality.Gog },
+            MinFormatScore = 0,
+            FormatScores = new Dictionary<string, int>
+            {
+                { DemoOrSample, Reject },
+                { Trainer, Reject }
+            }
+        };
+
+        public static IEnumerable<GameProfilePreset> All => new[] { RetroStandard, CompleteCollector, PcStandard };
 
         public static List<CustomFormat> DefaultCustomFormats()
         {

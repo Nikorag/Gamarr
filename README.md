@@ -18,7 +18,7 @@ that you have the right to.
 
 ## Features
 
-- **Platforms**: a registry of 41 platforms with their IGDB, ScreenScraper, TheGamesDB, EmuDeck and RomM
+- **Platforms**: a registry of 51 platforms with their IGDB, ScreenScraper, TheGamesDB, EmuDeck and RomM
   identifiers, file extensions, archive formats, multi-disc conventions and BIOS files. Folder names can be
   overridden per install.
 - **Metadata**: IGDB, ScreenScraper and TheGamesDB, used in the priority order you set, with failover, rate

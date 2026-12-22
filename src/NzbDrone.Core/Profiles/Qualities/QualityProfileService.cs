@@ -87,11 +87,56 @@ namespace NzbDrone.Core.Profiles.Qualities
         {
             var profiles = All();
 
-            if (profiles.Any() && profiles.Any(AllowsRomQuality))
+            if (!profiles.Any() || !profiles.Any(AllowsRomQuality))
             {
+                SetUpGameProfiles();
+                AddMissingQualities();
                 return;
             }
 
+            // Profiles saved before PC support don't list PC qualities at all. That happens once: after this
+            // they do, so a PC Standard profile the user deletes stays deleted.
+            var pcIds = Quality.PcQualities.Select(q => q.Id).ToHashSet();
+            var beforePc = !profiles.Any(p => p.Items.SelectMany(i => i.GetQualities()).Any(q => pcIds.Contains(q.Id)));
+
+            AddMissingQualities();
+
+            if (beforePc && profiles.All(p => p.Name != GameProfilePresets.PcStandard.Name))
+            {
+                _logger.Info("Adding the {0} quality profile for PC games", GameProfilePresets.PcStandard.Name);
+                Add(BuildPreset(GameProfilePresets.PcStandard));
+            }
+        }
+
+        // Qualities added since a profile was saved are added to it, not allowed, so the profile can rank them.
+        private void AddMissingQualities()
+        {
+            foreach (var profile in All())
+            {
+                var present = profile.Items.SelectMany(i => i.GetQualities()).Select(q => q.Id).ToHashSet();
+                var missing = Quality.DefaultQualityDefinitions.OrderBy(d => d.Weight).Where(d => !present.Contains(d.Quality.Id)).ToList();
+
+                if (missing.Empty())
+                {
+                    continue;
+                }
+
+                profile.Items.AddRange(missing.Select(d => new QualityProfileQualityItem
+                {
+                    Quality = d.Quality,
+                    Allowed = false,
+                    MinSize = d.MinSize,
+                    MaxSize = d.MaxSize,
+                    PreferredSize = d.PreferredSize
+                }));
+
+                _logger.Info("Added {0} to quality profile {1}", string.Join(", ", missing.Select(d => d.Quality.Name)), profile.Name);
+                Update(profile);
+            }
+        }
+
+        private void SetUpGameProfiles()
+        {
             _logger.Info("Setting up the Gamarr quality profiles and custom formats");
 
             var existingFormats = _formatService.All().Select(f => f.Name).ToHashSet();

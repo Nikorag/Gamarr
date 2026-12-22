@@ -50,6 +50,32 @@ namespace NzbDrone.Core.Test.GamesTests.Import
         }
 
         [Test]
+        public void folder_games_should_take_every_file_but_download_leftovers()
+        {
+            var pc = new PlatformDefinition { Id = "win", FolderGames = true };
+
+            GameFileSets.IsGameFile(pc, "/dl/Game/data/pak0.pak").Should().BeTrue();
+            GameFileSets.IsGameFile(pc, "/dl/Game/readme.txt").Should().BeTrue();
+            GameFileSets.IsGameFile(pc, "/dl/Game/release.nfo").Should().BeFalse();
+            GameFileSets.IsGameFile(pc, "/dl/Game/Thumbs.db").Should().BeFalse();
+        }
+
+        [TestCase("Game/bin/game.exe|Game/setup_game_1.0_(1).exe|Game/setup_game_1.0_(1)-1.bin", "setup_game_1.0_(1).exe")]
+        [TestCase("Game/data/game.iso|Game/tools/patch.exe", "game.iso")]
+        [TestCase("Game/data/readme.txt|Game/bin/x64/game.exe|Game/launcher.exe", "launcher.exe")]
+        [TestCase("Game/a.txt|Game/b.dat", "a.txt")]
+        public void folder_set_should_start_at_the_installer_then_a_disc_then_an_executable(string files, string expected)
+        {
+            var paths = files.Split('|').Select(f => Path.Combine("/dl", f.Replace('/', Path.DirectorySeparatorChar))).ToList();
+
+            var set = GameFileSets.BuildFolder("/dl", "Game", paths, _ => 1);
+
+            set.Name.Should().Be("Game");
+            set.Parts.Should().HaveCount(paths.Count);
+            Path.GetFileName(set.RelativePath).Should().Be(expected);
+        }
+
+        [Test]
         public void should_group_discs_tracks_and_sheets_into_one_set()
         {
             var files = Files("Game (USA) (Disc 2).cue",

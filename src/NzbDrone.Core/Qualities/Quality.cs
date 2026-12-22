@@ -134,7 +134,15 @@ namespace NzbDrone.Core.Qualities
         public static Quality NoIntro => new Quality(107, "No-Intro", QualitySource.Unknown, 0);
         public static Quality Redump => new Quality(108, "Redump", QualitySource.Unknown, 0);
 
+        // PC qualities: what form a computer game's copy takes. A DRM-free GOG installer is the best: it installs
+        // offline, needs no client and can be checked against GOG's own download.
+        public static Quality Portable => new Quality(111, "Portable", QualitySource.Unknown, 0);
+        public static Quality Installer => new Quality(112, "Installer", QualitySource.Unknown, 0);
+        public static Quality DiscImage => new Quality(113, "Disc Image", QualitySource.Unknown, 0);
+        public static Quality Gog => new Quality(114, "GOG Installer", QualitySource.Unknown, 0);
+
         public static IReadOnlyList<Quality> RomQualities => new[] { BadDump, Incomplete, Unverified, Scene, GoodTools, Tosec, NoIntro, Redump };
+        public static IReadOnlyList<Quality> PcQualities => new[] { Portable, Installer, DiscImage, Gog };
 
         static Quality()
         {
@@ -169,7 +177,11 @@ namespace NzbDrone.Core.Qualities
                 GoodTools,
                 Tosec,
                 NoIntro,
-                Redump
+                Redump,
+                Portable,
+                Installer,
+                DiscImage,
+                Gog
             };
 
             AllLookup = All.ToDictionary(q => q.Id, q => q);
@@ -207,7 +219,12 @@ namespace NzbDrone.Core.Qualities
                 new QualityDefinition(Quality.GoodTools)  { Weight = 23, MinSize = 0, MaxSize = null, PreferredSize = null },
                 new QualityDefinition(Quality.Tosec)      { Weight = 24, MinSize = 0, MaxSize = null, PreferredSize = null },
                 new QualityDefinition(Quality.NoIntro)    { Weight = 25, MinSize = 0, MaxSize = null, PreferredSize = null, GroupName = "Verified Dump" },
-                new QualityDefinition(Quality.Redump)     { Weight = 25, MinSize = 0, MaxSize = null, PreferredSize = null, GroupName = "Verified Dump" }
+                new QualityDefinition(Quality.Redump)     { Weight = 25, MinSize = 0, MaxSize = null, PreferredSize = null, GroupName = "Verified Dump" },
+
+                new QualityDefinition(Quality.Portable)   { Weight = 26, MinSize = 0, MaxSize = null, PreferredSize = null },
+                new QualityDefinition(Quality.Installer)  { Weight = 27, MinSize = 0, MaxSize = null, PreferredSize = null },
+                new QualityDefinition(Quality.DiscImage)  { Weight = 28, MinSize = 0, MaxSize = null, PreferredSize = null },
+                new QualityDefinition(Quality.Gog)        { Weight = 29, MinSize = 0, MaxSize = null, PreferredSize = null }
             };
         }
 

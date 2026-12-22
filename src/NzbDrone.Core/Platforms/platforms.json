@@ -520,6 +520,39 @@
     ]
   },
   {
+    "id": "switch2",
+    "name": "Nintendo Switch 2",
+    "shortName": "Switch 2",
+    "manufacturer": "Nintendo",
+    "category": "console",
+    "releaseYear": 2025,
+    "alternativeNames": [
+      "Switch 2",
+      "NS2"
+    ],
+    "providerIds": {
+      "igdb": [
+        "508"
+      ],
+      "thegamesdb": [
+        "5021"
+      ],
+      "screenscraper": [
+        "296"
+      ]
+    },
+    "emuDeckFolder": null,
+    "romMSlug": "switch-2",
+    "folderGames": true,
+    "fileExtensions": [],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "scene"
+    ]
+  },
+  {
     "id": "psx",
     "name": "Sony PlayStation",
     "shortName": "PS1",
@@ -679,6 +712,74 @@
     ],
     "namingConventions": [
       "redump"
+    ]
+  },
+  {
+    "id": "ps4",
+    "name": "Sony PlayStation 4",
+    "shortName": "PS4",
+    "manufacturer": "Sony",
+    "category": "console",
+    "releaseYear": 2013,
+    "alternativeNames": [
+      "PlayStation 4",
+      "Playstation4"
+    ],
+    "providerIds": {
+      "igdb": [
+        "48"
+      ],
+      "thegamesdb": [
+        "4919"
+      ],
+      "screenscraper": [
+        "60"
+      ]
+    },
+    "emuDeckFolder": "ps4",
+    "romMSlug": "ps4",
+    "newznabCategories": [1180],
+    "fileExtensions": [
+      ".pkg"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "scene"
+    ]
+  },
+  {
+    "id": "ps5",
+    "name": "Sony PlayStation 5",
+    "shortName": "PS5",
+    "manufacturer": "Sony",
+    "category": "console",
+    "releaseYear": 2020,
+    "alternativeNames": [
+      "PlayStation 5",
+      "Playstation5"
+    ],
+    "providerIds": {
+      "igdb": [
+        "167"
+      ],
+      "thegamesdb": [
+        "4980"
+      ],
+      "screenscraper": [
+        "284"
+      ]
+    },
+    "emuDeckFolder": null,
+    "romMSlug": "ps5",
+    "folderGames": true,
+    "fileExtensions": [],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "scene"
     ]
   },
   {
@@ -1547,6 +1648,45 @@
     ]
   },
   {
+    "id": "win",
+    "name": "Windows PC",
+    "shortName": "PC",
+    "manufacturer": "Microsoft",
+    "category": "computer",
+    "releaseYear": 1985,
+    "alternativeNames": [
+      "PC",
+      "Windows",
+      "Microsoft Windows",
+      "PC Windows"
+    ],
+    "providerIds": {
+      "igdb": [
+        "6"
+      ],
+      "thegamesdb": [
+        "1"
+      ],
+      "screenscraper": [
+        "138"
+      ]
+    },
+    "emuDeckFolder": null,
+    "romMSlug": "win",
+    "newznabCategories": [4050],
+    "folderGames": true,
+    "fileExtensions": [
+      ".exe",
+      ".iso"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "scene"
+    ]
+  },
+  {
     "id": "dos",
     "name": "MS-DOS",
     "shortName": "DOS",
@@ -1849,6 +1989,217 @@
     "namingConventions": [
       "tosec",
       "noIntro"
+    ]
+  },
+  {
+    "id": "mac",
+    "name": "Mac",
+    "shortName": "Mac",
+    "manufacturer": "Apple",
+    "category": "computer",
+    "releaseYear": 1984,
+    "alternativeNames": [
+      "macOS",
+      "Mac OS",
+      "OS X",
+      "Macintosh"
+    ],
+    "providerIds": {
+      "igdb": [
+        "14"
+      ],
+      "thegamesdb": [
+        "37"
+      ],
+      "screenscraper": [
+        "146"
+      ]
+    },
+    "emuDeckFolder": null,
+    "romMSlug": "mac",
+    "folderGames": true,
+    "fileExtensions": [
+      ".dmg",
+      ".pkg",
+      ".app"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "scene"
+    ]
+  },
+  {
+    "id": "linux",
+    "name": "Linux",
+    "shortName": "Linux",
+    "manufacturer": "Linux",
+    "category": "computer",
+    "releaseYear": 1991,
+    "alternativeNames": [
+      "GNU/Linux",
+      "SteamOS"
+    ],
+    "providerIds": {
+      "igdb": [
+        "3"
+      ],
+      "screenscraper": [
+        "145"
+      ]
+    },
+    "emuDeckFolder": null,
+    "romMSlug": "linux",
+    "folderGames": true,
+    "fileExtensions": [
+      ".sh",
+      ".appimage"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "scene"
+    ]
+  },
+  {
+    "id": "xbox",
+    "name": "Microsoft Xbox",
+    "shortName": "Xbox",
+    "manufacturer": "Microsoft",
+    "category": "console",
+    "releaseYear": 2001,
+    "alternativeNames": [
+      "Xbox",
+      "XBOX"
+    ],
+    "providerIds": {
+      "igdb": [
+        "11"
+      ],
+      "thegamesdb": [
+        "14"
+      ],
+      "screenscraper": [
+        "32"
+      ]
+    },
+    "emuDeckFolder": "xbox",
+    "romMSlug": "xbox",
+    "newznabCategories": [1040],
+    "fileExtensions": [
+      ".iso"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "scene"
+    ]
+  },
+  {
+    "id": "xbox360",
+    "name": "Microsoft Xbox 360",
+    "shortName": "Xbox 360",
+    "manufacturer": "Microsoft",
+    "category": "console",
+    "releaseYear": 2005,
+    "alternativeNames": [
+      "Xbox 360",
+      "X360"
+    ],
+    "providerIds": {
+      "igdb": [
+        "12"
+      ],
+      "thegamesdb": [
+        "15"
+      ],
+      "screenscraper": [
+        "33"
+      ]
+    },
+    "emuDeckFolder": "xbox360",
+    "romMSlug": "xbox360",
+    "newznabCategories": [1050],
+    "fileExtensions": [
+      ".iso",
+      ".xex",
+      ".zar"
+    ],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "scene"
+    ]
+  },
+  {
+    "id": "xboxone",
+    "name": "Microsoft Xbox One",
+    "shortName": "Xbox One",
+    "manufacturer": "Microsoft",
+    "category": "console",
+    "releaseYear": 2013,
+    "alternativeNames": [
+      "Xbox One",
+      "XONE",
+      "XB1"
+    ],
+    "providerIds": {
+      "igdb": [
+        "49"
+      ],
+      "thegamesdb": [
+        "4920"
+      ],
+      "screenscraper": [
+        "34"
+      ]
+    },
+    "emuDeckFolder": null,
+    "romMSlug": "xboxone",
+    "newznabCategories": [1140],
+    "folderGames": true,
+    "fileExtensions": [],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "scene"
+    ]
+  },
+  {
+    "id": "xboxseries",
+    "name": "Microsoft Xbox Series X|S",
+    "shortName": "Xbox Series",
+    "manufacturer": "Microsoft",
+    "category": "console",
+    "releaseYear": 2020,
+    "alternativeNames": [
+      "Xbox Series X",
+      "Xbox Series S",
+      "Xbox Series X/S",
+      "XSX"
+    ],
+    "providerIds": {
+      "igdb": [
+        "169"
+      ],
+      "thegamesdb": [
+        "4981"
+      ]
+    },
+    "emuDeckFolder": null,
+    "romMSlug": "series-x-s",
+    "folderGames": true,
+    "fileExtensions": [],
+    "archiveExtensions": [],
+    "multiDisc": "none",
+    "bios": [],
+    "namingConventions": [
+      "scene"
     ]
   }
 ]

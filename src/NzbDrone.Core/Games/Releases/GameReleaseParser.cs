@@ -78,10 +78,14 @@ namespace NzbDrone.Core.Games.Releases
             { "NEOGEO", "neogeo" }, { "MAME", "mame" },
             { "PCE", "pcengine" }, { "TG16", "pcengine" }, { "PCECD", "pcenginecd" },
             { "WS", "wonderswan" }, { "WSC", "wonderswancolor" },
-            { "MSX", "msx" }, { "MSX2", "msx2" }, { "C64", "c64" }, { "AMIGA", "amiga" }, { "DOS", "dos" }
+            { "MSX", "msx" }, { "MSX2", "msx2" }, { "C64", "c64" }, { "AMIGA", "amiga" }, { "DOS", "dos" },
+            { "PC", "win" }, { "WIN", "win" }, { "WINDOWS", "win" }, { "WIN64", "win" }, { "WIN32", "win" },
+            { "MAC", "mac" }, { "MACOS", "mac" }, { "OSX", "mac" }, { "LINUX", "linux" },
+            { "XBOX", "xbox" }, { "X360", "xbox360" }, { "XBOX360", "xbox360" }, { "XBOXONE", "xboxone" }, { "XB1", "xboxone" }, { "XONE", "xboxone" },
+            { "XSX", "xboxseries" }, { "PS4", "ps4" }, { "PS5", "ps5" }, { "NS2", "switch2" }, { "SWITCH2", "switch2" }
         };
 
-        private static readonly HashSet<string> AmbiguousPlatformTokens = new(StringComparer.OrdinalIgnoreCase) { "DS", "GB", "GC", "DC", "GG", "MD", "NS", "WS", "FC", "SAT", "GEN", "DOS" };
+        private static readonly HashSet<string> AmbiguousPlatformTokens = new(StringComparer.OrdinalIgnoreCase) { "DS", "GB", "GC", "DC", "GG", "MD", "NS", "WS", "FC", "SAT", "GEN", "DOS", "PC", "WIN", "MAC" };
 
         private static readonly Dictionary<string, Region[]> SceneRegionTokens = new(StringComparer.OrdinalIgnoreCase)
         {
