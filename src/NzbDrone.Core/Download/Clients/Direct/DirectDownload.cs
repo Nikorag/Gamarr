@@ -292,6 +292,8 @@ namespace NzbDrone.Core.Download.Clients.Direct
                 throw new InvalidOperationException($"Download is incomplete (expected {expectedSize.Value} bytes, got {actualSize}).");
             }
 
+            extension ??= await DetectExtension(part, token).ConfigureAwait(false);
+
             var fileName = AddExtension(state.FileName, extension);
             destination = Path.Combine(folder, fileName);
             if (File.Exists(destination))
@@ -322,6 +324,27 @@ namespace NzbDrone.Core.Download.Clients.Direct
             var name = string.Concat(fileName.AsSpan(0, Math.Min(fileName.Length, 140 - extension.Length)), extension);
 
             return name.Equals(StateFile, StringComparison.OrdinalIgnoreCase) ? fileName : name;
+        }
+
+        // Some hosts return a generic download URL and omit Content-Disposition. ZIP files may also
+        // have a small self-extracting stub before the archive header, so scan the first 64 KiB.
+        private static async Task<string> DetectExtension(string path, CancellationToken token)
+        {
+            var header = new byte[64 * 1024];
+            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, header.Length, true);
+            var length = await stream.ReadAsync(header, 0, header.Length, token).ConfigureAwait(false);
+            for (var i = 0; i <= length - 4; i++)
+            {
+                if (header[i] == 0x50 && header[i + 1] == 0x4B &&
+                    ((header[i + 2] == 0x03 && header[i + 3] == 0x04) ||
+                     (header[i + 2] == 0x05 && header[i + 3] == 0x06) ||
+                     (header[i + 2] == 0x07 && header[i + 3] == 0x08)))
+                {
+                    return ".zip";
+                }
+            }
+
+            return null;
         }
 
         private async Task<(Uri Url, Uri Referer)> Resolve(string value, CancellationToken token)
