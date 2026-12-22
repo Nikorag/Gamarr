@@ -167,8 +167,24 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             await Subject.WaitForTransfersAsync();
 
             var items = Subject.GetItems().ToList();
-            items.Should().Contain(i => Path.GetFileName(i.OutputPath.FullPath) == "download");
+            items.Should().Contain(i => Path.GetFileName(i.OutputPath.FullPath) == "default");
             items.Should().Contain(i => Path.GetFileName(i.OutputPath.FullPath).Length == 140);
+        }
+
+        [TestCase(".", "default")]
+        [TestCase("download.json", "default")]
+        [TestCase("Back\\Slash", "Back Slash")]
+        [TestCase("Super Mario Bros.", "Super Mario Bros.")]
+        public async Task download_should_use_safe_filename(string title, string expected)
+        {
+            Subject.TestMessageHandler = new StubHttpMessageHandler(_ => BytesResponse("ok"));
+
+            await Subject.Download(GameWith(title, "https://dlpsgame.com/1.bin"), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            VerifyCompleted(item);
+            Path.GetFileName(item.OutputPath.FullPath).Should().Be(expected);
         }
 
         [Test]

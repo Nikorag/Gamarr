@@ -352,8 +352,8 @@ namespace NzbDrone.Core.Download.Clients.Direct
 
         private static string SafeFileName(string title)
         {
-            var name = Regex.Replace(title ?? "default", "[\\/:*?\"<>|\\x00-\\x1F]", " ").Trim();
-            if (string.IsNullOrWhiteSpace(name) || name == "..")
+            var name = Regex.Replace(title ?? "default", "[\\\\/:*?\"<>|\\x00-\\x1F]", " ").Trim();
+            if (string.IsNullOrWhiteSpace(name.Trim('.')) || name.Equals(StateFile, StringComparison.OrdinalIgnoreCase))
             {
                 name = "default";
             }
