@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -35,6 +36,10 @@ namespace NzbDrone.Core.Games
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
         private readonly string _coverRootFolder;
+
+        // A game's added and updated events can arrive together; one download of a game's covers at a time keeps
+        // two threads from writing the same files.
+        private readonly ConcurrentDictionary<int, object> _gameLocks = new ConcurrentDictionary<int, object>();
 
         public GameCoverService(IMediaCoverProxy mediaCoverProxy,
                                 IImageResizer resizer,
@@ -90,6 +95,8 @@ namespace NzbDrone.Core.Games
 
         public void HandleAsync(GameDeletedEvent message)
         {
+            _gameLocks.TryRemove(message.Game.Id, out _);
+
             var folder = GameFolder(message.Game.Id);
 
             if (_diskProvider.FolderExists(folder))
@@ -99,6 +106,14 @@ namespace NzbDrone.Core.Games
         }
 
         private void EnsureCovers(Game game)
+        {
+            lock (_gameLocks.GetOrAdd(game.Id, _ => new object()))
+            {
+                EnsureCoversLocked(game);
+            }
+        }
+
+        private void EnsureCoversLocked(Game game)
         {
             var updated = false;
 

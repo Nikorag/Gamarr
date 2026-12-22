@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
+using NzbDrone.Common.Http;
 using NzbDrone.Core.MediaCover;
 
 namespace Sonarr.Http.Frontend.Mappers
@@ -43,7 +44,17 @@ namespace Sonarr.Http.Frontend.Mappers
             var hash = match.Groups["hash"].Value;
             var filename = match.Groups["filename"].Value;
 
-            var imageData = await _mediaCoverProxy.GetImage(hash);
+            byte[] imageData;
+
+            try
+            {
+                imageData = await _mediaCoverProxy.GetImage(hash);
+            }
+            catch (HttpException ex) when (ex.Response.StatusCode == HttpStatusCode.NotFound)
+            {
+                // The source names an image its CDN doesn't have; the UI shows its placeholder.
+                return new StatusCodeResult((int)HttpStatusCode.NotFound);
+            }
 
             if (!_mimeTypeProvider.TryGetContentType(filename, out var contentType))
             {

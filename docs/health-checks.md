@@ -15,7 +15,7 @@ For problems that don't show up as a health check, see [Troubleshooting](trouble
 
 No metadata source is enabled with **Enable Search** turned on. Gamarr needs one to add games, to match releases and
 files in your library to games, and to scan an existing library: until there is one, adding a game finds nothing and
-the library scan fails. Add IGDB, ScreenScraper or TheGamesDB in **Settings > Metadata Sources** and turn on
+the library scan fails. Add a source in **Settings > Metadata Sources** (Steam needs no key) and turn on
 **Enable Search**. See [Metadata providers](metadata-providers.md).
 
 ### Metadata sources are unavailable due to failures

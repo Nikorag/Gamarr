@@ -1,0 +1,10 @@
+{"count":2,"next":null,"previous":null,"results":[
+ {"id":880001,"slug":"lumen-drift","name":"Lumen Drift","released":"2019-04-18","tba":false,
+  "background_image":"https://example.invalid/rawg-bg.jpg",
+  "platforms":[{"platform":{"id":4,"name":"PC","slug":"pc"},"released_at":"2019-04-18"},
+               {"platform":{"id":7,"name":"Nintendo Switch","slug":"nintendo-switch"},"released_at":"2020-10-01"},
+               {"platform":{"id":171,"name":"Web","slug":"web"},"released_at":null}],
+  "genres":[{"id":3,"name":"Adventure","slug":"adventure"}],
+  "short_screenshots":[{"id":-1,"image":"https://example.invalid/rawg-bg.jpg"},{"id":1,"image":"https://example.invalid/rawg-ss1.jpg"}]},
+ {"id":880002,"slug":"lumen-drift-2","name":"Lumen Drift 2","released":null,"tba":true,"background_image":null,"platforms":null}
+]}

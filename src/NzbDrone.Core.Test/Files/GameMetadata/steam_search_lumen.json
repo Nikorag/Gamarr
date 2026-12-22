@@ -1,0 +1,5 @@
+{"total":3,"items":[
+ {"type":"app","name":"Lumen Drift","id":9990001,"tiny_image":"https://example.invalid/capsule.jpg","platforms":{"windows":true,"mac":false,"linux":true}},
+ {"type":"app","name":"Lumen Drift Soundtrack","id":9990002,"platforms":{"windows":true,"mac":true,"linux":false}},
+ {"type":"app","name":"Lumen Drift for Mac","id":9990003,"platforms":{"windows":false,"mac":true,"linux":false}}
+]}

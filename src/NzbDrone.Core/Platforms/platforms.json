@@ -20,6 +20,9 @@
       ],
       "screenscraper": [
         "3"
+      ],
+      "rawg": [
+        "49"
       ]
     },
     "emuDeckFolder": "nes",
@@ -61,6 +64,9 @@
       ],
       "screenscraper": [
         "4"
+      ],
+      "rawg": [
+        "79"
       ]
     },
     "emuDeckFolder": "snes",
@@ -103,6 +109,9 @@
       ],
       "screenscraper": [
         "14"
+      ],
+      "rawg": [
+        "83"
       ]
     },
     "emuDeckFolder": "n64",
@@ -144,6 +153,9 @@
       ],
       "screenscraper": [
         "9"
+      ],
+      "rawg": [
+        "26"
       ]
     },
     "emuDeckFolder": "gb",
@@ -191,6 +203,9 @@
       ],
       "screenscraper": [
         "10"
+      ],
+      "rawg": [
+        "43"
       ]
     },
     "emuDeckFolder": "gbc",
@@ -236,6 +251,9 @@
       ],
       "screenscraper": [
         "12"
+      ],
+      "rawg": [
+        "24"
       ]
     },
     "emuDeckFolder": "gba",
@@ -281,6 +299,10 @@
       ],
       "screenscraper": [
         "15"
+      ],
+      "rawg": [
+        "9",
+        "13"
       ]
     },
     "emuDeckFolder": "nds",
@@ -339,6 +361,9 @@
       ],
       "screenscraper": [
         "17"
+      ],
+      "rawg": [
+        "8"
       ]
     },
     "emuDeckFolder": "n3ds",
@@ -383,6 +408,9 @@
       ],
       "screenscraper": [
         "13"
+      ],
+      "rawg": [
+        "105"
       ]
     },
     "emuDeckFolder": "gc",
@@ -422,6 +450,9 @@
       ],
       "screenscraper": [
         "16"
+      ],
+      "rawg": [
+        "11"
       ]
     },
     "emuDeckFolder": "wii",
@@ -462,6 +493,9 @@
       ],
       "screenscraper": [
         "18"
+      ],
+      "rawg": [
+        "10"
       ]
     },
     "emuDeckFolder": "wiiu",
@@ -502,6 +536,9 @@
       ],
       "screenscraper": [
         "225"
+      ],
+      "rawg": [
+        "7"
       ]
     },
     "emuDeckFolder": "switch",
@@ -576,6 +613,9 @@
       ],
       "screenscraper": [
         "57"
+      ],
+      "rawg": [
+        "27"
       ]
     },
     "emuDeckFolder": "psx",
@@ -642,6 +682,9 @@
       ],
       "screenscraper": [
         "58"
+      ],
+      "rawg": [
+        "15"
       ]
     },
     "emuDeckFolder": "ps2",
@@ -690,6 +733,9 @@
       ],
       "screenscraper": [
         "59"
+      ],
+      "rawg": [
+        "16"
       ]
     },
     "emuDeckFolder": "ps3",
@@ -734,6 +780,9 @@
       ],
       "screenscraper": [
         "60"
+      ],
+      "rawg": [
+        "18"
       ]
     },
     "emuDeckFolder": "ps4",
@@ -769,6 +818,9 @@
       ],
       "screenscraper": [
         "284"
+      ],
+      "rawg": [
+        "187"
       ]
     },
     "emuDeckFolder": null,
@@ -801,6 +853,9 @@
       ],
       "screenscraper": [
         "61"
+      ],
+      "rawg": [
+        "17"
       ]
     },
     "emuDeckFolder": "psp",
@@ -841,6 +896,9 @@
       ],
       "screenscraper": [
         "62"
+      ],
+      "rawg": [
+        "19"
       ]
     },
     "emuDeckFolder": "psvita",
@@ -881,6 +939,9 @@
       ],
       "screenscraper": [
         "2"
+      ],
+      "rawg": [
+        "74"
       ]
     },
     "emuDeckFolder": "mastersystem",
@@ -924,6 +985,9 @@
       ],
       "screenscraper": [
         "1"
+      ],
+      "rawg": [
+        "167"
       ]
     },
     "emuDeckFolder": "genesis",
@@ -967,6 +1031,9 @@
       ],
       "screenscraper": [
         "20"
+      ],
+      "rawg": [
+        "119"
       ]
     },
     "emuDeckFolder": "segacd",
@@ -1029,6 +1096,9 @@
       ],
       "screenscraper": [
         "19"
+      ],
+      "rawg": [
+        "117"
       ]
     },
     "emuDeckFolder": "sega32x",
@@ -1067,6 +1137,9 @@
       ],
       "screenscraper": [
         "22"
+      ],
+      "rawg": [
+        "107"
       ]
     },
     "emuDeckFolder": "saturn",
@@ -1124,6 +1197,9 @@
       ],
       "screenscraper": [
         "23"
+      ],
+      "rawg": [
+        "106"
       ]
     },
     "emuDeckFolder": "dreamcast",
@@ -1181,6 +1257,9 @@
       ],
       "screenscraper": [
         "21"
+      ],
+      "rawg": [
+        "77"
       ]
     },
     "emuDeckFolder": "gamegear",
@@ -1219,6 +1298,9 @@
       ],
       "screenscraper": [
         "26"
+      ],
+      "rawg": [
+        "23"
       ]
     },
     "emuDeckFolder": "atari2600",
@@ -1256,6 +1338,9 @@
       ],
       "screenscraper": [
         "40"
+      ],
+      "rawg": [
+        "31"
       ]
     },
     "emuDeckFolder": "atari5200",
@@ -1304,6 +1389,9 @@
       ],
       "screenscraper": [
         "41"
+      ],
+      "rawg": [
+        "28"
       ]
     },
     "emuDeckFolder": "atari7800",
@@ -1349,6 +1437,9 @@
       ],
       "screenscraper": [
         "28"
+      ],
+      "rawg": [
+        "46"
       ]
     },
     "emuDeckFolder": "atarilynx",
@@ -1395,6 +1486,9 @@
       ],
       "screenscraper": [
         "27"
+      ],
+      "rawg": [
+        "112"
       ]
     },
     "emuDeckFolder": "atarijaguar",
@@ -1443,6 +1537,9 @@
       "screenscraper": [
         "142",
         "68"
+      ],
+      "rawg": [
+        "12"
       ]
     },
     "emuDeckFolder": "neogeo",
@@ -1609,6 +1706,9 @@
       ],
       "screenscraper": [
         "64"
+      ],
+      "rawg": [
+        "166"
       ]
     },
     "emuDeckFolder": "amiga",
@@ -1669,6 +1769,12 @@
       ],
       "screenscraper": [
         "138"
+      ],
+      "rawg": [
+        "4"
+      ],
+      "steam": [
+        "windows"
       ]
     },
     "emuDeckFolder": null,
@@ -2013,6 +2119,12 @@
       ],
       "screenscraper": [
         "146"
+      ],
+      "rawg": [
+        "5"
+      ],
+      "steam": [
+        "mac"
       ]
     },
     "emuDeckFolder": null,
@@ -2047,6 +2159,12 @@
       ],
       "screenscraper": [
         "145"
+      ],
+      "rawg": [
+        "6"
+      ],
+      "steam": [
+        "linux"
       ]
     },
     "emuDeckFolder": null,
@@ -2083,6 +2201,9 @@
       ],
       "screenscraper": [
         "32"
+      ],
+      "rawg": [
+        "80"
       ]
     },
     "emuDeckFolder": "xbox",
@@ -2118,6 +2239,9 @@
       ],
       "screenscraper": [
         "33"
+      ],
+      "rawg": [
+        "14"
       ]
     },
     "emuDeckFolder": "xbox360",
@@ -2156,6 +2280,9 @@
       ],
       "screenscraper": [
         "34"
+      ],
+      "rawg": [
+        "1"
       ]
     },
     "emuDeckFolder": null,
@@ -2189,6 +2316,9 @@
       ],
       "thegamesdb": [
         "4981"
+      ],
+      "rawg": [
+        "186"
       ]
     },
     "emuDeckFolder": null,

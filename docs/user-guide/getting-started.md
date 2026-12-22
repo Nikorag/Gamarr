@@ -106,7 +106,7 @@ Go to **Library > Add Game** and type in the search box.
 | `mario kart n64` | "mario kart", on Nintendo 64 only |
 | `psx final fantasy` | "final fantasy", on PlayStation only |
 | `igdb:1074` | IGDB game 1074 exactly |
-| `thegamesdb:<id>`, `screenscraper:<id>` | That game in TheGamesDB or ScreenScraper |
+| `thegamesdb:<id>`, `screenscraper:<id>`, `rawg:<id>`, `steam:<app id>` | That game in TheGamesDB, ScreenScraper, RAWG or Steam |
 
 A platform at the start or end of the search can be its name, short name, id or a common alternative name (`n64`,
 `snes`, `Super Famicom`, `genesis`, `Mega Drive`...). Search for a game title, not a ROM file name.

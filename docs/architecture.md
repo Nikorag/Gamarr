@@ -94,7 +94,7 @@ The domain lives in `src/NzbDrone.Core/Games`, with the platform registry in `sr
   languages, revision, edition, ROM flags, quality, the release it came from and its verification label.
 - **Platform registry** (`Platforms/platforms.json`, `PlatformRegistry.cs`): platforms are not database rows. The
   registry ships with the application and describes 51 platforms: names and alternative names, manufacturer,
-  provider ids per metadata source (IGDB, ScreenScraper and TheGamesDB number platforms differently), EmuDeck folder,
+  provider ids per metadata source (IGDB, ScreenScraper, TheGamesDB, RAWG and Steam number platforms differently), EmuDeck folder,
   RomM slug, file and archive extensions, multi-disc convention, BIOS files and naming conventions.
   `PlatformMappings` in the database stores per-install folder overrides.
 
@@ -118,7 +118,7 @@ from the UI (Settings > Metadata Sources, `/api/v1/metadatasource`).
 - `GameMetadataSourceBase<TSettings>` provides the shared plumbing: a per-source rate limit shared by every
   thread, request timeouts, bounded retries for transient failures, and status back-off when a source keeps
   failing.
-- Implementations: `Igdb`, `ScreenScraper`, `TheGamesDb`.
+- Implementations: `Igdb`, `ScreenScraper`, `TheGamesDb`, `Rawg`, `Steam`.
 - `GameLookupService` searches the enabled sources in priority order, falls over to the next one when a source is
   unavailable, caches results (searches for 30 minutes, games for 6 hours) and normalises each source's platform
   ids through the platform registry.

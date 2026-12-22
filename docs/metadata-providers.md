@@ -1,18 +1,21 @@
 # Metadata providers
 
 Gamarr looks up game information (titles, alternative titles, platforms, release dates, developers, publishers,
-genres, overviews and artwork) from online metadata sources. Three sources are supported:
+genres, overviews and artwork) from online metadata sources. Five sources are supported:
 
 | Source | What you need | Rate limit Gamarr applies |
 | --- | --- | --- |
 | IGDB | A Twitch application's Client ID and Client Secret | 1 request every 260 ms (IGDB allows 4 per second) |
 | ScreenScraper | ScreenScraper developer credentials; a member account is optional | 1 request every 1.2 seconds |
 | TheGamesDB | A TheGamesDB API key | 1 request every 500 ms |
+| RAWG | A RAWG API key | 1 request every 500 ms |
+| Steam | Nothing: the Steam store's public API needs no key | 1 request every 1.5 seconds (Steam allows about 200 game lookups in 5 minutes) |
 
-Gamarr does not ship any credentials. None of the sources is enabled until you add your own.
+Gamarr does not ship any credentials. None of the sources is enabled until you turn it on, and all but Steam need
+your own credentials.
 
-Live IGDB and ScreenScraper calls have not been tested against the real services during development (the test
-fixtures are synthetic). Use **Test** with your real credentials before you rely on a source.
+Live IGDB, ScreenScraper and RAWG calls have not been tested against the real services during development (the
+test fixtures are synthetic). Use **Test** with your real credentials before you rely on a source.
 
 ## Where to set them up
 
@@ -82,6 +85,37 @@ save your allowance.
 TheGamesDB keeps one record per game per platform. A game added from TheGamesDB on two platforms is two lookups, and
 Gamarr does not merge different TheGamesDB ids for the same game automatically.
 
+## RAWG
+
+1. Sign in at <https://rawg.io> and create an API key at <https://rawg.io/apidocs>. Keys are free for personal use
+   and have a monthly request allowance.
+2. In **Settings > Metadata Sources > RAWG**, enter the **API Key**, then **Test**.
+
+The advanced **API URL** defaults to `https://api.rawg.io/api`.
+
+RAWG provides titles, alternative names, overviews, release dates per platform, developers, publishers, genres,
+background art and screenshots, and lists DLC and expansions (RAWG calls them additions). It covers PC, the
+current consoles and most retro consoles; arcade, MAME, DOS, the Commodore 64, the PC Engine, WonderSwan, MSX and
+the Switch 2 have no RAWG platform, so a search restricted to one of those skips RAWG. RAWG has no box art: a game
+added from RAWG gets fan art but no poster.
+
+When RAWG knows a game's Steam store page, Gamarr records the Steam app id as an external id. RAWG's terms ask for a
+link back to RAWG wherever its data is shown; Gamarr keeps each RAWG game's rawg.io page in the game's links.
+
+## Steam
+
+Steam needs no account or key. Turn on **Enable Search** or **Enable Refresh** in **Settings > Metadata Sources >
+Steam** and **Test** it.
+
+Steam only knows PC games, on Windows, macOS and Linux. Searches restricted to any other platform skip Steam. Steam
+provides titles, short descriptions, release dates, developers, publishers, genres, game modes, the portrait library
+capsule (as the poster), the store header (as the banner), background art and screenshots. Store pages that are not
+games (soundtracks, tools, videos) can appear in search results, because Steam's search does not say which is
+which; the game details do, and DLC is marked as DLC.
+
+The advanced settings are **Store Country** (default `us`), the two-letter code of the store to look in, since
+not every game is sold in every country, and **API URL** (default `https://store.steampowered.com`).
+
 ## Priority and failover
 
 When you search for a game to add, Gamarr asks the sources with **Enable Search** turned on, lowest priority number
@@ -112,7 +146,7 @@ The Add Game search box accepts:
 - a title, for example `mario kart`;
 - a title with a platform name, for example `mario kart n64`. Gamarr also searches the title alone restricted to
   that platform, because sources rarely match the platform as typed;
-- an id lookup as `source:id`, for example `igdb:1074`. The sources are `igdb`, `screenscraper` and `thegamesdb`.
+- an id lookup as `source:id`, for example `igdb:1074`. The sources are `igdb`, `screenscraper`, `thegamesdb`, `rawg` and `steam`.
 
 Results whose title (or an alternative title) matches what you typed exactly are listed first.
 

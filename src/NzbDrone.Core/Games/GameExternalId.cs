@@ -17,5 +17,7 @@ namespace NzbDrone.Core.Games
         public const string ScreenScraper = "screenscraper";
         public const string TheGamesDb = "thegamesdb";
         public const string RomM = "romm";
+        public const string Steam = "steam";
+        public const string Rawg = "rawg";
     }
 }
