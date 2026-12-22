@@ -25,6 +25,14 @@ namespace NzbDrone.Core.Download.Clients.Direct
     {
         public const string Category = "gamarr";
         private const string StateFile = "download.json";
+        private static readonly string[] AllowedHosts =
+        {
+            "uptobox.dlarchive.my.id",
+            "www.romsgames.net",
+            "archive.org",
+            "nopaystation.com",
+            "dlpsgame.com"
+        };
         private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
         private readonly ConcurrentDictionary<string, ActiveTransfer> _running = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, SemaphoreSlim> _limits = new(StringComparer.OrdinalIgnoreCase);
@@ -322,12 +330,11 @@ namespace NzbDrone.Core.Download.Clients.Direct
             return uri;
         }
 
-        private void EnsureAllowed(Uri uri)
+        private static void EnsureAllowed(Uri uri)
         {
-            var hosts = (Settings.AllowedHosts ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (!hosts.Any(host => uri.Host.Equals(host, StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith("." + host, StringComparison.OrdinalIgnoreCase)))
+            if (!AllowedHosts.Any(host => uri.Host.Equals(host, StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith("." + host, StringComparison.OrdinalIgnoreCase)))
             {
-                throw new InvalidOperationException($"Download host '{uri.Host}' is not in the configured allowlist.");
+                throw new InvalidOperationException($"Download host '{uri.Host}' is not an allowed download host.");
             }
         }
 
@@ -385,10 +392,6 @@ namespace NzbDrone.Core.Download.Clients.Direct
         protected override void Test(List<ValidationFailure> failures)
         {
             failures.AddIfNotNull(TestFolder(Settings.DownloadFolder, "DownloadFolder"));
-            if (string.IsNullOrWhiteSpace(Settings.AllowedHosts))
-            {
-                failures.Add(new ValidationFailure("AllowedHosts", "Configure at least one permitted download host."));
-            }
         }
     }
 }

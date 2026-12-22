@@ -17,7 +17,6 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
                 DownloadFolder = @"c:\downloads\direct".AsOsAgnostic()
             };
 
-            settings.AllowedHosts.Should().Contain("archive.org");
             settings.MaxParallelDownloads.Should().Be(2);
             settings.GameCategory.Should().Be(DirectDownload.Category);
             settings.Validate().IsValid.Should().BeTrue();
@@ -51,19 +50,10 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             result.Errors.Should().Contain(e => e.PropertyName == nameof(DirectDownloadSettings.MaxParallelDownloads));
         }
 
-        [TestCase("")]
-        [TestCase("   ")]
-        public void empty_allowed_hosts_should_fail(string hosts)
+        [Test]
+        public void allowed_hosts_field_should_not_be_exposed()
         {
-            var settings = new DirectDownloadSettings
-            {
-                DownloadFolder = @"c:\downloads\direct".AsOsAgnostic(),
-                AllowedHosts = hosts
-            };
-
-            var result = settings.Validate();
-            result.IsValid.Should().BeFalse();
-            result.Errors.Should().Contain(e => e.PropertyName == nameof(DirectDownloadSettings.AllowedHosts));
+            typeof(DirectDownloadSettings).GetProperty("AllowedHosts").Should().BeNull();
         }
     }
 }
