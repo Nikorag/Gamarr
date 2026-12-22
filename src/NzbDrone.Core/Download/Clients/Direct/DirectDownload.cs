@@ -125,6 +125,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
                     Title = state.Title,
                     TotalSize = state.TotalSize,
                     RemainingSize = remaining,
+                    RemainingTime = state.Status == DownloadItemStatus.Completed ? TimeSpan.Zero : null,
                     Status = state.Status,
                     Message = state.Message,
                     OutputPath = state.Status == DownloadItemStatus.Completed ? new OsPath(completed) : default,
