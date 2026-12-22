@@ -26,6 +26,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
     {
         public const string Category = "gamarr";
         private const string StateFile = "download.json";
+        private static readonly Uri RomsGamesReferer = new("https://www.romsgames.net/");
         private static readonly string[] AllowedHosts =
         {
             "uptobox.dlarchive.my.id",
@@ -220,7 +221,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
 
         private async Task Transfer(string folder, State state, CancellationToken token)
         {
-            var url = await Resolve(state.Url, token).ConfigureAwait(false);
+            var (url, referer) = await Resolve(state.Url, token).ConfigureAwait(false);
             EnsureAllowed(url);
             var destination = Path.Combine(folder, state.FileName);
             var part = destination + ".part";
@@ -234,6 +235,11 @@ namespace NzbDrone.Core.Download.Clients.Direct
                 if (offset > 0)
                 {
                     request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(offset, null);
+                }
+
+                if (IsHostOrSubdomain(url, "romsgames.net"))
+                {
+                    request.Headers.Referrer = referer ?? RomsGamesReferer;
                 }
 
                 response = await Send(client, request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
@@ -282,9 +288,10 @@ namespace NzbDrone.Core.Download.Clients.Direct
             File.Move(part, destination);
         }
 
-        private async Task<Uri> Resolve(string value, CancellationToken token)
+        private async Task<(Uri Url, Uri Referer)> Resolve(string value, CancellationToken token)
         {
             var uri = new Uri(value);
+            Uri referer = null;
             EnsureAllowed(uri);
             if (uri.Host.Equals("uptobox.dlarchive.my.id", StringComparison.OrdinalIgnoreCase) && uri.Query.Contains("file-url", StringComparison.OrdinalIgnoreCase))
             {
@@ -326,10 +333,11 @@ namespace NzbDrone.Core.Download.Clients.Direct
                 using var request = new HttpRequestMessage(HttpMethod.Post, form + "?download") { Content = content };
                 using var response = await Send(client, request, HttpCompletionOption.ResponseContentRead, token).ConfigureAwait(false);
                 using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token).ConfigureAwait(false));
+                referer = uri;
                 uri = new Uri(doc.RootElement.GetProperty("downloadUrl").GetString());
             }
 
-            return uri;
+            return (uri, referer);
         }
 
         private async Task<string> GetString(System.Net.Http.HttpClient client, Uri uri, CancellationToken token)
@@ -395,9 +403,12 @@ namespace NzbDrone.Core.Download.Clients.Direct
             }));
         }
 
+        private static bool IsHostOrSubdomain(Uri uri, string host) =>
+            uri.Host.Equals(host, StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith("." + host, StringComparison.OrdinalIgnoreCase);
+
         private static void EnsureAllowed(Uri uri)
         {
-            if (!AllowedHosts.Any(host => uri.Host.Equals(host, StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith("." + host, StringComparison.OrdinalIgnoreCase)))
+            if (!AllowedHosts.Any(host => IsHostOrSubdomain(uri, host)))
             {
                 throw new InvalidOperationException($"Download host '{uri.Host}' is not an allowed download host.");
             }

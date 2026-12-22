@@ -199,7 +199,36 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             var item = Subject.GetItems().Single();
             VerifyCompleted(item);
             File.ReadAllText(item.OutputPath.FullPath).Should().Be("rom-bytes");
-            stub.Requests.Should().ContainSingle(r => r.Method == HttpMethod.Get);
+            var request = stub.Requests.Should().ContainSingle(r => r.Method == HttpMethod.Get).Subject;
+            request.Headers.Referrer.Should().Be(new Uri("https://www.romsgames.net/"));
+        }
+
+        [Test]
+        public async Task download_should_send_romsgames_page_referer_to_static_host()
+        {
+            Uri staticReferer = null;
+            Subject.TestMessageHandler = new StubHttpMessageHandler(req =>
+            {
+                if (req.RequestUri.Host == "www.romsgames.net" && req.Method == HttpMethod.Get)
+                {
+                    return BytesResponse(@"<form id=""download-form"" action=""/api/dl""></form><button data-media-id=""99""></button>");
+                }
+
+                if (req.RequestUri.Host == "www.romsgames.net" && req.Method == HttpMethod.Post)
+                {
+                    return JsonResponse(@"{ ""downloadUrl"": ""https://static.romsgames.net/abc/output.bin"" }");
+                }
+
+                staticReferer = req.Headers.Referrer;
+                return BytesResponse("rom-zip-bytes");
+            });
+
+            await Subject.Download(GameWith("Rom", "https://www.romsgames.net/sega-genesis-rom-california-games/"), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            VerifyCompleted(item);
+            staticReferer.Should().Be(new Uri("https://www.romsgames.net/sega-genesis-rom-california-games/"));
         }
 
         [Test]
