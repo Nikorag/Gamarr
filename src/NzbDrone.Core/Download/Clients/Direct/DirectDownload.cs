@@ -441,10 +441,15 @@ namespace NzbDrone.Core.Download.Clients.Direct
                     EnsureAllowed(ajaxUrl);
                     var countdownMatch = Regex.Match(fileHtml, "data-countdown=[\\\"'](\\d+)", RegexOptions.IgnoreCase);
                     var countdown = countdownMatch.Success && int.TryParse(countdownMatch.Groups[1].Value, out var seconds) ? seconds : 7;
-                    var ticketBody = await PostRomsFun(client, ajaxUrl, filePage, new[]
-                    {
-                        new KeyValuePair<string, string>("action", "k_get_download")
-                    }, token).ConfigureAwait(false);
+                    var ticketBody = await PostRomsFun(
+                        client,
+                        ajaxUrl,
+                        filePage,
+                        new[]
+                        {
+                            new KeyValuePair<string, string>("action", "k_get_download")
+                        },
+                        token).ConfigureAwait(false);
                     using var ticketDoc = JsonDocument.Parse(ticketBody);
                     var ticketData = ticketDoc.RootElement.TryGetProperty("data", out var data) ? data : default;
                     if (!ticketDoc.RootElement.TryGetProperty("success", out var success) || !success.GetBoolean())
@@ -470,11 +475,16 @@ namespace NzbDrone.Core.Download.Clients.Direct
                         await Task.Delay(TimeSpan.FromSeconds(countdown), token).ConfigureAwait(false);
                     }
 
-                    var linkBody = await PostRomsFun(client, ajaxUrl, filePage, new[]
-                    {
-                        new KeyValuePair<string, string>("action", "k_get_download"),
-                        new KeyValuePair<string, string>("ticket", ticket)
-                    }, token).ConfigureAwait(false);
+                    var linkBody = await PostRomsFun(
+                        client,
+                        ajaxUrl,
+                        filePage,
+                        new[]
+                        {
+                            new KeyValuePair<string, string>("action", "k_get_download"),
+                            new KeyValuePair<string, string>("ticket", ticket)
+                        },
+                        token).ConfigureAwait(false);
                     using var linkDoc = JsonDocument.Parse(linkBody);
                     if (!linkDoc.RootElement.TryGetProperty("success", out success) || !success.GetBoolean())
                     {
