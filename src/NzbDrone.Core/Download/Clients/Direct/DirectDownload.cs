@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -235,7 +236,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
                     request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(offset, null);
                 }
 
-                response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+                response = await Send(client, request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
                 if (!IsRedirect(response.StatusCode))
                 {
                     break;
@@ -288,7 +289,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
             if (uri.Host.Equals("uptobox.dlarchive.my.id", StringComparison.OrdinalIgnoreCase) && uri.Query.Contains("file-url", StringComparison.OrdinalIgnoreCase))
             {
                 using var client = CreateHttpClient();
-                using var doc = JsonDocument.Parse(await client.GetStringAsync(uri, token).ConfigureAwait(false));
+                using var doc = JsonDocument.Parse(await GetString(client, uri, token).ConfigureAwait(false));
                 var resolved = doc.RootElement.TryGetProperty("url", out var url) ? url.GetString() : null;
                 if (!Uri.TryCreate(resolved, UriKind.Absolute, out uri))
                 {
@@ -298,7 +299,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
             else if (uri.Host.Equals("archive.org", StringComparison.OrdinalIgnoreCase) && uri.AbsolutePath.StartsWith("/metadata/", StringComparison.OrdinalIgnoreCase))
             {
                 using var client = CreateHttpClient();
-                using var doc = JsonDocument.Parse(await client.GetStringAsync(uri, token).ConfigureAwait(false));
+                using var doc = JsonDocument.Parse(await GetString(client, uri, token).ConfigureAwait(false));
                 var files = doc.RootElement.GetProperty("files").EnumerateArray();
                 var file = files.FirstOrDefault(f => f.TryGetProperty("name", out var n) && !n.GetString().EndsWith(".xml", StringComparison.OrdinalIgnoreCase) && !n.GetString().EndsWith(".torrent", StringComparison.OrdinalIgnoreCase));
                 if (file.ValueKind == JsonValueKind.Undefined)
@@ -312,7 +313,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
             else if (uri.Host.Equals("www.romsgames.net", StringComparison.OrdinalIgnoreCase))
             {
                 using var client = CreateHttpClient();
-                var html = await client.GetStringAsync(uri, token).ConfigureAwait(false);
+                var html = await GetString(client, uri, token).ConfigureAwait(false);
                 var action = Regex.Match(html, "<form[^>]*id=\\\"download-form\\\"[^>]*action=\\\"([^\\\"]+)", RegexOptions.IgnoreCase);
                 var media = Regex.Match(html, "data-media-id=\\\"(\\d+)\\\"", RegexOptions.IgnoreCase);
                 if (!action.Success || !media.Success)
@@ -322,12 +323,76 @@ namespace NzbDrone.Core.Download.Clients.Direct
 
                 var form = new Uri(uri, action.Groups[1].Value);
                 using var content = new FormUrlEncodedContent(new[] { new KeyValuePair<string, string>("mediaId", media.Groups[1].Value), new KeyValuePair<string, string>("g-recaptcha-response", string.Empty) });
-                using var response = await client.PostAsync(form + "?download", content, token).ConfigureAwait(false);
+                using var request = new HttpRequestMessage(HttpMethod.Post, form + "?download") { Content = content };
+                using var response = await Send(client, request, HttpCompletionOption.ResponseContentRead, token).ConfigureAwait(false);
                 using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token).ConfigureAwait(false));
                 uri = new Uri(doc.RootElement.GetProperty("downloadUrl").GetString());
             }
 
             return uri;
+        }
+
+        private async Task<string> GetString(System.Net.Http.HttpClient client, Uri uri, CancellationToken token)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            using var response = await Send(client, request, HttpCompletionOption.ResponseContentRead, token).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+        }
+
+        // Successful exchanges are logged at Debug; failures at Warn, with the response body, so they show by default.
+        private async Task<HttpResponseMessage> Send(System.Net.Http.HttpClient client, HttpRequestMessage request, HttpCompletionOption completion, CancellationToken token)
+        {
+            var requestLog = $"{request.Method} {request.RequestUri}{FormatHeaders(request.Headers)}{FormatHeaders(request.Content?.Headers)}";
+            if (request.Content != null)
+            {
+                requestLog += Environment.NewLine + await request.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+            }
+
+            _logger.Debug("Direct download request: {0}", requestLog);
+
+            var response = await client.SendAsync(request, completion, token).ConfigureAwait(false);
+            var responseLog = $"{(int)response.StatusCode} {response.ReasonPhrase}{FormatHeaders(response.Headers)}{FormatHeaders(response.Content.Headers)}";
+
+            if (response.IsSuccessStatusCode || IsRedirect(response.StatusCode))
+            {
+                _logger.Debug("Direct download response: {0}", responseLog);
+            }
+            else
+            {
+                var body = await ReadErrorBody(response, token).ConfigureAwait(false);
+                _logger.Warn("Direct download request failed.\nRequest: {0}\nResponse: {1}\nBody: {2}", requestLog, responseLog, body);
+            }
+
+            return response;
+        }
+
+        private static async Task<string> ReadErrorBody(HttpResponseMessage response, CancellationToken token)
+        {
+            try
+            {
+                await response.Content.LoadIntoBufferAsync(65536).ConfigureAwait(false);
+                var body = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+                return body.Length > 4000 ? string.Concat(body.AsSpan(0, 4000), "...") : body;
+            }
+            catch (HttpRequestException ex)
+            {
+                return $"<unable to read body: {ex.Message}>";
+            }
+        }
+
+        private static string FormatHeaders(HttpHeaders headers)
+        {
+            if (headers == null)
+            {
+                return string.Empty;
+            }
+
+            return string.Concat(headers.Select(h =>
+            {
+                var sensitive = h.Key.Contains("Cookie", StringComparison.OrdinalIgnoreCase) || h.Key.Contains("Authorization", StringComparison.OrdinalIgnoreCase);
+                return $"{Environment.NewLine}{h.Key}: {(sensitive ? "(removed)" : string.Join(", ", h.Value))}";
+            }));
         }
 
         private static void EnsureAllowed(Uri uri)

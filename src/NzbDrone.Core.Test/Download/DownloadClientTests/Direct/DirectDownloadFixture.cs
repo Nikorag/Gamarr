@@ -203,6 +203,19 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
         }
 
         [Test]
+        public async Task download_should_report_server_error_and_keep_response_readable()
+        {
+            Subject.TestMessageHandler = new StubHttpMessageHandler(_ => BytesResponse("server exploded", HttpStatusCode.InternalServerError));
+
+            await Subject.Download(GameWith("Broken", "https://dlpsgame.com/broken.bin"), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            VerifyFailed(item);
+            item.Message.Should().Contain("500");
+        }
+
+        [Test]
         public async Task download_should_follow_relative_and_allowed_redirects()
         {
             var stub = new StubHttpMessageHandler(req =>

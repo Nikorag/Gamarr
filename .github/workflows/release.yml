@@ -23,6 +23,10 @@ on:
         description: "A nightly pre-release"
         type: boolean
         required: true
+      skip_tests:
+        description: "Publish without building or testing first"
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ inputs.tag || github.ref_name }}
@@ -100,6 +104,7 @@ jobs:
 
   build:
     needs: prepare
+    if: ${{ !inputs.skip_tests }}
     uses: ./.github/workflows/build_v5.yml
     with:
       ref: ${{ needs.prepare.outputs.tag }}
@@ -110,6 +115,8 @@ jobs:
 
   github_release:
     needs: [prepare, docker]
+    # Without this, a skipped build would skip this job too.
+    if: ${{ !cancelled() && needs.docker.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out
@@ -162,8 +169,10 @@ jobs:
 
   docker:
     needs: [prepare, build]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && (needs.build.result == 'success' || (inputs.skip_tests && needs.build.result == 'skipped')) }}
     uses: ./.github/workflows/docker.yml
     with:
       ref: ${{ needs.prepare.outputs.tag }}
       version: ${{ needs.prepare.outputs.version }}
       tags: ${{ needs.prepare.outputs.image_tags }}
+      skip_tests: ${{ inputs.skip_tests == true }}

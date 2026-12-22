@@ -9,6 +9,11 @@ on:
     # 05:00 UTC every day.
     - cron: "0 5 * * *"
   workflow_dispatch:
+    inputs:
+      skip_tests:
+        description: "Quick build: skip tests and publish the image even if main is unchanged"
+        type: boolean
+        default: false
 
 concurrency:
   group: nightly
@@ -35,13 +40,15 @@ jobs:
       - name: Tag main
         id: tag
         shell: bash
+        env:
+          SKIP_TESTS: ${{ inputs.skip_tests }}
         run: |
           set -euo pipefail
 
           head=$(git rev-parse HEAD)
           previous=$(git tag -l 'nightly-*' --sort=-creatordate | head -n 1)
 
-          if [ -n "$previous" ] && [ "$(git rev-list -n 1 "$previous")" = "$head" ]; then
+          if [ "$SKIP_TESTS" != "true" ] && [ -n "$previous" ] && [ "$(git rev-list -n 1 "$previous")" = "$head" ]; then
             echo "main hasn't changed since $previous; no nightly today"
             exit 0
           fi
@@ -81,6 +88,7 @@ jobs:
       tag: ${{ needs.tag.outputs.tag }}
       version: ${{ needs.tag.outputs.version }}
       nightly: true
+      skip_tests: ${{ inputs.skip_tests == true }}
 
   prune:
     needs: release

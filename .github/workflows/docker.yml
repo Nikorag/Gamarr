@@ -24,6 +24,10 @@ on:
         description: "Image tags, one per line, e.g. 1.2.0, 1.2, latest"
         type: string
         required: true
+      skip_tests:
+        description: "Skip the smoke test"
+        type: boolean
+        default: false
 
 concurrency:
   group: docker-${{ inputs.ref || github.event.pull_request.number || github.ref }}
@@ -97,6 +101,7 @@ jobs:
           tags: ${{ steps.publish.outputs.tags }}
 
       - name: Build amd64 for smoke test
+        if: ${{ !inputs.skip_tests }}
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -110,6 +115,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Smoke test
+        if: ${{ !inputs.skip_tests }}
         shell: bash
         run: |
           mkdir -p smoke/config smoke/roms smoke/downloads
