@@ -60,7 +60,6 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
                 Settings = new DirectDownloadSettings
                 {
                     DownloadFolder = _downloadFolder,
-                    AllowedHosts = "archive.org,uptobox.dlarchive.my.id,www.romsgames.net,cdn.example.com",
                     MaxParallelDownloads = 2
                 }
             };
@@ -115,17 +114,12 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
         }
 
         [Test]
-        public void test_should_validate_folder_and_allowed_hosts()
+        public void test_should_validate_folder()
         {
             Mocker.GetMock<IDiskProvider>().Setup(d => d.FolderExists(_downloadFolder)).Returns(true);
             Mocker.GetMock<IDiskProvider>().Setup(d => d.FolderWritable(_downloadFolder)).Returns(true);
 
             Subject.Test().IsValid.Should().BeTrue();
-
-            ClientSettings.AllowedHosts = "   ";
-            var result = Subject.Test();
-            result.IsValid.Should().BeFalse();
-            result.Errors.Should().Contain(e => e.PropertyName == "AllowedHosts");
         }
 
         [TestCase(null)]
@@ -148,7 +142,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
         {
             Subject.TestMessageHandler = new StubHttpMessageHandler(_ => BytesResponse("payload-data"));
 
-            var id = await Subject.Download(GameWith("Cool:Game?", "https://sub.cdn.example.com/game.bin", 12), CreateIndexer());
+            var id = await Subject.Download(GameWith("Cool:Game?", "https://sub.dlpsgame.com/game.bin", 12), CreateIndexer());
             await Subject.WaitForTransfersAsync();
 
             var item = Subject.GetItems().Single();
@@ -168,8 +162,8 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
         {
             Subject.TestMessageHandler = new StubHttpMessageHandler(_ => BytesResponse("ok"));
 
-            await Subject.Download(GameWith("..", "https://cdn.example.com/1.bin"), CreateIndexer());
-            await Subject.Download(GameWith(new string('A', 200), "https://cdn.example.com/2.bin"), CreateIndexer());
+            await Subject.Download(GameWith("..", "https://dlpsgame.com/1.bin"), CreateIndexer());
+            await Subject.Download(GameWith(new string('A', 200), "https://dlpsgame.com/2.bin"), CreateIndexer());
             await Subject.WaitForTransfersAsync();
 
             var items = Subject.GetItems().ToList();
@@ -196,7 +190,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             });
             Subject.TestMessageHandler = stub;
 
-            await Subject.Download(GameWith("Redirected", "https://cdn.example.com/start"), CreateIndexer());
+            await Subject.Download(GameWith("Redirected", "https://dlpsgame.com/start"), CreateIndexer());
             await Subject.WaitForTransfersAsync();
 
             var item = Subject.GetItems().Single();
@@ -209,20 +203,20 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
         public async Task download_should_fail_on_missing_redirect_location_or_too_many_redirects_or_disallowed_redirect()
         {
             Subject.TestMessageHandler = new StubHttpMessageHandler(_ => RedirectResponse(HttpStatusCode.Found, null));
-            await Subject.Download(GameWith("NoLoc", "https://cdn.example.com/noloc"), CreateIndexer());
+            await Subject.Download(GameWith("NoLoc", "https://dlpsgame.com/noloc"), CreateIndexer());
             await Subject.WaitForTransfersAsync();
 
             Subject.TestMessageHandler = new StubHttpMessageHandler(_ => RedirectResponse(HttpStatusCode.Found, "https://blocked.example/file"));
-            await Subject.Download(GameWith("BlockedRedir", "https://cdn.example.com/blocked"), CreateIndexer());
+            await Subject.Download(GameWith("BlockedRedir", "https://dlpsgame.com/blocked"), CreateIndexer());
             await Subject.WaitForTransfersAsync();
 
-            Subject.TestMessageHandler = new StubHttpMessageHandler(_ => RedirectResponse(HttpStatusCode.TemporaryRedirect, "https://cdn.example.com/loop"));
-            await Subject.Download(GameWith("Loop", "https://cdn.example.com/loop"), CreateIndexer());
+            Subject.TestMessageHandler = new StubHttpMessageHandler(_ => RedirectResponse(HttpStatusCode.TemporaryRedirect, "https://dlpsgame.com/loop"));
+            await Subject.Download(GameWith("Loop", "https://dlpsgame.com/loop"), CreateIndexer());
             await Subject.WaitForTransfersAsync();
 
             var items = Subject.GetItems().ToList();
             items.Single(i => i.Title == "NoLoc").Message.Should().Contain("location");
-            items.Single(i => i.Title == "BlockedRedir").Message.Should().Contain("not in the configured allowlist");
+            items.Single(i => i.Title == "BlockedRedir").Message.Should().Contain("not an allowed download host");
             items.Single(i => i.Title == "Loop").Message.Should().Contain("Too many redirects");
             items.Should().OnlyContain(i => i.Status == DownloadItemStatus.Failed);
         }
@@ -240,7 +234,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
                 {
                     Id = id,
                     Title = "Game",
-                    Url = "https://cdn.example.com/game.bin",
+                    Url = "https://dlpsgame.com/game.bin",
                     FileName = "Game",
                     TotalSize = 11L,
                     Status = DownloadItemStatus.Queued
@@ -277,7 +271,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
                 {
                     Id = id,
                     Title = "Game",
-                    Url = "https://cdn.example.com/game.bin",
+                    Url = "https://dlpsgame.com/game.bin",
                     FileName = "Game",
                     TotalSize = 0L,
                     Status = DownloadItemStatus.Downloading
@@ -300,7 +294,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             {
                 if (req.RequestUri.Host == "uptobox.dlarchive.my.id")
                 {
-                    return JsonResponse(@"{ ""url"": ""https://cdn.example.com/dl.zip"" }");
+                    return JsonResponse(@"{ ""url"": ""https://nopaystation.com/dl.zip"" }");
                 }
 
                 if (req.RequestUri.Host == "archive.org" && req.RequestUri.AbsolutePath.StartsWith("/metadata/"))
@@ -315,7 +309,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
 
                 if (req.RequestUri.Host == "www.romsgames.net" && req.Method == HttpMethod.Post)
                 {
-                    return JsonResponse(@"{ ""downloadUrl"": ""https://cdn.example.com/rom.zip"" }");
+                    return JsonResponse(@"{ ""downloadUrl"": ""https://dlpsgame.com/rom.zip"" }");
                 }
 
                 return BytesResponse("from-" + req.RequestUri.AbsolutePath);
@@ -376,7 +370,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
                 return BytesResponse("done");
             });
 
-            await Subject.Download(GameWith("Active", "https://cdn.example.com/slow.bin", 100), CreateIndexer());
+            await Subject.Download(GameWith("Active", "https://dlpsgame.com/slow.bin", 100), CreateIndexer());
             await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             var active = Subject.GetItems().Single();
@@ -413,7 +407,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
                 {
                     Id = "failed",
                     Title = "FailedGame",
-                    Url = "https://cdn.example.com/fail.bin",
+                    Url = "https://dlpsgame.com/fail.bin",
                     FileName = "Game",
                     Message = "boom",
                     TotalSize = 10L,
@@ -432,8 +426,8 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
         {
             Subject.TestMessageHandler = new StubHttpMessageHandler(_ => BytesResponse("saved-content"));
 
-            await Subject.Download(GameWith("KeepFile", "https://cdn.example.com/1.bin"), CreateIndexer());
-            await Subject.Download(GameWith("DeleteAll", "https://cdn.example.com/2.bin"), CreateIndexer());
+            await Subject.Download(GameWith("KeepFile", "https://dlpsgame.com/1.bin"), CreateIndexer());
+            await Subject.Download(GameWith("DeleteAll", "https://dlpsgame.com/2.bin"), CreateIndexer());
             await Subject.WaitForTransfersAsync();
 
             var items = Subject.GetItems().ToList();

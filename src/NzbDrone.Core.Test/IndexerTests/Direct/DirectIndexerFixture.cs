@@ -91,49 +91,39 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
             request.Url.FullUri.Should().Be("https://archive.org/download/foo/bar.zip");
         }
 
-        [TestCase("http://example.com")]
-        [TestCase("https://example.com/api")]
-        public void test_should_succeed_for_valid_http_urls(string baseUrl)
+        [Test]
+        public void test_should_succeed_without_host_configuration()
         {
-            ((DirectIndexerSettings)Subject.Definition.Settings).BaseUrl = baseUrl;
-
             Subject.Test().IsValid.Should().BeTrue();
         }
 
-        [TestCase(null)]
-        [TestCase("")]
-        [TestCase("   ")]
-        [TestCase("ftp://example.com")]
-        [TestCase("not-a-url")]
-        public void test_should_fail_for_invalid_base_url(string baseUrl)
+        [TestCase("switch")]
+        [TestCase("switchports")]
+        [TestCase("nds")]
+        [TestCase("gba")]
+        [TestCase("snes")]
+        [TestCase("pc")]
+        [TestCase("win")]
+        public async Task fetch_should_search_dlarchive_for_configured_platforms(string platformId)
         {
-            ((DirectIndexerSettings)Subject.Definition.Settings).BaseUrl = baseUrl;
-
-            var result = Subject.Test();
-            result.IsValid.Should().BeFalse();
-            result.Errors.Should().Contain(e => e.PropertyName == "BaseUrl");
-        }
-
-        [Test]
-        public async Task fetch_should_search_dlarchive_and_filter_by_all_query_terms()
-        {
-            UseHandler(req =>
+            var stub = UseHandler(req =>
             {
                 req.RequestUri.Host.Should().Be("uptobox.dlarchive.my.id");
                 return JsonResponse(@"{
                     ""items"": [
-                        { ""id"": ""a b"", ""filename"": ""  Super &amp; Mario Switch.nsp  "", ""size"": 123456 },
-                        { ""id"": ""c"", ""filename"": ""Super Zelda Switch.nsp"", ""size"": 999 },
-                        { ""id"": ""d"", ""filename"": ""Mario Kart Switch.nsp"", ""size"": 42 }
+                        { ""id"": ""a b"", ""filename"": ""  Super &amp; Mario.nsp  "", ""size"": 123456 },
+                        { ""id"": ""c"", ""filename"": ""Super Zelda.nsp"", ""size"": 999 },
+                        { ""id"": ""d"", ""filename"": ""Mario Kart.nsp"", ""size"": 42 }
                     ]
                 }");
             });
 
-            var results = await Subject.Fetch(Criteria("switch", "super mario"));
+            var results = await Subject.Fetch(Criteria(platformId, "super mario"));
 
+            stub.Requests.Should().ContainSingle();
             results.Should().ContainSingle();
             var item = results[0];
-            item.Title.Should().Be("Super & Mario Switch.nsp");
+            item.Title.Should().Be("Super & Mario.nsp");
             item.DownloadUrl.Should().Be("https://uptobox.dlarchive.my.id/files_api.php?action=file-url&id=a%20b");
             item.Guid.Should().Be("dlarchive:" + item.DownloadUrl);
             item.Size.Should().Be(123456);
@@ -142,50 +132,75 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
             item.IndexerId.Should().Be(42);
         }
 
-        [Test]
-        public async Task fetch_should_search_romsgames_and_archive_for_nes()
+        [TestCase("nes", "nintendo")]
+        [TestCase("gb", "gameboy")]
+        [TestCase("gbc", "gameboy-color")]
+        [TestCase("n64", "nintendo-64")]
+        [TestCase("3ds", "nintendo-3ds")]
+        [TestCase("gc", "gamecube")]
+        [TestCase("wii", "nintendo-wii")]
+        [TestCase("ps1", "playstation")]
+        [TestCase("psx", "playstation")]
+        [TestCase("ps2", "playstation-2")]
+        [TestCase("psp", "playstation-portable")]
+        [TestCase("genesis", "sega-genesis")]
+        [TestCase("mastersystem", "sega-master-system")]
+        [TestCase("sms", "sega-master-system")]
+        [TestCase("dreamcast", "sega-dreamcast")]
+        [TestCase("saturn", "sega-saturn")]
+        [TestCase("mame", "mame")]
+        [TestCase("neogeo", "snk-neo-geo")]
+        public async Task fetch_should_search_only_romsgames_for_rom_platforms(string platformId, string expectedSlug)
         {
             var stub = UseHandler(req =>
             {
-                if (req.RequestUri.Host == "www.romsgames.net")
-                {
-                    req.Headers.GetValues("X-Requested-With").Should().Contain("XMLHttpRequest");
-                    return JsonResponse(@"[
-                        { ""name"": ""Contra &amp; More"", ""url"": ""/nintendo-rom-contra/"" },
-                        { ""name"": ""Contra SNES"", ""url"": ""/super-nintendo-rom-contra/"" },
-                        { ""name"": ""   "", ""url"": ""/nintendo-rom-empty/"" }
-                    ]");
-                }
-
-                if (req.RequestUri.Host == "archive.org")
-                {
-                    return JsonResponse(@"{
-                        ""response"": {
-                            ""docs"": [
-                                { ""identifier"": ""contra nes"", ""title"": ""Contra (USA)"" },
-                                { ""identifier"": """", ""title"": ""Missing Id"" }
-                            ]
-                        }
-                    }");
-                }
-
-                return new HttpResponseMessage(HttpStatusCode.NotFound);
+                req.RequestUri.Host.Should().Be("www.romsgames.net");
+                req.Headers.GetValues("X-Requested-With").Should().Contain("XMLHttpRequest");
+                return JsonResponse($@"[
+                    {{ ""name"": ""Test &amp; More"", ""url"": ""/{expectedSlug}-rom-test/"" }},
+                    {{ ""name"": ""Wrong Platform"", ""url"": ""/other-rom-test/"" }},
+                    {{ ""name"": ""   "", ""url"": ""/{expectedSlug}-rom-empty/"" }}
+                ]");
             });
 
-            var results = await Subject.Fetch(Criteria("nes", "contra"));
+            var results = await Subject.Fetch(Criteria(platformId, "test"));
 
-            stub.Requests.Should().HaveCount(2);
+            stub.Requests.Should().ContainSingle();
+            results.Should().ContainSingle();
+            results[0].Title.Should().Be("Test & More");
+            results[0].DownloadUrl.Should().Be($"https://www.romsgames.net/{expectedSlug}-rom-test/");
+            results[0].Guid.Should().Be($"romsgames:https://www.romsgames.net/{expectedSlug}-rom-test/");
+        }
+
+        [Test]
+        public async Task fetch_should_match_mame_and_neo_geo_on_romsgames_for_arcade()
+        {
+            var stub = UseHandler(req =>
+            {
+                req.RequestUri.Host.Should().Be("www.romsgames.net");
+                return JsonResponse(@"[
+                    { ""name"": ""Metal Slug MAME"", ""url"": ""/mame-rom-metal-slug/"" },
+                    { ""name"": ""Metal Slug Neo Geo"", ""url"": ""/snk-neo-geo-rom-metal-slug/"" },
+                    { ""name"": ""Metal Slug SNES"", ""url"": ""/super-nintendo-rom-metal-slug/"" }
+                ]");
+            });
+
+            var results = await Subject.Fetch(Criteria("arcade", "metal slug"));
+
+            stub.Requests.Should().ContainSingle();
             results.Should().HaveCount(2);
-            results.Should().Contain(r => r.Title == "Contra & More" && r.DownloadUrl == "https://www.romsgames.net/nintendo-rom-contra/" && r.Guid.StartsWith("romsgames:"));
-            results.Should().Contain(r => r.Title == "Contra (USA)" && r.DownloadUrl == "https://archive.org/metadata/contra%20nes" && r.Guid.StartsWith("archive.org:"));
+            results.Should().Contain(r => r.Title == "Metal Slug MAME");
+            results.Should().Contain(r => r.Title == "Metal Slug Neo Geo");
         }
 
         [TestCase("ps3", "PS3_GAMES.tsv")]
         [TestCase("psv", "PSV_GAMES.tsv")]
+        [TestCase("psvita", "PSV_GAMES.tsv")]
         public async Task fetch_should_search_nopaystation_catalog_for_platform(string platformId, string expectedFile)
         {
             UseHandler(req =>
             {
+                req.RequestUri.Host.Should().Be("nopaystation.com");
                 req.RequestUri.AbsolutePath.Should().EndWith("/" + expectedFile);
                 return TextResponse(
                     "Title\tRegion\tUnused\tPkg\tSize\n" +
@@ -203,25 +218,27 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
             results.Should().Contain(r => r.Title == "Persona BadSize" && r.Size == 0 && r.DownloadUrl == "https://nopaystation.com/pkg/bad.pkg");
         }
 
-        [Test]
-        public async Task fetch_should_search_dlpsgame_and_filter_by_platform()
+        [TestCase("ps4")]
+        [TestCase("ps5")]
+        public async Task fetch_should_search_dlpsgame_and_filter_by_platform(string platformId)
         {
+            var otherPlatform = platformId == "ps4" ? "ps5" : "ps4";
             UseHandler(req =>
             {
                 req.RequestUri.Host.Should().Be("dlpsgame.com");
-                return JsonResponse(@"[
-                    { ""title"": ""Bloodborne &#8211; GOTY"", ""url"": ""https://dlpsgame.com/bloodborne-ps4-pkg/"" },
-                    { ""title"": ""Bloodborne PS5"", ""url"": ""https://dlpsgame.com/bloodborne-ps5-pkg/"" },
-                    { ""title"": ""No Link"", ""url"": """" }
+                return JsonResponse($@"[
+                    {{ ""title"": ""Bloodborne &#8211; GOTY"", ""url"": ""https://dlpsgame.com/bloodborne-{platformId}-pkg/"" }},
+                    {{ ""title"": ""Bloodborne Other"", ""url"": ""https://dlpsgame.com/bloodborne-{otherPlatform}-pkg/"" }},
+                    {{ ""title"": ""No Link"", ""url"": """" }}
                 ]");
             });
 
-            var results = await Subject.Fetch(Criteria("ps4", "bloodborne"));
+            var results = await Subject.Fetch(Criteria(platformId, "bloodborne"));
 
             results.Should().ContainSingle();
             results[0].Title.Should().Be("Bloodborne \u2013 GOTY");
-            results[0].DownloadUrl.Should().Be("https://dlpsgame.com/bloodborne-ps4-pkg/");
-            results[0].Guid.Should().Be("dlpsgame:https://dlpsgame.com/bloodborne-ps4-pkg/");
+            results[0].DownloadUrl.Should().Be($"https://dlpsgame.com/bloodborne-{platformId}-pkg/");
+            results[0].Guid.Should().Be($"dlpsgame:https://dlpsgame.com/bloodborne-{platformId}-pkg/");
         }
 
         [Test]
@@ -244,12 +261,7 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
                     return TextResponse("Header\n");
                 }
 
-                if (req.RequestUri.Host == "dlpsgame.com")
-                {
-                    return JsonResponse(@"[]");
-                }
-
-                return JsonResponse(@"{ ""response"": { ""docs"": [] } }");
+                return JsonResponse(@"[]");
             });
 
             var results = await Subject.Fetch(Criteria(null, "halo"));
@@ -259,65 +271,47 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
                 "www.romsgames.net",
                 "uptobox.dlarchive.my.id",
                 "nopaystation.com",
-                "dlpsgame.com",
-                "archive.org"
+                "nopaystation.com",
+                "dlpsgame.com"
             });
+            stub.Requests.Where(r => r.RequestUri.Host == "nopaystation.com")
+                .Select(r => r.RequestUri.AbsolutePath)
+                .Should().BeEquivalentTo(new[] { "/tsv/PS3_GAMES.tsv", "/tsv/PSV_GAMES.tsv" });
             results.Should().ContainSingle(r => r.Title == "Halo");
         }
 
         [Test]
-        public async Task fetch_should_deduplicate_ignore_blank_queries_and_skip_disallowed_or_failing_providers()
+        public async Task fetch_for_unknown_platform_should_return_empty_without_requests()
         {
-            ((DirectIndexerSettings)Subject.Definition.Settings).ProviderHosts = "archive.org";
+            var stub = UseHandler(_ => throw new InvalidOperationException("should not be called"));
 
-            var stub = UseHandler(req =>
-            {
-                if (req.RequestUri.Host == "archive.org")
-                {
-                    return JsonResponse(@"{ ""response"": { ""docs"": [{ ""identifier"": ""same-id"", ""title"": ""Same Game"" }] } }");
-                }
+            var results = await Subject.Fetch(Criteria("xbox", "halo"));
 
-                return new HttpResponseMessage(HttpStatusCode.InternalServerError);
-            });
+            results.Should().BeEmpty();
+            stub.Requests.Should().BeEmpty();
+        }
+
+        [Test]
+        public async Task fetch_should_deduplicate_and_ignore_blank_queries()
+        {
+            var stub = UseHandler(_ => JsonResponse(@"[{ ""name"": ""Same Game"", ""url"": ""/nintendo-rom-same/"" }]"));
 
             var results = await Subject.Fetch(Criteria("nes", " ", "", "same", "SAME"));
 
-            // romsgames.net is blocked by ProviderHosts before sending a request; duplicate query "SAME" is skipped.
-            stub.Requests.Should().ContainSingle(r => r.RequestUri.Host == "archive.org");
+            stub.Requests.Should().ContainSingle();
             results.Should().ContainSingle(r => r.Title == "Same Game");
         }
 
         [Test]
         public async Task fetch_should_stop_after_reaching_result_limit()
         {
-            var docs = string.Join(",", Enumerable.Range(1, 125).Select(i => $@"{{ ""identifier"": ""id-{i}"", ""title"": ""Game {i}"" }}"));
-            var stub = UseHandler(_ => JsonResponse($@"{{ ""response"": {{ ""docs"": [{docs}] }} }}"));
-
-            // Use a platform with only archive? No, nes queries romsgames + archive; return empty from romsgames.
-            UseHandler(req =>
-            {
-                stub.Requests.Add(req);
-                return req.RequestUri.Host == "archive.org"
-                    ? JsonResponse($@"{{ ""response"": {{ ""docs"": [{docs}] }} }}")
-                    : JsonResponse("[]");
-            });
+            var items = string.Join(",", Enumerable.Range(1, 125).Select(i => $@"{{ ""name"": ""Game {i}"", ""url"": ""/nintendo-rom-game-{i}/"" }}"));
+            var stub = UseHandler(_ => JsonResponse($"[{items}]"));
 
             var results = await Subject.Fetch(Criteria("nes", "first", "second"));
 
             results.Should().HaveCount(125);
-            stub.Requests.Count(r => r.RequestUri.Host == "archive.org").Should().Be(1);
-        }
-
-        [Test]
-        public async Task fetch_should_allow_subdomain_of_configured_provider_host()
-        {
-            ((DirectIndexerSettings)Subject.Definition.Settings).ProviderHosts = "dlarchive.my.id";
-
-            UseHandler(_ => JsonResponse(@"{ ""items"": [{ ""id"": ""1"", ""filename"": ""Zelda.nsp"", ""size"": 10 }] }"));
-
-            var results = await Subject.Fetch(Criteria("switch", "zelda"));
-
-            results.Should().ContainSingle(r => r.Title == "Zelda.nsp");
+            stub.Requests.Should().ContainSingle();
         }
 
         [Test]

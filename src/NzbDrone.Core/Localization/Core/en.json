@@ -970,8 +970,6 @@
   "ICalTagsSeriesHelpText": "Feed will only contain series with at least one matching tag",
   "ImportAs": "Import As",
   "ImportMode": "Import Mode",
-  "IndexerSettingsDirectSource": "Source",
-  "IndexerSettingsDirectSourceHelpText": "Where this indexer searches, such as your server's URL or a path your search tool takes",
   "InLibrary": "In Library",
   "InteractiveSearchModalHeaderTitle": "Interactive Search - {title}",
   "IRC": "IRC",

@@ -22,28 +22,48 @@ namespace NzbDrone.Core.Indexers.Direct
             CheckCertificateRevocationList = true
         });
 
-        private static readonly Dictionary<string, string[]> Platforms = new(StringComparer.OrdinalIgnoreCase)
+        private static readonly Dictionary<string, (string Provider, string[] Slugs)> Platforms = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["switch"] = new[] { "dlarchive:switch" },
-            ["switchports"] = new[] { "dlarchive:switch" },
-            ["nds"] = new[] { "dlarchive:nds" },
-            ["gba"] = new[] { "dlarchive:gba" },
-            ["snes"] = new[] { "dlarchive:snes" },
-            ["pc"] = new[] { "dlarchive:pc" },
-            ["ps3"] = new[] { "nps:ps3" },
-            ["psv"] = new[] { "nps:psv" },
-            ["ps4"] = new[] { "dlpsgame:ps4" },
-            ["ps5"] = new[] { "dlpsgame:ps5" },
-            ["nes"] = new[] { "romsgames:nintendo", "archive:nes" },
-            ["gb"] = new[] { "romsgames:gameboy", "archive:gb" },
-            ["gbc"] = new[] { "romsgames:gameboy-color", "archive:gbc" },
-            ["n64"] = new[] { "romsgames:nintendo-64", "archive:n64" },
-            ["3ds"] = new[] { "romsgames:nintendo-3ds", "archive:3ds" },
-            ["gc"] = new[] { "romsgames:gamecube", "archive:gc" },
-            ["wii"] = new[] { "romsgames:nintendo-wii", "archive:wii" },
-            ["ps1"] = new[] { "romsgames:playstation", "archive:ps1" },
-            ["ps2"] = new[] { "romsgames:playstation-2", "archive:ps2" },
-            ["psp"] = new[] { "romsgames:playstation-portable", "archive:psp" }
+            ["switch"] = ("dlarchive", new[] { "switch" }),
+            ["switchports"] = ("dlarchive", new[] { "switch" }),
+            ["nds"] = ("dlarchive", new[] { "nds" }),
+            ["gba"] = ("dlarchive", new[] { "gba" }),
+            ["snes"] = ("dlarchive", new[] { "snes" }),
+            ["pc"] = ("dlarchive", new[] { "pc" }),
+            ["win"] = ("dlarchive", new[] { "pc" }),
+            ["nes"] = ("romsgames", new[] { "nintendo" }),
+            ["gb"] = ("romsgames", new[] { "gameboy" }),
+            ["gbc"] = ("romsgames", new[] { "gameboy-color" }),
+            ["n64"] = ("romsgames", new[] { "nintendo-64" }),
+            ["3ds"] = ("romsgames", new[] { "nintendo-3ds" }),
+            ["gc"] = ("romsgames", new[] { "gamecube" }),
+            ["wii"] = ("romsgames", new[] { "nintendo-wii" }),
+            ["ps1"] = ("romsgames", new[] { "playstation" }),
+            ["psx"] = ("romsgames", new[] { "playstation" }),
+            ["ps2"] = ("romsgames", new[] { "playstation-2" }),
+            ["psp"] = ("romsgames", new[] { "playstation-portable" }),
+            ["ps3"] = ("nps", new[] { "ps3" }),
+            ["psv"] = ("nps", new[] { "psv" }),
+            ["psvita"] = ("nps", new[] { "psv" }),
+            ["ps4"] = ("dlpsgame", new[] { "ps4" }),
+            ["ps5"] = ("dlpsgame", new[] { "ps5" }),
+            ["genesis"] = ("romsgames", new[] { "sega-genesis" }),
+            ["mastersystem"] = ("romsgames", new[] { "sega-master-system" }),
+            ["sms"] = ("romsgames", new[] { "sega-master-system" }),
+            ["dreamcast"] = ("romsgames", new[] { "sega-dreamcast" }),
+            ["saturn"] = ("romsgames", new[] { "sega-saturn" }),
+            ["arcade"] = ("romsgames", new[] { "mame", "snk-neo-geo" }),
+            ["mame"] = ("romsgames", new[] { "mame" }),
+            ["neogeo"] = ("romsgames", new[] { "snk-neo-geo" })
+        };
+
+        private static readonly (string Provider, string[] Slugs)[] DefaultProviders =
+        {
+            ("romsgames", Array.Empty<string>()),
+            ("dlarchive", Array.Empty<string>()),
+            ("nps", new[] { "ps3" }),
+            ("nps", new[] { "psv" }),
+            ("dlpsgame", Array.Empty<string>())
         };
 
         internal System.Net.Http.HttpClient HttpClient { get; set; } = DefaultClient;
@@ -65,9 +85,20 @@ namespace NzbDrone.Core.Indexers.Direct
             var results = new List<ReleaseInfo>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var platform = searchCriteria.PlatformRelease?.PlatformId?.ToLowerInvariant();
-            var providers = platform != null && Platforms.TryGetValue(platform, out var configured)
-                ? configured
-                : new[] { "romsgames:", "dlarchive:", "nps:ps3", "dlpsgame:", "archive:" };
+            (string Provider, string[] Slugs)[] providers;
+            if (string.IsNullOrWhiteSpace(platform))
+            {
+                providers = DefaultProviders;
+            }
+            else if (Platforms.TryGetValue(platform, out var configured))
+            {
+                providers = new[] { configured };
+            }
+            else
+            {
+                return CleanupReleases(results);
+            }
+
             var queries = (searchCriteria.Queries ?? new List<string>())
                 .Where(q => !string.IsNullOrWhiteSpace(q))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -75,11 +106,11 @@ namespace NzbDrone.Core.Indexers.Direct
 
             foreach (var query in queries)
             {
-                foreach (var provider in providers)
+                foreach (var (provider, slugs) in providers)
                 {
                     try
                     {
-                        foreach (var item in await SearchProvider(provider, query).ConfigureAwait(false))
+                        foreach (var item in await SearchProvider(provider, slugs, query).ConfigureAwait(false))
                         {
                             var key = item.DownloadUrl + "|" + item.Title;
                             if (seen.Add(key))
@@ -103,18 +134,15 @@ namespace NzbDrone.Core.Indexers.Direct
             return CleanupReleases(results);
         }
 
-        private async Task<IEnumerable<ReleaseInfo>> SearchProvider(string provider, string query)
+        private async Task<IEnumerable<ReleaseInfo>> SearchProvider(string kind, string[] platforms, string query)
         {
-            var parts = provider.Split(':', 2);
-            var kind = parts[0];
-            var platform = parts.Length > 1 ? parts[1] : string.Empty;
+            var platform = platforms.FirstOrDefault() ?? string.Empty;
             var encoded = Uri.EscapeDataString(query);
             var output = new List<ReleaseInfo>();
 
             if (kind == "dlarchive")
             {
                 var url = "https://uptobox.dlarchive.my.id/files_api.php?action=list&limit=200&offset=0";
-                EnsureProviderAllowed(new Uri(url));
                 using var response = await HttpClient.GetAsync(url).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
                 using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
@@ -136,7 +164,6 @@ namespace NzbDrone.Core.Indexers.Direct
             else if (kind == "romsgames")
             {
                 var url = "https://www.romsgames.net/search/hint/?q=" + encoded;
-                EnsureProviderAllowed(new Uri(url));
                 using var request = new HttpRequestMessage(HttpMethod.Get, url);
                 request.Headers.Add("X-Requested-With", "XMLHttpRequest");
                 using var response = await HttpClient.SendAsync(request).ConfigureAwait(false);
@@ -146,7 +173,7 @@ namespace NzbDrone.Core.Indexers.Direct
                 {
                     var href = GetString(item, "url");
                     var title = GetString(item, "name");
-                    if (!href.Contains("/" + platform + "-rom-", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(platform))
+                    if (platforms.Length > 0 && !platforms.Any(p => href.Contains("/" + p + "-rom-", StringComparison.OrdinalIgnoreCase)))
                     {
                         continue;
                     }
@@ -160,7 +187,6 @@ namespace NzbDrone.Core.Indexers.Direct
             else if (kind == "nps")
             {
                 var catalog = platform == "psv" ? "https://nopaystation.com/tsv/PSV_GAMES.tsv" : "https://nopaystation.com/tsv/PS3_GAMES.tsv";
-                EnsureProviderAllowed(new Uri(catalog));
                 var text = await HttpClient.GetStringAsync(catalog).ConfigureAwait(false);
                 foreach (var line in text.Split('\n').Skip(1))
                 {
@@ -179,7 +205,6 @@ namespace NzbDrone.Core.Indexers.Direct
             else if (kind == "dlpsgame")
             {
                 var url = $"https://dlpsgame.com/wp-json/wp/v2/search?search={encoded}&per_page=20";
-                EnsureProviderAllowed(new Uri(url));
                 using var response = await HttpClient.GetAsync(url).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
                 using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
@@ -198,34 +223,8 @@ namespace NzbDrone.Core.Indexers.Direct
                     }
                 }
             }
-            else if (kind == "archive")
-            {
-                var url = $"https://archive.org/advancedsearch.php?q={encoded}+AND+mediatype:software&fl[]=identifier&fl[]=title&rows=50&output=json";
-                EnsureProviderAllowed(new Uri(url));
-                using var response = await HttpClient.GetAsync(url).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
-                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
-                foreach (var item in doc.RootElement.GetProperty("response").GetProperty("docs").EnumerateArray())
-                {
-                    var id = GetString(item, "identifier");
-                    var title = GetString(item, "title");
-                    if (!string.IsNullOrWhiteSpace(id))
-                    {
-                        output.Add(Create(title, "https://archive.org/metadata/" + Uri.EscapeDataString(id), 0, "archive.org"));
-                    }
-                }
-            }
 
             return output;
-        }
-
-        private void EnsureProviderAllowed(Uri uri)
-        {
-            var hosts = (Settings.ProviderHosts ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (!hosts.Any(host => uri.Host.Equals(host, StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith("." + host, StringComparison.OrdinalIgnoreCase)))
-            {
-                throw new InvalidOperationException($"Provider API host '{uri.Host}' is not in the configured provider host list.");
-            }
         }
 
         private static ReleaseInfo Create(string title, string url, long size, string source)
@@ -249,11 +248,6 @@ namespace NzbDrone.Core.Indexers.Direct
 
         protected override Task Test(List<ValidationFailure> failures)
         {
-            if (!Uri.TryCreate(Settings.BaseUrl, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-            {
-                failures.Add(new ValidationFailure("BaseUrl", "Enter a valid HTTP or HTTPS source URL."));
-            }
-
             return Task.CompletedTask;
         }
     }
