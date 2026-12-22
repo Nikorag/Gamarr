@@ -197,5 +197,72 @@ namespace NzbDrone.Core.Test.GamesTests.Releases
         {
             Match("Nintendo 64 (No-Intro 2024-01-01) Romset").IsMatch.Should().BeFalse();
         }
+
+        [TestCase("The.Witcher.3.Wild.Hunt.Hearts.of.Stone.DLC-GROUP", 100, "Hearts of Stone")]
+        [TestCase("The Witcher 3 Hearts of Stone DLC [PC]", 75, "Hearts of Stone")]
+        public void should_match_dlc_to_its_game_with_the_dlc_name(string title, int confidence, string name)
+        {
+            GivenGame(20, "The Witcher 3: Wild Hunt", "win");
+
+            var match = Match(title, "win");
+
+            match.IsMatch.Should().BeTrue(string.Join("; ", match.Rejections));
+            match.Game.Id.Should().Be(20);
+            match.ComponentType.Should().Be(GameReleaseContentType.Dlc);
+            match.ComponentName.Should().Be(name);
+            match.Confidence.Should().Be(confidence);
+        }
+
+        [Test]
+        public void should_refuse_dlc_that_does_not_say_which()
+        {
+            GivenGame(20, "Borderlands 2", "win");
+
+            var match = Match("Borderlands.2.DLC-GROUP");
+
+            match.IsMatch.Should().BeFalse();
+            match.Rejections.Should().ContainSingle(r => r.Contains("does not say which"));
+        }
+
+        [Test]
+        public void should_match_an_update_with_its_version()
+        {
+            GivenGame(20, "Mario Kart 8 Deluxe", "switch");
+
+            var match = Match("Mario.Kart.8.Deluxe.Update.v3.0.1.NSW-GROUP");
+
+            match.IsMatch.Should().BeTrue(string.Join("; ", match.Rejections));
+            match.ComponentType.Should().Be(GameReleaseContentType.Update);
+        }
+
+        [Test]
+        public void should_refuse_an_update_without_a_version()
+        {
+            GivenGame(20, "Mario Kart 8 Deluxe", "switch");
+
+            Match("Mario.Kart.8.Deluxe.Update.NSW-GROUP").Rejections.Should().ContainSingle(r => r.Contains("which version"));
+        }
+
+        [Test]
+        public void should_match_a_game_with_all_its_dlc_as_the_game()
+        {
+            GivenGame(20, "Stardew Valley", "win");
+
+            var match = Match("Stardew Valley + DLC [PC]");
+
+            match.IsMatch.Should().BeTrue(string.Join("; ", match.Rejections));
+            match.ComponentType.Should().BeNull();
+        }
+
+        [Test]
+        public void should_read_a_game_named_like_a_dlc_as_that_game()
+        {
+            GivenGame(20, "Galactic Expansion", "snes");
+
+            var match = Match("Galactic Expansion (USA)");
+
+            match.IsMatch.Should().BeTrue(string.Join("; ", match.Rejections));
+            match.ComponentType.Should().BeNull();
+        }
     }
 }

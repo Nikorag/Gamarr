@@ -8,6 +8,7 @@ using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.IndexerSearch.Definitions;
 using NzbDrone.Core.Parser.Model;
@@ -19,6 +20,12 @@ namespace NzbDrone.Core.IndexerSearch
     {
         Task<List<DownloadDecision>> PlatformReleaseSearch(int platformReleaseId, bool monitoredOnly, bool userInvokedSearch, bool interactiveSearch);
         Task<List<DownloadDecision>> PlatformReleaseSearch(PlatformRelease platformRelease, bool monitoredOnly, bool userInvokedSearch, bool interactiveSearch);
+
+        // A DLC of the platform release.
+        Task<List<DownloadDecision>> DlcSearch(GameComponent component, bool userInvokedSearch, bool interactiveSearch);
+
+        // The platform release's updates: any version newer than the one held.
+        Task<List<DownloadDecision>> UpdateSearch(PlatformRelease platformRelease, bool userInvokedSearch, bool interactiveSearch);
     }
 
     public class ReleaseSearchService : ISearchForReleases
@@ -55,8 +62,38 @@ namespace NzbDrone.Core.IndexerSearch
 
         public async Task<List<DownloadDecision>> PlatformReleaseSearch(PlatformRelease platformRelease, bool monitoredOnly, bool userInvokedSearch, bool interactiveSearch)
         {
-            var criteria = BuildCriteria(platformRelease, monitoredOnly, userInvokedSearch, interactiveSearch);
+            return await Search(BuildCriteria(platformRelease, monitoredOnly, userInvokedSearch, interactiveSearch));
+        }
 
+        public Task<List<DownloadDecision>> DlcSearch(GameComponent component, bool userInvokedSearch, bool interactiveSearch)
+        {
+            var platformRelease = _platformReleaseService.Get(component.PlatformReleaseId);
+            var criteria = BuildCriteria(platformRelease, false, userInvokedSearch, interactiveSearch, game =>
+            {
+                // IGDB names DLC in full ("The Witcher 3: Wild Hunt - Hearts of Stone"); others get the game's title first.
+                var gameTitle = platformRelease.Title.IsNotNullOrWhiteSpace() ? platformRelease.Title : game.Title;
+
+                return GameTitleNormalizer.Clean(component.Title).StartsWith(GameTitleNormalizer.Clean(gameTitle)) ? component.Title : $"{gameTitle} {component.Title}";
+            });
+
+            criteria.ComponentType = GameComponentType.Dlc;
+            criteria.Component = component;
+
+            return Search(criteria);
+        }
+
+        public Task<List<DownloadDecision>> UpdateSearch(PlatformRelease platformRelease, bool userInvokedSearch, bool interactiveSearch)
+        {
+            var criteria = BuildCriteria(platformRelease, false, userInvokedSearch, interactiveSearch, game =>
+                $"{(platformRelease.Title.IsNotNullOrWhiteSpace() ? platformRelease.Title : game.Title)} update");
+
+            criteria.ComponentType = GameComponentType.Update;
+
+            return Search(criteria);
+        }
+
+        private async Task<List<DownloadDecision>> Search(GameSearchCriteria criteria)
+        {
             if (criteria.Queries.Empty())
             {
                 _logger.Warn("No search queries could be built for {0}; check the search query templates", criteria);
@@ -68,7 +105,7 @@ namespace NzbDrone.Core.IndexerSearch
             return DeDupeDecisions(decisions);
         }
 
-        private GameSearchCriteria BuildCriteria(PlatformRelease platformRelease, bool monitoredOnly, bool userInvokedSearch, bool interactiveSearch)
+        private GameSearchCriteria BuildCriteria(PlatformRelease platformRelease, bool monitoredOnly, bool userInvokedSearch, bool interactiveSearch, Func<Game, string> title = null)
         {
             var game = _gameService.GetGame(platformRelease.GameId);
             var platform = _platformRegistry.Find(platformRelease.PlatformId);
@@ -78,7 +115,7 @@ namespace NzbDrone.Core.IndexerSearch
                 Game = game,
                 PlatformRelease = platformRelease,
                 Platform = platform,
-                Queries = SearchQueryBuilder.Build(_configService.SearchQueryTemplates, game, platformRelease, platform),
+                Queries = SearchQueryBuilder.Build(_configService.SearchQueryTemplates, game, platformRelease, platform, title?.Invoke(game)),
                 Categories = platform?.NewznabCategories.ToList() ?? new List<int>(),
                 MonitoredOnly = monitoredOnly,
                 UserInvokedSearch = userInvokedSearch,

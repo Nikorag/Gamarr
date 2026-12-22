@@ -4,6 +4,7 @@ export default interface MediaManagement {
   archiveHandling: ArchiveHandling;
   recycleBin: string;
   recycleBinCleanupDays: number;
+  updatesToKeep: number;
   downloadPropersAndRepacks: string;
   setPermissionsLinux: boolean;
   chmodFolder: string;

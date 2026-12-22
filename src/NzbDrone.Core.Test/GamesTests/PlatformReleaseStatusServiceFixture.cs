@@ -6,6 +6,7 @@ using NzbDrone.Core.Games;
 using NzbDrone.Core.Games.Import;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
+using NzbDrone.Core.Test.GamesTests.Components;
 
 namespace NzbDrone.Core.Test.GamesTests
 {
@@ -18,6 +19,7 @@ namespace NzbDrone.Core.Test.GamesTests
         [SetUp]
         public void Setup()
         {
+            Mocker.UseInMemoryComponents();
             _release = new PlatformRelease { Id = 7, GameId = 3, PlatformId = "sms" };
             _files = new List<GameFile>();
 
@@ -60,6 +62,16 @@ namespace NzbDrone.Core.Test.GamesTests
             Subject.Handle(new GameImportedEvent { PlatformRelease = _release, GameFile = new GameFile { PlatformReleaseId = 7 } });
 
             VerifyStatus(GameStatus.Available);
+        }
+
+        [Test]
+        public void dlc_arriving_should_not_make_the_game_available()
+        {
+            var dlc = Mocker.Resolve<NzbDrone.Core.Games.Components.IGameComponentService>().GetOrAddLocalDlc(_release, "Booster Pass");
+
+            Subject.Handle(new GameImportedEvent { PlatformRelease = _release, GameFile = new GameFile { PlatformReleaseId = 7, ComponentId = dlc.Id } });
+
+            Mocker.GetMock<IPlatformReleaseRepository>().Verify(s => s.SetStatus(It.IsAny<int>(), It.IsAny<GameStatus>()), Times.Never());
         }
 
         [Test]

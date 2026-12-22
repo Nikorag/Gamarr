@@ -8,8 +8,10 @@ using NUnit.Framework;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.GameMetadata;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Platforms;
 using NzbDrone.Core.Test.Framework;
+using NzbDrone.Core.Test.GamesTests.Components;
 
 namespace NzbDrone.Core.Test.GamesTests
 {
@@ -23,6 +25,7 @@ namespace NzbDrone.Core.Test.GamesTests
         [SetUp]
         public void Setup()
         {
+            Mocker.UseInMemoryComponents();
             _inserted = new List<PlatformRelease>();
 
             Mocker.GetMock<IPlatformMappingRepository>().Setup(s => s.All()).Returns(new List<PlatformMapping>());
@@ -251,6 +254,36 @@ namespace NzbDrone.Core.Test.GamesTests
             Mocker.GetMock<IGameService>().Verify(s => s.UpdateGame(It.IsAny<Game>()), Times.Never());
             Mocker.GetMock<IPlatformReleaseService>().Verify(s => s.UpdateReleaseDates(It.Is<List<PlatformRelease>>(l => l.Single() == release)), Times.Once());
             Mocker.GetMock<IPlatformReleaseService>().Verify(s => s.Update(It.IsAny<List<PlatformRelease>>()), Times.Never());
+        }
+
+        [Test]
+        public void should_add_dlc_on_the_release_platform_and_keep_existing_dlc_on_refresh()
+        {
+            var components = Mocker.UseInMemoryComponents();
+            var game = new Game { Id = 1, Title = "The Witcher 3", MetadataSource = "igdb", MetadataId = "1" };
+            var release = new PlatformRelease { Id = 2, GameId = 1, PlatformId = "win" };
+
+            components.Add(new GameComponent { Id = 50, GameId = 1, PlatformReleaseId = 2, Type = GameComponentType.Dlc, Key = "igdb:9", Title = "Old Name", Monitored = true });
+
+            Mocker.GetMock<IGameService>().Setup(s => s.GetGames(It.IsAny<IEnumerable<int>>())).Returns(new List<Game> { game });
+            Mocker.GetMock<IPlatformReleaseService>().Setup(s => s.GetByGameId(1)).Returns(new List<PlatformRelease> { release });
+            Mocker.GetMock<IGameLookupService>().Setup(s => s.GetGame("igdb", "1", true)).Returns(new GameMetadataResult
+            {
+                Source = "igdb",
+                Title = "The Witcher 3",
+                Dlcs = new List<GameMetadataDlc>
+                {
+                    new() { SourceId = "9", Title = "Hearts of Stone", PlatformIds = new List<string> { "win" } },
+                    new() { SourceId = "10", Title = "Blood and Wine", PlatformIds = new List<string> { "win", "ps4" } },
+                    new() { SourceId = "11", Title = "Switch Only Pack", PlatformIds = new List<string> { "switch" } }
+                }
+            });
+
+            Subject.Execute(new Games.Commands.RefreshGameCommand(new List<int> { 1 }));
+
+            components.Where(c => c.Type == GameComponentType.Dlc).Select(c => c.Title).Should().BeEquivalentTo("Hearts of Stone", "Blood and Wine");
+            components.Single(c => c.Key == "igdb:9").Monitored.Should().BeTrue("renaming keeps the user's choice");
+            components.Single(c => c.Key == "igdb:10").Monitored.Should().BeFalse("new DLC starts unmonitored");
         }
     }
 }

@@ -3,6 +3,7 @@ import { ApiError, urlBase } from 'Utilities/Fetch/fetchJson';
 import getQueryString from 'Utilities/Fetch/getQueryString';
 import Game, {
   AddGamePayload,
+  GameComponent,
   GameLookup,
   Platform,
   PlatformRelease,
@@ -189,6 +190,34 @@ export function useSetPlatformReleasesMonitored() {
     mutationFn: (payload) =>
       request('/api/v1/platformrelease/monitor', 'PUT', payload),
     onSuccess: invalidate,
+  });
+}
+
+export const COMPONENTS_KEY = '/api/v1/component';
+
+// The base game, updates and DLC of one platform release.
+export function useComponents(platformReleaseId: number, enabled: boolean) {
+  return useQuery<GameComponent[], Error>({
+    queryKey: [COMPONENTS_KEY, platformReleaseId],
+    queryFn: ({ signal }) =>
+      request<GameComponent[]>(
+        `${COMPONENTS_KEY}${getQueryString({ platformReleaseId })}`,
+        'GET',
+        undefined,
+        signal
+      ),
+    enabled,
+  });
+}
+
+export function useSetComponentsMonitored() {
+  const queryClient = useQueryClient();
+
+  return useMutation<unknown, Error, { ids: number[]; monitored: boolean }>({
+    mutationFn: (payload) =>
+      request(`${COMPONENTS_KEY}/monitor`, 'PUT', payload),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: [COMPONENTS_KEY] }),
   });
 }
 

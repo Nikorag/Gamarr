@@ -140,7 +140,7 @@ namespace NzbDrone.Core.Games.Releases
             (GameReleaseContentType.Emulator, Content(@"emulators?|retroarch")),
             (GameReleaseContentType.Cheats, Content(@"cheats?|cheat\s*codes|action\s*replay\s*codes|gameshark\s*codes")),
             (GameReleaseContentType.Save, Content(@"save\s*files?|save\s*games?|savegames?|savedata|100%\s*save")),
-            (GameReleaseContentType.Dlc, Content(@"dlc")),
+            (GameReleaseContentType.Dlc, Content(@"dlcs?|season\s*pass|expansion\s*pass|expansion")),
             (GameReleaseContentType.Update, Content(@"update|updates")),
             (GameReleaseContentType.Patch, Content(@"patch|patches|ips|bps|xdelta|ups"))
         };
@@ -163,6 +163,16 @@ namespace NzbDrone.Core.Games.Releases
             var title = (releaseTitle ?? string.Empty).Trim();
 
             title = StripExtension(title, result);
+
+            // "Game incl. all DLC" is the game itself, with its DLC: the words go before anything else reads them.
+            var includesDlc = IncludesDlcRegex.Match(title);
+
+            if (includesDlc.Success)
+            {
+                result.IncludesDlc = true;
+                title = (title[..includesDlc.Index] + " " + title[(includesDlc.Index + includesDlc.Length)..]).Trim();
+            }
+
             (result.ContentType, result.ContentMarker) = DetectContentType(title);
 
             if (title.Contains('(') || title.Contains('['))
@@ -183,6 +193,11 @@ namespace NzbDrone.Core.Games.Releases
             {
                 result.Version = result.Revision;
                 result.Revision = null;
+            }
+
+            if (result.IsComponent)
+            {
+                ParseComponent(result);
             }
 
             return result;
@@ -222,6 +237,40 @@ namespace NzbDrone.Core.Games.Releases
             }
 
             return title;
+        }
+
+        private static readonly Regex IncludesDlcRegex = new(@"(?<![a-z0-9])(?:incl(?:uding|\.)?|with|plus|\+)[\s._-]*(?:all[\s._-]*)?(?:the[\s._-]*)?dlcs?(?![a-z0-9])", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex ComponentWordRegex = new(@"(?<![a-z0-9])(?:dlcs?|season\s*pass|expansion\s*pass|expansion|updates?)(?![a-z0-9])", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex UpdateVersionRegex = new(@"(?<![a-z0-9])v(\d+(?:[._]\d+)*)(?![a-z0-9])|(?<=update[\s._-]{1,3})(\d+(?:[._]\d+)+)(?![a-z0-9])", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex LoneSeparatorRegex = new(@"(?<=^|\s)[-:,+]+(?=\s|$)", RegexOptions.Compiled);
+        private static readonly Regex VersionWordRegex = new(@"(?<![a-z0-9])v?\d+(?:[. ]\d+)+(?![a-z0-9])|(?<![a-z0-9])v\d+(?![a-z0-9])", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // A DLC's title keeps its name ("The Witcher 3 Hearts of Stone"); an update's ends where the update words
+        // start ("Mario Kart 8 Deluxe Update v3 0 1" is Mario Kart 8 Deluxe).
+        private static void ParseComponent(ParsedGameRelease result)
+        {
+            var title = result.Title ?? string.Empty;
+
+            if (result.ContentType == GameReleaseContentType.Update)
+            {
+                var version = UpdateVersionRegex.Match(result.ReleaseTitle ?? string.Empty);
+
+                if (version.Success)
+                {
+                    result.UpdateVersion = (version.Groups[1].Success ? version.Groups[1].Value : version.Groups[2].Value).Replace('_', '.');
+                }
+
+                var marker = ComponentWordRegex.Match(title);
+                title = marker.Success ? title[..marker.Index] : VersionWordRegex.Replace(title, " ");
+            }
+            else
+            {
+                title = VersionWordRegex.Replace(ComponentWordRegex.Replace(title, " "), " ");
+            }
+
+            // Separators left standing alone once the words around them are gone ("The Witcher 3 - - Hearts of Stone").
+            title = LoneSeparatorRegex.Replace(title, " ");
+            result.ComponentTitle = WhitespaceRegex.Replace(title, " ").Trim().Trim('-', ':', ',', '+').Trim();
         }
 
         private static (GameReleaseContentType Type, string Marker) DetectContentType(string title)

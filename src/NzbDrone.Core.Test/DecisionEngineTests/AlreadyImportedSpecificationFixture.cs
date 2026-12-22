@@ -55,7 +55,7 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
                   .Returns(_history);
 
             Mocker.GetMock<IGameFileService>()
-                  .Setup(s => s.GetByPlatformReleaseId(_platformRelease.Id))
+                  .Setup(s => s.GetComponentFiles(It.IsAny<RemoteGame>()))
                   .Returns(new List<GameFile> { new GameFile { Id = 1, PlatformReleaseId = _platformRelease.Id } });
         }
 
@@ -90,7 +90,7 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
         public void should_be_accepted_if_platform_release_does_not_have_a_file()
         {
             Mocker.GetMock<IGameFileService>()
-                  .Setup(s => s.GetByPlatformReleaseId(_platformRelease.Id))
+                  .Setup(s => s.GetComponentFiles(It.IsAny<RemoteGame>()))
                   .Returns(new List<GameFile>());
 
             Subject.IsSatisfiedBy(_remoteGame, new()).Accepted.Should().BeTrue();

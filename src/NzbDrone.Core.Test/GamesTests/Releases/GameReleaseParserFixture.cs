@@ -164,5 +164,44 @@ namespace NzbDrone.Core.Test.GamesTests.Releases
             result.Version.Should().Be("v1.1");
             result.Revision.Should().BeNull();
         }
+
+        [TestCase("The.Witcher.3.Wild.Hunt.Hearts.of.Stone.DLC-GROUP", "The Witcher 3 Wild Hunt Hearts of Stone")]
+        [TestCase("The Witcher 3 - DLC - Hearts of Stone [PC]", "The Witcher 3 Hearts of Stone")]
+        [TestCase("Borderlands 2 Season Pass", "Borderlands 2")]
+        [TestCase("Diablo III Expansion Reaper of Souls", "Diablo III Reaper of Souls")]
+        public void should_read_dlc_releases(string title, string componentTitle)
+        {
+            var result = Subject.Parse(title);
+
+            result.ContentType.Should().Be(GameReleaseContentType.Dlc);
+            result.IsComponent.Should().BeTrue();
+            result.ComponentTitle.Should().Be(componentTitle);
+        }
+
+        [TestCase("Mario.Kart.8.Deluxe.Update.v3.0.1.NSW-GROUP", "Mario Kart 8 Deluxe", "3.0.1")]
+        [TestCase("Mario Kart 8 Deluxe [Update v196608] [NSP]", "Mario Kart 8 Deluxe", "196608")]
+        [TestCase("Some Game Update 1.2.3", "Some Game", "1.2.3")]
+        [TestCase("Some.Game.Update-GROUP", "Some Game", null)]
+        public void should_read_update_releases(string title, string componentTitle, string version)
+        {
+            var result = Subject.Parse(title);
+
+            result.ContentType.Should().Be(GameReleaseContentType.Update);
+            result.ComponentTitle.Should().Be(componentTitle);
+            result.UpdateVersion.Should().Be(version);
+        }
+
+        [TestCase("The.Witcher.3.Wild.Hunt.incl.all.DLC-GROUP", "The Witcher 3 Wild Hunt")]
+        [TestCase("Stardew Valley + DLC [PC]", "Stardew Valley")]
+        [TestCase("Some Game Including DLCs", "Some Game")]
+        [TestCase("Some.Game.with.DLC.MULTI5-GROUP", "Some Game")]
+        public void should_read_a_game_with_all_its_dlc_as_the_game(string title, string gameTitle)
+        {
+            var result = Subject.Parse(title);
+
+            result.ContentType.Should().Be(GameReleaseContentType.Game);
+            result.IncludesDlc.Should().BeTrue();
+            result.Title.Should().Be(gameTitle);
+        }
     }
 }

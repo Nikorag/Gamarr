@@ -32,6 +32,7 @@ namespace Gamarr.Api.V1.ManualImport
         public int Discs { get; set; }
         public List<Region> Regions { get; set; }
         public bool MatchesGame { get; set; }
+        public string ImportsAs { get; set; }
         public List<string> Problems { get; set; }
         public List<string> Replaces { get; set; }
     }
@@ -41,6 +42,7 @@ namespace Gamarr.Api.V1.ManualImport
         public string DownloadId { get; set; }
         public string SourcePath { get; set; }
         public int PlatformReleaseId { get; set; }
+        public int? ComponentId { get; set; }
         public List<string> SetNames { get; set; }
         public ImportTransfer Transfer { get; set; }
     }
@@ -83,6 +85,7 @@ namespace Gamarr.Api.V1.ManualImport
                     Discs = s.Set.Parts.Where(p => p.DiscNumber > 0).Select(p => p.DiscNumber).Distinct().Count(),
                     Regions = s.Set.Regions,
                     MatchesGame = s.MatchesGame,
+                    ImportsAs = s.ImportsAs,
                     Problems = s.Problems,
                     Replaces = s.Replaces
                 }).ToList() ?? new List<ManualImportSetResource>(),
@@ -100,6 +103,7 @@ namespace Gamarr.Api.V1.ManualImport
                 DownloadId = request.DownloadId,
                 SourcePath = request.SourcePath,
                 PlatformReleaseId = request.PlatformReleaseId,
+                ComponentId = request.ComponentId,
                 SetNames = request.SetNames ?? new List<string>(),
                 Transfer = request.Transfer
             };

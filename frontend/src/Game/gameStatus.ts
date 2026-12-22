@@ -11,7 +11,7 @@ export function getLibraryStatus(game: Game): LibraryStatus {
     return 'unmonitored';
   }
 
-  const available = monitored.filter((r) => r.fileCount > 0).length;
+  const available = monitored.filter((r) => r.hasGame).length;
 
   if (available === monitored.length) {
     return 'available';
@@ -32,7 +32,7 @@ export function getReleaseKind(release: PlatformRelease): ReleaseKind {
     return kinds.DEFAULT;
   }
 
-  if (release.fileCount > 0) {
+  if (release.hasGame) {
     return kinds.SUCCESS;
   }
 

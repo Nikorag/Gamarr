@@ -27,9 +27,7 @@ function GamePlatformLabels({
             release.edition ? ` (${release.edition})` : ''
           }: ${
             release.monitored
-              ? getStatusName(
-                  release.fileCount > 0 ? 'available' : release.status
-                )
+              ? getStatusName(release.hasGame ? 'available' : release.status)
               : translate('Unmonitored')
           }`}
         >

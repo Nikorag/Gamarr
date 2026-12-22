@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Platforms;
 
 namespace Gamarr.Api.V1.Games
@@ -21,15 +22,18 @@ namespace Gamarr.Api.V1.Games
         private readonly IGameExternalIdRepository _externalIdRepository;
         private readonly IPlatformRegistry _platformRegistry;
         private readonly IMapGameCoversToLocal _coverMapper;
+        private readonly IGameComponentRepository _componentRepository;
 
         public GameResourceBuilder(IPlatformReleaseRepository releaseRepository,
                                    IGameFileRepository fileRepository,
+                                   IGameComponentRepository componentRepository,
                                    IGameExternalIdRepository externalIdRepository,
                                    IPlatformRegistry platformRegistry,
                                    IMapGameCoversToLocal coverMapper)
         {
             _releaseRepository = releaseRepository;
             _fileRepository = fileRepository;
+            _componentRepository = componentRepository;
             _externalIdRepository = externalIdRepository;
             _platformRegistry = platformRegistry;
             _coverMapper = coverMapper;
@@ -40,7 +44,7 @@ namespace Gamarr.Api.V1.Games
             var releases = _releaseRepository.GetByGameId(game.Id);
             var files = _fileRepository.GetByGameId(game.Id);
 
-            return Map(game, releases, files, _externalIdRepository.GetByGameId(game.Id));
+            return Map(game, releases, files, _externalIdRepository.GetByGameId(game.Id), _componentRepository.GetNonBaseIds());
         }
 
         public List<GameResource> Build(List<Game> games)
@@ -48,21 +52,22 @@ namespace Gamarr.Api.V1.Games
             var releases = _releaseRepository.All().ToLookup(r => r.GameId);
             var files = _fileRepository.All().ToLookup(f => f.GameId);
             var externalIds = _externalIdRepository.All().ToLookup(e => e.GameId);
+            var nonBase = _componentRepository.GetNonBaseIds();
 
-            return games.Select(g => Map(g, releases[g.Id].ToList(), files[g.Id].ToList(), externalIds[g.Id].ToList())).ToList();
+            return games.Select(g => Map(g, releases[g.Id].ToList(), files[g.Id].ToList(), externalIds[g.Id].ToList(), nonBase)).ToList();
         }
 
         public PlatformReleaseResource Build(PlatformRelease release)
         {
-            return release.ToResource(_platformRegistry.Find(release.PlatformId), _fileRepository.GetByPlatformReleaseId(release.Id));
+            return release.ToResource(_platformRegistry.Find(release.PlatformId), _fileRepository.GetByPlatformReleaseId(release.Id), _componentRepository.GetNonBaseIds());
         }
 
-        private GameResource Map(Game game, List<PlatformRelease> releases, List<GameFile> files, List<GameExternalId> externalIds)
+        private GameResource Map(Game game, List<PlatformRelease> releases, List<GameFile> files, List<GameExternalId> externalIds, HashSet<int> nonBase)
         {
             var filesByRelease = files.ToLookup(f => f.PlatformReleaseId);
 
             var releaseResources = releases
-                .Select(r => r.ToResource(_platformRegistry.Find(r.PlatformId), filesByRelease[r.Id].ToList()))
+                .Select(r => r.ToResource(_platformRegistry.Find(r.PlatformId), filesByRelease[r.Id].ToList(), nonBase))
                 .OrderBy(r => r.ReleaseDate ?? System.DateTime.MaxValue)
                 .ThenBy(r => r.PlatformName)
                 .ToList();

@@ -17,6 +17,7 @@ using NzbDrone.Core.Platforms;
 using NzbDrone.Core.Profiles.Qualities;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Test.Framework;
+using NzbDrone.Core.Test.GamesTests.Components;
 
 namespace NzbDrone.Core.Test.Download.Pending.PendingReleaseServiceTests
 {
@@ -32,6 +33,7 @@ namespace NzbDrone.Core.Test.Download.Pending.PendingReleaseServiceTests
         [SetUp]
         public void Setup()
         {
+            Mocker.UseInMemoryComponents();
             Mocker.GetMock<IPlatformMappingRepository>().Setup(s => s.All()).Returns(new List<PlatformMapping>());
             Mocker.SetConstant<IGameReleaseParser>(new GameReleaseParser(Mocker.Resolve<PlatformRegistry>()));
 

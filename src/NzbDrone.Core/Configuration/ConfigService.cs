@@ -238,6 +238,14 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("ArchiveHandling", value); }
         }
 
+        // How many versions of a game's updates to keep; older ones go to the recycle bin. 0 keeps every version.
+        public int UpdatesToKeep
+        {
+            get { return GetValueInt("UpdatesToKeep", 1); }
+
+            set { SetValue("UpdatesToKeep", value); }
+        }
+
         public bool CopyUsingHardlinks
         {
             get { return GetValueBoolean("CopyUsingHardlinks", true); }

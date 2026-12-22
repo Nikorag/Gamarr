@@ -22,6 +22,9 @@ namespace NzbDrone.Core.Games
         public int GameId { get; set; }
         public int PlatformReleaseId { get; set; }
 
+        // The component (base game, update or DLC) this copy is of.
+        public int? ComponentId { get; set; }
+
         // Relative to the platform release's library folder. For a multi-part set, the entry point
         // (m3u playlist, cue sheet or first disc) that an emulator should load.
         public string RelativePath { get; set; }

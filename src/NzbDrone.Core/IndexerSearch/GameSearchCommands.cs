@@ -21,6 +21,32 @@ namespace NzbDrone.Core.IndexerSearch
         public override bool SendUpdatesToClient => true;
     }
 
+    // Search indexers for DLC (by component id).
+    public class DlcSearchCommand : Command
+    {
+        public DlcSearchCommand()
+        {
+            ComponentIds = new List<int>();
+        }
+
+        public List<int> ComponentIds { get; set; }
+
+        public override bool SendUpdatesToClient => true;
+    }
+
+    // Search indexers for newer updates of platform releases.
+    public class UpdateSearchCommand : Command
+    {
+        public UpdateSearchCommand()
+        {
+            PlatformReleaseIds = new List<int>();
+        }
+
+        public List<int> PlatformReleaseIds { get; set; }
+
+        public override bool SendUpdatesToClient => true;
+    }
+
     // Search for every monitored platform release that has no copy yet.
     public class MissingGameSearchCommand : Command
     {

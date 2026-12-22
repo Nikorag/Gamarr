@@ -62,7 +62,7 @@ namespace NzbDrone.Core.GameMetadata.Igdb
                 return null;
             }
 
-            var game = Query($"fields {IgdbMapper.Fields}; where id = {id}; limit 1;").FirstOrDefault(g => g.Id == id);
+            var game = Query($"fields {IgdbMapper.Fields},{IgdbMapper.DlcFields}; where id = {id}; limit 1;").FirstOrDefault(g => g.Id == id);
 
             return game == null ? null : IgdbMapper.Map(game);
         }

@@ -208,6 +208,47 @@ disc image, else the executable nearest the top of the folder.
 In a [library scan](#library-scan) each folder under a PC platform folder is one game, and a loose file there (an
 ISO or an installer) is a game of its own.
 
+## Updates and DLC
+
+Each platform release has a **base game** and can have **updates** and **DLC**. Each is tracked on its own, with its
+own files:
+
+- **DLC** is listed from IGDB when a game is refreshed (its DLC and expansions on that platform). New DLC starts
+  unmonitored; monitor the DLC you want from **DLC and updates** on the game page. DLC found in your library or in a
+  download that IGDB doesn't list is added under its own name.
+- **Updates** are known from release and file names only, by their version (`v1.2.3`, `Update 1.04`, `[v196608]`).
+  Nothing lists updates ahead of time. A platform release grabs updates newer than the newest one held only when
+  **Monitor Updates** is on in its settings (off by default).
+- A release named "Game incl. DLC" or "Game + all DLC" is the game itself.
+
+Gamarr reads what a release is from its name: `<game title> <DLC name> DLC`, `<game title> Season Pass`,
+`<game title> Update v1.2`. A DLC release must name the DLC; one that says only "DLC" is refused, because Gamarr can't
+tell which DLC it is.
+
+Updates and DLC go in the game's own folder, in the layout RomM reads:
+
+```text
+/roms/switch/Mario Kart 8 Deluxe/
+├── Mario Kart 8 Deluxe [0100152000022000][v0].nsp
+├── update/
+│   └── Mario Kart 8 Deluxe Update v3.0.1/
+│       └── Mario Kart 8 Deluxe [0100152000022800][v196608].nsp
+└── dlc/
+    └── Mario Kart 8 Deluxe Booster Course Pass/
+        └── Mario Kart 8 Deluxe [0100152000023001].nsp
+```
+
+The base game's files are never moved. When the game is a single file in the platform folder, a folder named after
+the game is made beside it for its updates and DLC. A library scan reads `update/`, `updates/`, `dlc/` and `dlcs/`
+folders inside a game's folder the same way.
+
+A DLC never replaces the game or another DLC. A new update keeps the newest **Updates to Keep** updates (default one)
+and moves the older ones to the recycling bin. A platform release counts as available, and leaves **Wanted**, only once
+it holds the base game.
+
+Automatic and RSS searches look for updates and DLC as releases appear. Gamarr doesn't search for them on a schedule:
+use **Search monitored DLC** and **Search for update** on the game page.
+
 ## Multi-disc games and playlists
 
 Files are grouped into one game by their name without disc and track tags. `(Disc 1)`, `(Disk 2)`, `(CD 3)`, `(Disc 1 of 2)` and

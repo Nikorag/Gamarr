@@ -7,6 +7,7 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.Download.TrackedDownloads;
 using NzbDrone.Core.Exceptions;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
@@ -26,6 +27,9 @@ namespace NzbDrone.Core.Games.Import
         public string DownloadId { get; set; }
         public string SourcePath { get; set; }
         public int PlatformReleaseId { get; set; }
+
+        // Import the sets as this component (the base game or a DLC); null reads it from the names.
+        public int? ComponentId { get; set; }
         public List<string> SetNames { get; set; }
         public ImportTransfer Transfer { get; set; }
 
@@ -61,6 +65,8 @@ namespace NzbDrone.Core.Games.Import
         private readonly IGameService _gameService;
         private readonly IGameFileRepository _gameFileRepository;
         private readonly IGameReleaseParser _releaseParser;
+        private readonly IGameComponentService _componentService;
+        private readonly IGameComponentResolver _componentResolver;
         private readonly IPlatformRegistry _platformRegistry;
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
@@ -71,6 +77,8 @@ namespace NzbDrone.Core.Games.Import
                                    IGameService gameService,
                                    IGameFileRepository gameFileRepository,
                                    IGameReleaseParser releaseParser,
+                                   IGameComponentService componentService,
+                                   IGameComponentResolver componentResolver,
                                    IPlatformRegistry platformRegistry,
                                    IEventAggregator eventAggregator,
                                    Logger logger)
@@ -81,6 +89,8 @@ namespace NzbDrone.Core.Games.Import
             _gameService = gameService;
             _gameFileRepository = gameFileRepository;
             _releaseParser = releaseParser;
+            _componentService = componentService;
+            _componentResolver = componentResolver;
             _platformRegistry = platformRegistry;
             _eventAggregator = eventAggregator;
             _logger = logger;
@@ -133,13 +143,48 @@ namespace NzbDrone.Core.Games.Import
 
                 foreach (var set in source.Preview.Sets)
                 {
-                    set.Replaces = GameVariants.CompetingFiles(source.PlatformRelease, _releaseParser.Parse(set.Set.Name), existing)
+                    var parsed = _releaseParser.Parse(set.Set.Name);
+                    var resolved = _componentResolver.Resolve(parsed, null, game, source.PlatformRelease);
+                    var component = resolved.Component;
+
+                    if (component == null)
+                    {
+                        set.ImportsAs = resolved.Problem;
+                        continue;
+                    }
+
+                    // A DLC or update of this game is named for the DLC or the update, not only the game.
+                    set.MatchesGame |= !component.IsBase;
+                    set.ImportsAs = Describe(component);
+                    set.Replaces = GameVariants.CompetingFiles(source.PlatformRelease, parsed, existing.Where(component.Holds))
                         .Select(f => System.IO.Path.GetFileName(f.RelativePath))
                         .ToList();
                 }
             }
 
             return source;
+        }
+
+        private GameComponent ChosenComponent(ManualImportCommand message, PlatformRelease release)
+        {
+            if (!message.ComponentId.HasValue)
+            {
+                return null;
+            }
+
+            var component = _componentService.GetByPlatformReleaseId(release.Id).FirstOrDefault(c => c.Id == message.ComponentId.Value);
+
+            return component ?? throw new NzbDroneClientException(HttpStatusCode.BadRequest, "Component {0} is not part of {1}", message.ComponentId.Value, release);
+        }
+
+        private static string Describe(GameComponent component)
+        {
+            return component.Type switch
+            {
+                GameComponentType.Update => $"Update {component.Key}",
+                GameComponentType.Dlc => $"DLC: {component.Title}",
+                _ => "Base game"
+            };
         }
 
         public void Execute(ManualImportCommand message)
@@ -162,6 +207,7 @@ namespace NzbDrone.Core.Games.Import
 
                 // The grab's details (quality, release name) only apply when the person kept the grabbed release.
                 RemoteGame = trackedDownload?.RemoteGame?.PlatformRelease?.Id == release.Id ? trackedDownload.RemoteGame : null,
+                Component = ChosenComponent(message, release),
                 DownloadItem = trackedDownload?.ImportItem ?? trackedDownload?.DownloadItem,
                 DownloadId = trackedDownload?.DownloadItem.DownloadId,
                 Transfer = message.Transfer,

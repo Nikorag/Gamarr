@@ -42,7 +42,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
 
             _logger.Debug("Performing already imported check on report");
 
-            if (!_gameFileService.GetByPlatformReleaseId(subject.PlatformRelease.Id).Any())
+            if (!_gameFileService.GetComponentFiles(subject).Any())
             {
                 _logger.Debug("Skipping already imported check for a platform release without files");
                 return DownloadSpecDecision.Accept();

@@ -50,6 +50,12 @@ namespace NzbDrone.Core.Games.Releases
                 return false;
             }
 
+            // A DLC or update download doesn't compete with one of the base game or of another DLC or version.
+            if ((left.Component?.Key ?? "base") != (right.Component?.Key ?? "base"))
+            {
+                return false;
+            }
+
             return SlotFor(left.PlatformRelease, left.ParsedRelease) == SlotFor(left.PlatformRelease, right.ParsedRelease);
         }
 

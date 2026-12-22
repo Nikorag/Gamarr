@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.DecisionEngine.Specifications;
+using NzbDrone.Core.Games.Components;
 
 namespace NzbDrone.Core.Games
 {
@@ -18,18 +19,21 @@ namespace NzbDrone.Core.Games
         private readonly IPlatformReleaseService _platformReleaseService;
         private readonly IGameService _gameService;
         private readonly IGameFileRepository _gameFileRepository;
+        private readonly IGameComponentService _componentService;
         private readonly IUpgradableSpecification _upgradableSpecification;
         private readonly ICustomFormatCalculationService _formatCalculator;
 
         public WantedService(IPlatformReleaseService platformReleaseService,
                              IGameService gameService,
                              IGameFileRepository gameFileRepository,
+                             IGameComponentService componentService,
                              IUpgradableSpecification upgradableSpecification,
                              ICustomFormatCalculationService formatCalculator)
         {
             _platformReleaseService = platformReleaseService;
             _gameService = gameService;
             _gameFileRepository = gameFileRepository;
+            _componentService = componentService;
             _upgradableSpecification = upgradableSpecification;
             _formatCalculator = formatCalculator;
         }
@@ -62,7 +66,8 @@ namespace NzbDrone.Core.Games
 
         private ILookup<int, GameFile> FilesByRelease()
         {
-            return _gameFileRepository.All().ToLookup(f => f.PlatformReleaseId);
+            // The base game's copies: a release with only an update or DLC is still missing.
+            return _componentService.BaseFiles(_gameFileRepository.All()).ToLookup(f => f.PlatformReleaseId);
         }
 
         private IEnumerable<PlatformRelease> Monitored()

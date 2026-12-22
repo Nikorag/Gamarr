@@ -29,6 +29,9 @@ namespace NzbDrone.Core.Games
         public List<RegionalRelease> RegionalReleases { get; set; }
 
         public bool Monitored { get; set; }
+
+        // Grab newer updates as they appear, keeping the number Media Management says.
+        public bool MonitorUpdates { get; set; }
         public VariantMonitoring VariantMonitoring { get; set; }
         public List<Region> PreferredRegions { get; set; }
         public List<Language> PreferredLanguages { get; set; }

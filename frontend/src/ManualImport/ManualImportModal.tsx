@@ -20,7 +20,7 @@ import Table from 'Components/Table/Table';
 import TableBody from 'Components/Table/TableBody';
 import TableRow from 'Components/Table/TableRow';
 import { getRegionName } from 'Game/regions';
-import { useGames } from 'Game/useGames';
+import { useComponents, useGames } from 'Game/useGames';
 import { inputTypes, kinds, sizes } from 'Helpers/Props';
 import { CheckInputChanged, InputChanged } from 'typings/inputs';
 import formatBytes from 'Utilities/Number/formatBytes';
@@ -101,6 +101,11 @@ function SetRow({ set, isSelected, onSelectedChange }: SetRowProps) {
             ? ` · ${set.regions.map(getRegionName).join(', ')}`
             : ''}
         </div>
+        {set.importsAs ? (
+          <div className={styles.details}>
+            {translate('ManualImportImportsAs', { component: set.importsAs })}
+          </div>
+        ) : null}
       </TableRowCell>
 
       <TableRowCell>
@@ -148,6 +153,11 @@ function ManualImportModalContent({
     number | undefined
   >(initialPlatformReleaseId);
   const [transfer, setTransfer] = useState<ImportTransfer>('auto');
+  const [componentId, setComponentId] = useState(0);
+  const { data: components = [] } = useComponents(
+    platformReleaseId ?? 0,
+    !!platformReleaseId
+  );
   const [selected, setSelected] = useState<Record<string, boolean>>({});
 
   const {
@@ -188,6 +198,30 @@ function ManualImportModalContent({
   const handlePlatformReleaseChange = useCallback(
     ({ value }: InputChanged<number>) => {
       setPlatformReleaseId(value);
+      setComponentId(0);
+    },
+    []
+  );
+
+  const componentOptions = useMemo(
+    () => [
+      { key: 0, value: translate('ManualImportDetectComponent') },
+      ...components
+        .filter((c) => c.type !== 'update')
+        .map((c) => ({
+          key: c.id,
+          value:
+            c.type === 'base'
+              ? translate('BaseGame')
+              : translate('DlcName', { name: c.title ?? c.key }),
+        })),
+    ],
+    [components]
+  );
+
+  const handleComponentChange = useCallback(
+    ({ value }: InputChanged<number>) => {
+      setComponentId(value);
     },
     []
   );
@@ -219,6 +253,7 @@ function ManualImportModalContent({
         sourcePath: downloadId ? undefined : source?.sourcePath,
         platformReleaseId,
         setNames: selectedNames,
+        componentId: componentId || undefined,
         transfer,
       },
       { onSuccess: onModalClose }
@@ -229,6 +264,7 @@ function ManualImportModalContent({
     source,
     platformReleaseId,
     selectedNames,
+    componentId,
     transfer,
     onModalClose,
   ]);
@@ -261,6 +297,20 @@ function ManualImportModalContent({
               onChange={handlePlatformReleaseChange}
             />
           </FormGroup>
+
+          {platformReleaseId && components.length > 1 ? (
+            <FormGroup size={sizes.MEDIUM}>
+              <FormLabel>{translate('ImportAs')}</FormLabel>
+              <FormInputGroup
+                type={inputTypes.SELECT}
+                name="componentId"
+                value={componentId}
+                values={componentOptions}
+                helpText={translate('ManualImportComponentHelpText')}
+                onChange={handleComponentChange}
+              />
+            </FormGroup>
+          ) : null}
 
           <FormGroup size={sizes.MEDIUM}>
             <FormLabel>{translate('ImportMode')}</FormLabel>

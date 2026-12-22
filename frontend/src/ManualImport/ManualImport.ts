@@ -14,6 +14,8 @@ export interface ManualImportSet {
   matchesGame: boolean;
   problems: string[];
   replaces: string[];
+  // What the set imports as when no component is chosen: the game, an update or a DLC.
+  importsAs?: string;
 }
 
 export interface ManualImportSource {
@@ -33,5 +35,6 @@ export interface ManualImportPayload {
   sourcePath?: string;
   platformReleaseId: number;
   setNames: string[];
+  componentId?: number;
   transfer: ImportTransfer;
 }

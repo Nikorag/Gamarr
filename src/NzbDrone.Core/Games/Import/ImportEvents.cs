@@ -42,7 +42,10 @@ namespace NzbDrone.Core.Games.Import
     {
         Manual = 0,
         Upgrade = 1,
-        MissingFromDisk = 2
+        MissingFromDisk = 2,
+
+        // An older update, beyond the number of updates to keep.
+        OldUpdate = 3
     }
 
     public class GameFileDeletedEvent : IEvent

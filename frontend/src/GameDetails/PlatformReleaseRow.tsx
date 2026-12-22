@@ -20,6 +20,7 @@ import createCommandsSelector from 'Store/Selectors/createCommandsSelector';
 import { findCommand, isCommandExecuting } from 'Utilities/Command';
 import formatBytes from 'Utilities/Number/formatBytes';
 import translate from 'Utilities/String/translate';
+import GameComponentsModal from './GameComponentsModal';
 import GameFilesModal from './GameFilesModal';
 import GameInteractiveSearchModal from './Search/GameInteractiveSearchModal';
 import styles from './GameDetails.css';
@@ -102,6 +103,18 @@ function PlatformReleaseRow({
 
   const handleFilesClose = useCallback(() => setIsFilesOpen(false), []);
 
+  const [isComponentsOpen, setIsComponentsOpen] = useState(false);
+
+  const handleComponentsPress = useCallback(
+    () => setIsComponentsOpen(true),
+    []
+  );
+
+  const handleComponentsClose = useCallback(
+    () => setIsComponentsOpen(false),
+    []
+  );
+
   return (
     <TableRow>
       <TableRowCell>
@@ -130,9 +143,7 @@ function PlatformReleaseRow({
       <TableRowCell>
         <Label kind={getReleaseKind(release)}>
           {release.monitored
-            ? getStatusName(
-                release.fileCount > 0 ? 'available' : release.status
-              )
+            ? getStatusName(release.hasGame ? 'available' : release.status)
             : translate('Unmonitored')}
         </Label>
       </TableRowCell>
@@ -161,6 +172,11 @@ function PlatformReleaseRow({
           onPress={handleFilesPress}
         />
         <IconButton
+          name={icons.COMPONENTS}
+          title={translate('DlcAndUpdates')}
+          onPress={handleComponentsPress}
+        />
+        <IconButton
           name={icons.EDIT}
           title={translate('Edit')}
           onPress={handleEditPress}
@@ -184,6 +200,13 @@ function PlatformReleaseRow({
         gameTitle={gameTitle}
         release={release}
         onModalClose={handleFilesClose}
+      />
+
+      <GameComponentsModal
+        isOpen={isComponentsOpen}
+        gameTitle={gameTitle}
+        release={release}
+        onModalClose={handleComponentsClose}
       />
     </TableRow>
   );

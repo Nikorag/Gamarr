@@ -1,13 +1,15 @@
 using System.Linq;
 using NLog;
 using NzbDrone.Core.Download;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Games.Import;
 using NzbDrone.Core.Messaging.Events;
 
 namespace NzbDrone.Core.Games
 {
-    // Keeps a platform release's status in step with its files and downloads: Available once it has a file,
-    // Downloading after a grab, DownloadFailed when that download fails, Missing when its last file goes.
+    // Keeps a platform release's status in step with its base game's files and downloads: Available once it has
+    // a copy of the base game, Downloading after a grab, DownloadFailed when that download fails, Missing when its
+    // last copy goes. Updates and DLC don't change it.
     public class PlatformReleaseStatusService : IHandle<GameGrabbedEvent>,
                                                 IHandle<GameImportedEvent>,
                                                 IHandle<DownloadFailedEvent>,
@@ -15,11 +17,13 @@ namespace NzbDrone.Core.Games
     {
         private readonly IPlatformReleaseRepository _repository;
         private readonly IGameFileRepository _gameFileRepository;
+        private readonly IGameComponentService _componentService;
         private readonly Logger _logger;
 
-        public PlatformReleaseStatusService(IPlatformReleaseRepository repository, IGameFileRepository gameFileRepository, Logger logger)
+        public PlatformReleaseStatusService(IPlatformReleaseRepository repository, IGameFileRepository gameFileRepository, IGameComponentService componentService, Logger logger)
         {
             _repository = repository;
+            _componentService = componentService;
             _gameFileRepository = gameFileRepository;
             _logger = logger;
         }
@@ -29,7 +33,7 @@ namespace NzbDrone.Core.Games
             var release = message.RemoteGame?.PlatformRelease;
 
             // An upgrade download leaves an available release available.
-            if (release != null && !HasFiles(release.Id))
+            if (release != null && IsBase(message.RemoteGame.Component) && !HasFiles(release.Id))
             {
                 SetStatus(release.Id, GameStatus.Downloading);
             }
@@ -37,7 +41,11 @@ namespace NzbDrone.Core.Games
 
         public void Handle(GameImportedEvent message)
         {
-            SetStatus(message.PlatformRelease.Id, GameStatus.Available);
+            // A DLC or update arriving doesn't make the game itself available.
+            if (_componentService.BaseFiles(new[] { message.GameFile }).Any())
+            {
+                SetStatus(message.PlatformRelease.Id, GameStatus.Available);
+            }
         }
 
         public void Handle(DownloadFailedEvent message)
@@ -57,7 +65,9 @@ namespace NzbDrone.Core.Games
             }
         }
 
-        private bool HasFiles(int platformReleaseId) => _gameFileRepository.GetByPlatformReleaseId(platformReleaseId).Any();
+        private bool HasFiles(int platformReleaseId) => _componentService.BaseFiles(_gameFileRepository.GetByPlatformReleaseId(platformReleaseId)).Any();
+
+        private static bool IsBase(GameComponent component) => component == null || component.IsBase;
 
         private void SetStatus(int platformReleaseId, GameStatus status)
         {

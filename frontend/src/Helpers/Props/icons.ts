@@ -82,6 +82,7 @@ import {
   faPlay as fasPlay,
   faPlus as fasPlus,
   faPowerOff as fasPowerOff,
+  faPuzzlePiece as fasPuzzlePiece,
   faQuestion as fasQuestion,
   faQuestionCircle as fasQuestionCircle,
   faRedoAlt as fasRedoAlt,
@@ -120,6 +121,7 @@ import {
 export const ACTIONS = fasBolt;
 export const ACTIVITY = farClock;
 export const ADD = fasPlus;
+export const COMPONENTS = fasPuzzlePiece;
 export const ALTERNATE_TITLES = farClone;
 export const ADVANCED_SETTINGS = fasCog;
 export const ARROW_LEFT = fasArrowCircleLeft;

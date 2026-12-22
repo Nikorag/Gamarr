@@ -6,6 +6,7 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.GameMetadata;
 using NzbDrone.Core.Games.Commands;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
 
@@ -21,6 +22,7 @@ namespace NzbDrone.Core.Games
         private readonly IPlatformReleaseService _platformReleaseService;
         private readonly IGameExternalIdRepository _externalIdRepository;
         private readonly IGameLookupService _lookupService;
+        private readonly IGameComponentService _componentService;
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
 
@@ -28,6 +30,7 @@ namespace NzbDrone.Core.Games
                                   IPlatformReleaseService platformReleaseService,
                                   IGameExternalIdRepository externalIdRepository,
                                   IGameLookupService lookupService,
+                                  IGameComponentService componentService,
                                   IEventAggregator eventAggregator,
                                   Logger logger)
         {
@@ -35,6 +38,7 @@ namespace NzbDrone.Core.Games
             _platformReleaseService = platformReleaseService;
             _externalIdRepository = externalIdRepository;
             _lookupService = lookupService;
+            _componentService = componentService;
             _eventAggregator = eventAggregator;
             _logger = logger;
         }
@@ -106,9 +110,41 @@ namespace NzbDrone.Core.Games
             _platformReleaseService.UpdateReleaseDates(releases);
 
             AddExternalIds(game, metadata);
+            SyncDlc(game, metadata, releases);
 
             var updated = _gameService.UpdateGameMetadata(game);
             _eventAggregator.PublishEvent(new GameRefreshedEvent(updated, new List<PlatformRelease>()));
+        }
+
+        // DLC comes from IGDB. A game described by another source is looked up on IGDB by its IGDB id, when it
+        // has one and IGDB is set up.
+        private void SyncDlc(Game game, GameMetadataResult metadata, List<PlatformRelease> releases)
+        {
+            var source = metadata.Source ?? game.MetadataSource;
+            var dlcs = metadata.Dlcs;
+
+            if (dlcs.Empty() && !ExternalIdSources.Igdb.Equals(source, StringComparison.OrdinalIgnoreCase))
+            {
+                var igdbId = _externalIdRepository.GetByGameId(game.Id).FirstOrDefault(e => e.Source == ExternalIdSources.Igdb)?.ExternalId;
+
+                if (igdbId != null)
+                {
+                    try
+                    {
+                        dlcs = _lookupService.GetGame(ExternalIdSources.Igdb, igdbId, bypassCache: true)?.Dlcs ?? dlcs;
+                        source = ExternalIdSources.Igdb;
+                    }
+                    catch (GameMetadataException ex)
+                    {
+                        _logger.Debug(ex, "Not looking up DLC for {0} on IGDB", game.Title);
+                    }
+                }
+            }
+
+            foreach (var release in releases)
+            {
+                _componentService.SyncDlc(release, dlcs, source);
+            }
         }
 
         private void AddExternalIds(Game game, GameMetadataResult metadata)

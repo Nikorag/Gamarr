@@ -203,6 +203,19 @@ function MediaManagement() {
                   {...settings.copyUsingHardlinks}
                 />
               </FormGroup>
+
+              <FormGroup size={sizes.MEDIUM}>
+                <FormLabel>{translate('UpdatesToKeep')}</FormLabel>
+
+                <FormInputGroup
+                  type={inputTypes.NUMBER}
+                  name="updatesToKeep"
+                  helpText={translate('UpdatesToKeepHelpText')}
+                  min={0}
+                  onChange={handleInputChange}
+                  {...settings.updatesToKeep}
+                />
+              </FormGroup>
             </FieldSet>
 
             {showAdvancedSettings ? (

@@ -14,6 +14,7 @@ using NzbDrone.Core.Download.History;
 using NzbDrone.Core.Download.Pending;
 using NzbDrone.Core.GameMetadata;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Games.Verification;
 using NzbDrone.Core.History;
 using NzbDrone.Core.Indexers;
@@ -131,6 +132,7 @@ namespace NzbDrone.Core.Datastore
                   .HasOne(r => r.Game, r => r.GameId)
                   .HasOne(r => r.QualityProfile, r => r.QualityProfileId);
             Mapper.Entity<GameFile>("GameFiles").RegisterModel();
+            Mapper.Entity<GameComponent>("GameComponents").RegisterModel();
             Mapper.Entity<DatFile>("DatFiles").RegisterModel();
             Mapper.Entity<DatRom>("DatRoms").RegisterModel();
             Mapper.Entity<PlatformMapping>("PlatformMappings").RegisterModel();
