@@ -71,6 +71,23 @@ export interface GameFile extends ModelBase {
   verification: VerificationStatus;
   verifiedAgainst?: string;
   dateAdded: string;
+  componentId?: number;
+}
+
+export type ComponentType = 'base' | 'update' | 'dlc';
+
+// The base game, an update or a DLC of a platform release.
+export interface GameComponent extends ModelBase {
+  gameId: number;
+  platformReleaseId: number;
+  type: ComponentType;
+  key: string;
+  title?: string;
+  monitored: boolean;
+  added: string;
+  fileCount: number;
+  sizeOnDisk: number;
+  files: GameFile[];
 }
 
 export interface PlatformRelease extends ModelBase {
@@ -83,6 +100,7 @@ export interface PlatformRelease extends ModelBase {
   releaseDate?: string;
   regionalReleases: RegionalRelease[];
   monitored: boolean;
+  monitorUpdates: boolean;
   variantMonitoring: VariantMonitoring;
   preferredRegions: Region[];
   preferredLanguages: Language[];
@@ -93,6 +111,8 @@ export interface PlatformRelease extends ModelBase {
   tags: number[];
   added: string;
   lastSearchTime?: string;
+  // Whether the game itself is held, not only its updates or DLC.
+  hasGame: boolean;
   fileCount: number;
   sizeOnDisk: number;
   files: GameFile[];

@@ -1,4 +1,5 @@
 using NzbDrone.Core.CustomFormats;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.Games.Releases
@@ -16,9 +17,11 @@ namespace NzbDrone.Core.Games.Releases
         private readonly IGameReleaseParser _releaseParser;
         private readonly IGameService _gameService;
         private readonly ICustomFormatCalculationService _formatCalculator;
+        private readonly IGameComponentResolver _componentResolver;
 
-        public RemoteGameBuilder(IGameReleaseParser releaseParser, IGameService gameService, ICustomFormatCalculationService formatCalculator)
+        public RemoteGameBuilder(IGameReleaseParser releaseParser, IGameService gameService, ICustomFormatCalculationService formatCalculator, IGameComponentResolver componentResolver)
         {
+            _componentResolver = componentResolver;
             _releaseParser = releaseParser;
             _gameService = gameService;
             _formatCalculator = formatCalculator;
@@ -47,6 +50,10 @@ namespace NzbDrone.Core.Games.Releases
         {
             var parsed = remoteGame.ParsedRelease;
 
+            var component = _componentResolver.Resolve(parsed, remoteGame.Match, remoteGame.Game, remoteGame.PlatformRelease);
+
+            remoteGame.Component = component.Component;
+            remoteGame.ComponentProblem = component.Problem;
             remoteGame.Languages = parsed.Languages;
             remoteGame.Quality = RomQualityParser.Parse(parsed, remoteGame.PlatformRelease.PlatformId);
             remoteGame.CustomFormats = _formatCalculator.ParseCustomFormat(remoteGame, remoteGame.Release.Size);

@@ -68,6 +68,28 @@ namespace NzbDrone.Core.GameMetadata.Igdb
 
         [JsonPropertyName("release_dates")]
         public List<IgdbReleaseDateResource> ReleaseDates { get; set; }
+
+        [JsonPropertyName("dlcs")]
+        public List<IgdbDlcResource> Dlcs { get; set; }
+
+        [JsonPropertyName("expansions")]
+        public List<IgdbDlcResource> Expansions { get; set; }
+    }
+
+    // A DLC or expansion: an IGDB game of its own, expanded with its name and platform ids.
+    public class IgdbDlcResource
+    {
+        [JsonPropertyName("id")]
+        public long Id { get; set; }
+
+        [JsonPropertyName("name")]
+        public string Name { get; set; }
+
+        [JsonPropertyName("first_release_date")]
+        public long? FirstReleaseDate { get; set; }
+
+        [JsonPropertyName("platforms")]
+        public List<long> Platforms { get; set; }
     }
 
     public class IgdbNamedResource

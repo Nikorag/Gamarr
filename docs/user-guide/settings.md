@@ -35,6 +35,7 @@ How downloads are imported into the library, and where the library is.
 | **Skip Free Space Check** *(advanced)* | off | Turn on if Gamarr can't read the free space of your root folder (some network shares) |
 | **Minimum Free Space** *(advanced)* | 100 MB | An import that would leave less free space than this is refused |
 | **Use Hardlinks instead of Copy** *(advanced)* | on | While a torrent is still seeding, hardlink its files into the library instead of copying them. Only works when the download and the library are on the same volume |
+| **Updates to Keep** | 1 | How many updates of each platform release to keep. When a newer update is imported, older ones go to the recycling bin. 0 keeps every update |
 
 Archives are always checked before anything is extracted. Encrypted archives, links, paths that point outside the
 archive and archives that expand far beyond their own size are refused. Extraction happens in a staging folder

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using NzbDrone.Core.Games.Components;
 
 namespace NzbDrone.Core.Games.LibraryScan
 {
@@ -94,5 +95,8 @@ namespace NzbDrone.Core.Games.LibraryScan
         public string Revision { get; set; }
         public RomReleaseFlags Flags { get; set; }
         public List<GameFilePart> Parts { get; set; }
+
+        // Set for an update or DLC found in the game folder's update/ or dlc/ folder; null for the game itself.
+        public GameComponentType? ComponentType { get; set; }
     }
 }

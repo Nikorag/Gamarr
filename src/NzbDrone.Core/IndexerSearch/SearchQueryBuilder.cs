@@ -24,7 +24,14 @@ namespace NzbDrone.Core.IndexerSearch
 
         public static List<string> Build(string templates, Game game, PlatformRelease platformRelease, PlatformDefinition platform)
         {
-            var title = platformRelease.Title.IsNotNullOrWhiteSpace() ? platformRelease.Title : game.Title;
+            return Build(templates, game, platformRelease, platform, null);
+        }
+
+        // titleOverride: what {Title} stands for in a DLC or update search ("The Witcher 3 Hearts of Stone",
+        // "Mario Kart 8 Deluxe update").
+        public static List<string> Build(string templates, Game game, PlatformRelease platformRelease, PlatformDefinition platform, string titleOverride)
+        {
+            var title = titleOverride ?? (platformRelease.Title.IsNotNullOrWhiteSpace() ? platformRelease.Title : game.Title);
             var year = platformRelease.ReleaseDate?.Year ?? game.Year;
 
             var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

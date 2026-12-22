@@ -20,6 +20,10 @@ namespace NzbDrone.Core.GameMetadata.Igdb
             "genres.name,game_modes.name,franchise.name,franchises.name," +
             "release_dates.date,release_dates.platform,release_dates.release_region.region";
 
+        // Only asked for when looking up one game: its DLC and expansions, with the platforms each is on.
+        public const string DlcFields =
+            "dlcs.name,dlcs.platforms,dlcs.first_release_date,expansions.name,expansions.platforms,expansions.first_release_date";
+
         public static GameMetadataResult Map(IgdbGameResource game)
         {
             var result = new GameMetadataResult
@@ -52,6 +56,18 @@ namespace NzbDrone.Core.GameMetadata.Igdb
                 .ToList();
 
             result.Platforms = MapPlatforms(game);
+            result.Dlcs = (game.Dlcs ?? new List<IgdbDlcResource>())
+                .Concat(game.Expansions ?? new List<IgdbDlcResource>())
+                .Where(d => d.Name.IsNotNullOrWhiteSpace())
+                .DistinctBy(d => d.Id)
+                .Select(d => new GameMetadataDlc
+                {
+                    SourceId = d.Id.ToString(),
+                    Title = d.Name,
+                    ReleaseDate = FromUnix(d.FirstReleaseDate),
+                    SourcePlatformIds = (d.Platforms ?? new List<long>()).Select(p => p.ToString()).ToList()
+                })
+                .ToList();
             result.Images = MapImages(game);
             result.ExternalIds.Add(new GameExternalId { Source = ExternalIdSources.Igdb, ExternalId = result.SourceId, Url = game.Url });
 

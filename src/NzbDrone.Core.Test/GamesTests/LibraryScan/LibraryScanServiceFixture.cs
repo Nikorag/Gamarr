@@ -11,6 +11,7 @@ using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.GameMetadata;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Games.Commands;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Games.LibraryScan;
 using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.Messaging.Commands;
@@ -19,6 +20,7 @@ using NzbDrone.Core.Profiles.Qualities;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Test.Framework;
+using NzbDrone.Core.Test.GamesTests.Components;
 using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.GamesTests.LibraryScan
@@ -35,6 +37,7 @@ namespace NzbDrone.Core.Test.GamesTests.LibraryScan
         [SetUp]
         public void Setup()
         {
+            Mocker.UseInMemoryComponents();
             _root = @"C:\roms".AsOsAgnostic();
             _files = new List<string>();
             _games = new List<Game>();
@@ -280,6 +283,45 @@ namespace NzbDrone.Core.Test.GamesTests.LibraryScan
             Mocker.GetMock<IManageCommandQueue>().Verify(s => s.Push(It.Is<RefreshGameCommand>(c => c.GameIds.Single() == 9), It.IsAny<CommandPriority>(), It.IsAny<CommandTrigger>()), Times.Once());
 
             Subject.GetReport(_root).Find(candidate.Id).Status.Should().Be(LibraryScanCandidateStatus.Imported);
+        }
+
+        [Test]
+        public void should_import_a_game_folders_updates_and_dlc_as_components()
+        {
+            GivenFiles("switch/Mario Kart 8 Deluxe/Mario Kart 8 Deluxe [0100152000022000][v0].nsp",
+                       "switch/Mario Kart 8 Deluxe/update/Mario Kart 8 Deluxe [0100152000022800][v196608].nsp",
+                       "switch/Mario Kart 8 Deluxe/dlc/Booster Course Pass/Booster Course Pass [0100152000023001].nsp");
+            GivenSearchResults("Mario Kart 8 Deluxe", "switch", Result("26758", "Mario Kart 8 Deluxe", "switch"));
+
+            var release = new PlatformRelease { Id = 5, GameId = 12, PlatformId = "switch" };
+            Mocker.GetMock<IAddGameService>().Setup(s => s.AddGame(It.IsAny<AddGameOptions>()))
+                  .Returns(new AddGameResult { Game = new Game { Id = 12 }, GameCreated = true, PlatformReleases = new List<PlatformRelease> { release } });
+            Mocker.GetMock<IGameService>().Setup(s => s.GetGame(12)).Returns(new Game { Id = 12, Title = "Mario Kart 8 Deluxe", CleanTitle = "mariokart8deluxe" });
+
+            var candidate = Subject.Scan(_root).Candidates.Single();
+
+            candidate.FileSets.Select(f => f.ComponentType).Should().BeEquivalentTo(new GameComponentType?[] { null, GameComponentType.Update, GameComponentType.Dlc });
+
+            Subject.Execute(new LibraryImportCommand
+            {
+                RootFolderPath = _root,
+                QualityProfileId = 1,
+                Items = new List<LibraryImportItem> { new() { CandidateId = candidate.Id } }
+            });
+
+            var components = Mocker.Resolve<IGameComponentService>().GetByPlatformReleaseId(5);
+
+            components.Select(c => (c.Type, c.Key)).Should().BeEquivalentTo(new[]
+            {
+                (GameComponentType.Base, "base"),
+                (GameComponentType.Update, "196608"),
+                (GameComponentType.Dlc, "local:boostercoursepass")
+            });
+
+            foreach (var component in components)
+            {
+                Mocker.GetMock<IGameFileRepository>().Verify(s => s.Insert(It.Is<GameFile>(f => f.ComponentId == component.Id)), Times.Once());
+            }
         }
 
         [Test]

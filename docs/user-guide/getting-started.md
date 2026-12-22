@@ -180,7 +180,9 @@ and has these actions:
 - **Interactive Search**: see every release found, with its match confidence and any rejections, and grab one by hand;
 - **Files**: the files in the library for this release, with their quality, region, size and DAT check result
   (see [Settings > DAT Files](settings.md#dat-files)). **Check against DATs** checks them again;
-- **Edit**: monitoring, edition, preferred regions, variants, quality profile, root folder and tags;
+- **DLC and updates**: the release's DLC and updates, which are held, and which DLC is monitored. Search for one DLC,
+  every monitored DLC, or a newer update (see [Updates and DLC](../library-organisation.md#updates-and-dlc));
+- **Edit**: monitoring, Monitor Updates, edition, preferred regions, variants, quality profile, root folder and tags;
 - **Delete**: remove this platform release, keeping the game's other platforms.
 
 ![Files of a platform release](../images/game-files.png)

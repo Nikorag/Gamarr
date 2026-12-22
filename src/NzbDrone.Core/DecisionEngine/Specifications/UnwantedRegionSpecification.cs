@@ -22,7 +22,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
 
         public DownloadSpecDecision IsSatisfiedBy(RemoteGame subject, ReleaseDecisionInformation information)
         {
-            var files = _gameFileService.GetByPlatformReleaseId(subject.PlatformRelease.Id);
+            var files = _gameFileService.GetComponentFiles(subject);
 
             if (!GameVariants.IsUnwantedRegion(subject.PlatformRelease, subject.ParsedRelease, files))
             {

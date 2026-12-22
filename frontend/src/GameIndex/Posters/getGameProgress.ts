@@ -17,7 +17,7 @@ export default function getGameProgress(game: Game): GameProgress {
   const monitored = game.platformReleases.filter((r) => r.monitored);
   const counted = monitored.length ? monitored : game.platformReleases;
   const platformCount = counted.length;
-  const availableCount = counted.filter((r) => r.fileCount > 0).length;
+  const availableCount = counted.filter((r) => r.hasGame).length;
   const progress = platformCount ? (availableCount / platformCount) * 100 : 100;
 
   const isDownloading = game.platformReleases.some(

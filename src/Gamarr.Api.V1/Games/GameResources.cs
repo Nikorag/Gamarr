@@ -13,6 +13,7 @@ namespace Gamarr.Api.V1.Games
     // A copy of a platform release in the library.
     public class GameFileResource : RestResource
     {
+        public int? ComponentId { get; set; }
         public string RelativePath { get; set; }
         public long Size { get; set; }
         public int FileCount { get; set; }
@@ -86,6 +87,7 @@ namespace Gamarr.Api.V1.Games
         public DateTime? ReleaseDate { get; set; }
         public List<RegionalRelease> RegionalReleases { get; set; }
         public bool Monitored { get; set; }
+        public bool MonitorUpdates { get; set; }
         public VariantMonitoring VariantMonitoring { get; set; }
         public List<Region> PreferredRegions { get; set; }
         public List<Language> PreferredLanguages { get; set; }
@@ -93,6 +95,9 @@ namespace Gamarr.Api.V1.Games
         public string RootFolderPath { get; set; }
         public string Path { get; set; }
         public GameStatus Status { get; set; }
+
+        // A copy of the game itself is in the library (not only an update or DLC).
+        public bool HasGame { get; set; }
         public HashSet<int> Tags { get; set; }
         public DateTime Added { get; set; }
         public DateTime? LastSearchTime { get; set; }
@@ -215,14 +220,15 @@ namespace Gamarr.Api.V1.Games
                 {
                     PlatformCount = releases.Count,
                     MonitoredPlatformCount = releases.Count(r => r.Monitored),
-                    AvailablePlatformCount = releases.Count(r => r.FileCount > 0),
+                    AvailablePlatformCount = releases.Count(r => r.HasGame),
                     FileCount = releases.Sum(r => r.FileCount),
                     SizeOnDisk = releases.Sum(r => r.SizeOnDisk)
                 }
             };
         }
 
-        public static PlatformReleaseResource ToResource(this PlatformRelease release, PlatformDefinition platform, List<GameFile> files)
+        // nonBaseComponentIds: components that are updates or DLC, whose files aren't the game.
+        public static PlatformReleaseResource ToResource(this PlatformRelease release, PlatformDefinition platform, List<GameFile> files, HashSet<int> nonBaseComponentIds)
         {
             return new PlatformReleaseResource
             {
@@ -236,6 +242,7 @@ namespace Gamarr.Api.V1.Games
                 ReleaseDate = release.ReleaseDate,
                 RegionalReleases = release.RegionalReleases,
                 Monitored = release.Monitored,
+                MonitorUpdates = release.MonitorUpdates,
                 VariantMonitoring = release.VariantMonitoring,
                 PreferredRegions = release.PreferredRegions,
                 PreferredLanguages = release.PreferredLanguages,
@@ -243,6 +250,7 @@ namespace Gamarr.Api.V1.Games
                 RootFolderPath = release.RootFolderPath,
                 Path = release.Path,
                 Status = release.Status,
+                HasGame = files.Any(f => f.ComponentId == null || !nonBaseComponentIds.Contains(f.ComponentId.Value)),
                 Tags = release.Tags,
                 Added = release.Added,
                 LastSearchTime = release.LastSearchTime,
@@ -257,6 +265,7 @@ namespace Gamarr.Api.V1.Games
             return new GameFileResource
             {
                 Id = file.Id,
+                ComponentId = file.ComponentId,
                 RelativePath = file.RelativePath,
                 Size = file.Size,
                 FileCount = file.Parts.Count,
@@ -276,6 +285,7 @@ namespace Gamarr.Api.V1.Games
             release.Title = resource.Title;
             release.Edition = string.IsNullOrWhiteSpace(resource.Edition) ? null : resource.Edition.Trim();
             release.Monitored = resource.Monitored;
+            release.MonitorUpdates = resource.MonitorUpdates;
             release.VariantMonitoring = resource.VariantMonitoring;
             release.PreferredRegions = resource.PreferredRegions ?? new List<Region>();
             release.PreferredLanguages = resource.PreferredLanguages ?? new List<Language>();

@@ -13,6 +13,7 @@ using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.GameMetadata;
 using NzbDrone.Core.Games.Commands;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Games.Import;
 using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.Messaging.Commands;
@@ -54,6 +55,8 @@ namespace NzbDrone.Core.Games.LibraryScan
         private readonly IQualityProfileService _qualityProfileService;
         private readonly IManageCommandQueue _commandQueueManager;
         private readonly IGameReleaseParser _releaseParser;
+        private readonly IGameComponentService _componentService;
+        private readonly IGameComponentResolver _componentResolver;
         private readonly ICached<LibraryScanReport> _reports;
         private readonly Logger _logger;
 
@@ -69,6 +72,8 @@ namespace NzbDrone.Core.Games.LibraryScan
                                   IQualityProfileService qualityProfileService,
                                   IManageCommandQueue commandQueueManager,
                                   IGameReleaseParser releaseParser,
+                                  IGameComponentService componentService,
+                                  IGameComponentResolver componentResolver,
                                   ICacheManager cacheManager,
                                   Logger logger)
         {
@@ -84,6 +89,8 @@ namespace NzbDrone.Core.Games.LibraryScan
             _qualityProfileService = qualityProfileService;
             _commandQueueManager = commandQueueManager;
             _releaseParser = releaseParser;
+            _componentService = componentService;
+            _componentResolver = componentResolver;
             _reports = cacheManager.GetCache<LibraryScanReport>(GetType(), "reports");
             _logger = logger;
         }
@@ -225,12 +232,22 @@ namespace NzbDrone.Core.Games.LibraryScan
 
             var existingPaths = _gameFileRepository.GetByPlatformReleaseId(release.Id).Select(f => f.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+            var game = _gameService.GetGame(release.GameId);
+
             foreach (var fileSet in candidate.FileSets.Where(f => !existingPaths.Contains(f.RelativePath)))
             {
+                var component = fileSet.ComponentType switch
+                {
+                    GameComponentType.Update => _componentService.GetOrAddUpdate(release, UpdateVersion.Find(fileSet.Name) ?? fileSet.Name),
+                    GameComponentType.Dlc => _componentResolver.FindOrAddDlc(game, release, fileSet.Name),
+                    _ => _componentService.GetBase(release)
+                };
+
                 _gameFileRepository.Insert(new GameFile
                 {
                     GameId = release.GameId,
                     PlatformReleaseId = release.Id,
+                    ComponentId = component.Id,
                     RelativePath = fileSet.RelativePath,
                     Parts = fileSet.Parts,
                     Regions = fileSet.Regions,
@@ -245,7 +262,7 @@ namespace NzbDrone.Core.Games.LibraryScan
             }
 
             // Only once its files are saved, so a failed import never leaves a release "available" with no files.
-            if (candidate.FileSets.Any())
+            if (candidate.FileSets.Any(f => f.ComponentType == null))
             {
                 release.Status = GameStatus.Available;
             }
@@ -362,6 +379,7 @@ namespace NzbDrone.Core.Games.LibraryScan
                 }
 
                 var parsed = RomFileNameParser.Parse(Path.GetFileName(gameFolder));
+                var (baseFiles, componentSets) = SplitComponents(platformFolder, gameFolder, files);
 
                 candidates.Add(new LibraryScanCandidate
                 {
@@ -371,9 +389,13 @@ namespace NzbDrone.Core.Games.LibraryScan
                     Path = gameFolder,
                     PlatformFolder = platformFolder,
                     IsGameFolder = true,
-                    FileSets = platform.FolderGames
-                        ? ToScanSets(new List<GameFileSet> { GameFileSets.BuildFolder(platformFolder, Path.GetFileName(gameFolder), files, _diskProvider.GetFileSize) })
-                        : BuildFileSets(platformFolder, files)
+                    FileSets = (baseFiles.Empty()
+                        ? new List<LibraryScanFileSet>()
+                        : platform.FolderGames
+                            ? ToScanSets(new List<GameFileSet> { GameFileSets.BuildFolder(platformFolder, Path.GetFileName(gameFolder), baseFiles, _diskProvider.GetFileSize) })
+                            : BuildFileSets(platformFolder, baseFiles))
+                        .Concat(componentSets)
+                        .ToList()
                 });
             }
 
@@ -420,6 +442,65 @@ namespace NzbDrone.Core.Games.LibraryScan
         private List<LibraryScanFileSet> BuildFileSets(string basePath, List<string> files)
         {
             return ToScanSets(GameFileSets.Build(basePath, files, _diskProvider.GetFileSize));
+        }
+
+        // RomM's layout: a game folder's update/ and dlc/ folders (or updates/, dlcs/) hold its updates and DLC.
+        // Each file or folder in them is one update or DLC.
+        private (List<string> BaseFiles, List<LibraryScanFileSet> ComponentSets) SplitComponents(string platformFolder, string gameFolder, List<string> files)
+        {
+            var baseFiles = new List<string>();
+            var byItem = new Dictionary<(GameComponentType Type, string Item), List<string>>();
+
+            foreach (var file in files)
+            {
+                var segments = gameFolder.GetRelativePath(file).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                var type = segments.Length > 1 ? ComponentFolderType(segments[0]) : null;
+
+                if (type == null)
+                {
+                    baseFiles.Add(file);
+                    continue;
+                }
+
+                var item = Path.Combine(segments[0], segments[1]);
+                var key = (type.Value, item);
+
+                if (!byItem.TryGetValue(key, out var itemFiles))
+                {
+                    byItem[key] = itemFiles = new List<string>();
+                }
+
+                itemFiles.Add(file);
+            }
+
+            var sets = byItem.OrderBy(i => i.Key.Item, StringComparer.OrdinalIgnoreCase).Select(i =>
+            {
+                var name = i.Value.Count == 1 && i.Value[0].EndsWith(i.Key.Item, StringComparison.OrdinalIgnoreCase)
+                    ? Path.GetFileNameWithoutExtension(i.Key.Item)
+                    : Path.GetFileName(i.Key.Item);
+
+                var set = ToScanSets(new List<GameFileSet> { GameFileSets.BuildFolder(platformFolder, name, i.Value, _diskProvider.GetFileSize) }).Single();
+                set.ComponentType = i.Key.Type;
+
+                return set;
+            }).ToList();
+
+            return (baseFiles, sets);
+        }
+
+        private static GameComponentType? ComponentFolderType(string folder)
+        {
+            switch (folder.ToLowerInvariant())
+            {
+                case "update":
+                case "updates":
+                    return GameComponentType.Update;
+                case "dlc":
+                case "dlcs":
+                    return GameComponentType.Dlc;
+                default:
+                    return null;
+            }
         }
 
         private static List<LibraryScanFileSet> ToScanSets(List<GameFileSet> sets)

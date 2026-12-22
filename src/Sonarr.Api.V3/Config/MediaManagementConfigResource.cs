@@ -25,6 +25,7 @@ namespace Sonarr.Api.V3.Config
         public int MinimumFreeSpaceWhenImporting { get; set; }
         public bool CopyUsingHardlinks { get; set; }
         public ArchiveHandling ArchiveHandling { get; set; }
+        public int UpdatesToKeep { get; set; }
         public bool UseScriptImport { get; set; }
         public string ScriptImportPath { get; set; }
         public bool ImportExtraFiles { get; set; }
@@ -55,6 +56,7 @@ namespace Sonarr.Api.V3.Config
                 MinimumFreeSpaceWhenImporting = model.MinimumFreeSpaceWhenImporting,
                 CopyUsingHardlinks = model.CopyUsingHardlinks,
                 ArchiveHandling = model.ArchiveHandling,
+                UpdatesToKeep = model.UpdatesToKeep,
                 UseScriptImport = model.UseScriptImport,
                 ScriptImportPath = model.ScriptImportPath,
                 ImportExtraFiles = model.ImportExtraFiles,

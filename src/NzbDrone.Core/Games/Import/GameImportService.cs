@@ -8,6 +8,7 @@ using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Download;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Games.Import.Archives;
 using NzbDrone.Core.Games.LibraryScan;
 using NzbDrone.Core.Games.Releases;
@@ -38,6 +39,9 @@ namespace NzbDrone.Core.Games.Import
         public PlatformRelease PlatformRelease { get; set; }
         public Game Game { get; set; }
         public RemoteGame RemoteGame { get; set; }
+
+        // The component (base game, update or DLC) a person chose; otherwise the download's, or read from the names.
+        public GameComponent Component { get; set; }
         public DownloadClientItem DownloadItem { get; set; }
         public string DownloadId { get; set; }
         public ImportTransfer Transfer { get; set; }
@@ -90,6 +94,9 @@ namespace NzbDrone.Core.Games.Import
         // Archive the set comes from, when it is extracted on import; null for loose files or a kept archive.
         public string FromArchive { get; set; }
         public bool MatchesGame { get; set; }
+
+        // What the set would be imported as, read from its name: "Base game", "Update 1.2.3" or "DLC: <name>".
+        public string ImportsAs { get; set; }
         public List<string> Problems { get; set; }
 
         // Library copies importing this set would replace (an upgrade), by file name.
@@ -122,6 +129,8 @@ namespace NzbDrone.Core.Games.Import
         private readonly IGameReleaseParser _releaseParser;
         private readonly IRecycleBinProvider _recycleBinProvider;
         private readonly IFileHasher _fileHasher;
+        private readonly IGameComponentService _componentService;
+        private readonly IGameComponentResolver _componentResolver;
         private readonly IConfigService _configService;
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
@@ -136,6 +145,8 @@ namespace NzbDrone.Core.Games.Import
                                  IGameReleaseParser releaseParser,
                                  IRecycleBinProvider recycleBinProvider,
                                  IFileHasher fileHasher,
+                                 IGameComponentService componentService,
+                                 IGameComponentResolver componentResolver,
                                  IConfigService configService,
                                  IEventAggregator eventAggregator,
                                  Logger logger)
@@ -150,6 +161,8 @@ namespace NzbDrone.Core.Games.Import
             _releaseParser = releaseParser;
             _recycleBinProvider = recycleBinProvider;
             _fileHasher = fileHasher;
+            _componentService = componentService;
+            _componentResolver = componentResolver;
             _configService = configService;
             _eventAggregator = eventAggregator;
             _logger = logger;
@@ -312,7 +325,7 @@ namespace NzbDrone.Core.Games.Import
                     {
                         result.Imported.Add(ImportSet(request, platform, set, basePath, staged));
                     }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DestinationAlreadyExistsException)
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DestinationAlreadyExistsException or ImportComponentException)
                     {
                         _logger.Warn(ex, "Couldn't import {0}", set.Name);
                         result.Problems.Add($"{set.Name}: {ex.Message}");
@@ -377,18 +390,29 @@ namespace NzbDrone.Core.Games.Import
             var release = request.PlatformRelease;
             var basePath = _pathBuilder.GetReleaseBasePath(release);
 
-            // A folder game always gets its own folder and keeps its layout inside it.
-            var inFolder = set.IsMultiFile || platform.FolderGames;
-            var setFolder = inFolder ? _pathBuilder.GetSetFolderName(set.Name) : string.Empty;
+            var parsed = request.RemoteGame?.ParsedRelease ?? _releaseParser.Parse(set.Name);
+            var existingFiles = _gameFileRepository.GetByPlatformReleaseId(release.Id);
+            var component = ComponentFor(request, set);
 
-            if (inFolder && setFolder.IsNullOrWhiteSpace())
+            // A folder game always gets its own folder and keeps its layout inside it. Updates and DLC go in the
+            // game's folder, under update/ and dlc/, which is where RomM looks for them.
+            var inFolder = set.IsMultiFile || platform.FolderGames || !component.IsBase;
+            var setFolderName = inFolder ? _pathBuilder.GetSetFolderName(set.Name) : string.Empty;
+
+            if (inFolder && setFolderName.IsNullOrWhiteSpace())
             {
                 throw new IOException($"'{set.Name}' can't be used as a folder name");
             }
 
-            var parsed = request.RemoteGame?.ParsedRelease ?? _releaseParser.Parse(set.Name);
-            var existingFiles = _gameFileRepository.GetByPlatformReleaseId(release.Id);
-            var replaced = GameVariants.CompetingFiles(release, parsed, existingFiles);
+            var setFolder = component.IsBase ? setFolderName : Path.Combine(GameFolder(request, existingFiles), ComponentFolder(component), setFolderName);
+
+            if (component.Id == 0)
+            {
+                component = _componentService.GetOrAddUpdate(release, component.Key);
+            }
+
+            // Only copies of the same component are replaced: a DLC never replaces the game.
+            var replaced = GameVariants.CompetingFiles(release, parsed, existingFiles.Where(component.Holds));
 
             // Each part keeps its file name; a set's parts sit together, so cue sheets still find their tracks.
             var targets = set.Parts.Select(part => new
@@ -483,6 +507,7 @@ namespace NzbDrone.Core.Games.Import
             {
                 GameId = release.GameId,
                 PlatformReleaseId = release.Id,
+                ComponentId = component.Id,
                 RelativePath = entryPoint.RelativePath,
                 Parts = importedParts,
                 Regions = set.Regions.Any() ? set.Regions : parsed.Regions,
@@ -521,7 +546,113 @@ namespace NzbDrone.Core.Games.Import
                 SourcePath = request.SourcePath
             });
 
+            if (component.Type == GameComponentType.Update)
+            {
+                RemoveOldUpdates(release, basePath);
+            }
+
             return gameFile;
+        }
+
+        private GameComponent ComponentFor(ImportRequest request, GameFileSet set)
+        {
+            if (request.Component != null)
+            {
+                return request.Component;
+            }
+
+            if (request.RemoteGame?.ComponentProblem != null)
+            {
+                throw new ImportComponentException(request.RemoteGame.ComponentProblem);
+            }
+
+            if (request.RemoteGame?.Component != null)
+            {
+                return request.RemoteGame.Component;
+            }
+
+            // No download to go by: the set's own name says whether it is an update or a DLC.
+            var resolved = _componentResolver.Resolve(_releaseParser.Parse(set.Name), null, request.Game, request.PlatformRelease);
+
+            return resolved.Component ?? throw new ImportComponentException(resolved.Problem);
+        }
+
+        private static string CommonFolder(string left, string right)
+        {
+            while (left.IsNotNullOrWhiteSpace() && !IsWithin(right, left))
+            {
+                left = Path.GetDirectoryName(left);
+            }
+
+            return left ?? string.Empty;
+        }
+
+        // folder is parent or the same folder as path (relative paths).
+        private static bool IsWithin(string path, string folder)
+        {
+            return path.Equals(folder, StringComparison.OrdinalIgnoreCase) ||
+                   path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static IEnumerable<string> Ancestors(string folder)
+        {
+            while (folder.IsNotNullOrWhiteSpace())
+            {
+                yield return folder;
+                folder = Path.GetDirectoryName(folder);
+            }
+        }
+
+        private static string ComponentFolder(GameComponent component)
+        {
+            return component.Type == GameComponentType.Update ? "update" : "dlc";
+        }
+
+        // The base game's folder, when it is in one; otherwise a folder named for the game.
+        private string GameFolder(ImportRequest request, List<GameFile> existingFiles)
+        {
+            var baseFiles = _componentService.BaseFiles(existingFiles);
+            var inFolder = baseFiles.SelectMany(f => f.Parts).Select(p => p.RelativePath)
+                .Select(p => p.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+                .FirstOrDefault(p => p.Length > 1);
+
+            if (inFolder != null)
+            {
+                return inFolder[0];
+            }
+
+            var folder = _pathBuilder.GetSetFolderName(request.PlatformRelease.Title ?? request.Game.Title);
+
+            return folder.IsNotNullOrWhiteSpace() ? folder : throw new IOException($"'{request.Game.Title}' can't be used as a folder name");
+        }
+
+        // Keeps the newest updates, as many as Media Management says; older ones go to the recycle bin.
+        private void RemoveOldUpdates(PlatformRelease release, string basePath)
+        {
+            var keep = _configService.UpdatesToKeep;
+
+            if (keep <= 0)
+            {
+                return;
+            }
+
+            var files = _gameFileRepository.GetByPlatformReleaseId(release.Id);
+            var updates = _componentService.GetByPlatformReleaseId(release.Id)
+                .Where(c => c.Type == GameComponentType.Update && files.Any(c.Holds))
+                .OrderByDescending(c => c.Key, Comparer<string>.Create(UpdateVersion.Compare))
+                .ToList();
+
+            foreach (var old in updates.Skip(keep))
+            {
+                _logger.Info("Removing update {0} of {1}: only the newest {2} are kept", old.Key, release, keep);
+
+                foreach (var file in files.Where(old.Holds))
+                {
+                    RecycleFile(basePath, file, GameFileDeleteReason.OldUpdate);
+                }
+
+                _componentService.Delete(old);
+            }
         }
 
         // Multi-disc sets for platforms that load playlists get an m3u listing each disc, unless they shipped one.
@@ -632,7 +763,7 @@ namespace NzbDrone.Core.Games.Import
             }
         }
 
-        private void RecycleFile(string basePath, GameFile old)
+        private void RecycleFile(string basePath, GameFile old, GameFileDeleteReason reason = GameFileDeleteReason.Upgrade)
         {
             foreach (var part in old.Parts)
             {
@@ -644,9 +775,19 @@ namespace NzbDrone.Core.Games.Import
                 }
             }
 
-            var folder = old.Parts.Select(p => Path.GetDirectoryName(p.RelativePath)).FirstOrDefault(f => f.IsNotNullOrWhiteSpace());
+            // When the copy's parts share a folder (a set's folder, an installed game), the folders it leaves empty
+            // go too: its sub-folders, its own folder, and the folders above it inside the release's folder (an
+            // update/ folder once its last version goes). Parts in unrelated folders leave every folder alone.
+            var partFolders = old.Parts.Select(p => Path.GetDirectoryName(p.RelativePath) ?? string.Empty).ToList();
+            var shared = partFolders.Aggregate(CommonFolder);
+            var folders = shared.IsNullOrWhiteSpace()
+                ? Enumerable.Empty<string>()
+                : partFolders.SelectMany(Ancestors)
+                    .Where(f => IsWithin(f, shared) || IsWithin(shared, f))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderByDescending(f => f.Length);
 
-            if (folder != null && old.Parts.All(p => string.Equals(Path.GetDirectoryName(p.RelativePath), folder, StringComparison.OrdinalIgnoreCase)))
+            foreach (var folder in folders)
             {
                 var full = Path.Combine(basePath, folder);
 
@@ -657,7 +798,7 @@ namespace NzbDrone.Core.Games.Import
             }
 
             _gameFileRepository.Delete(old);
-            _eventAggregator.PublishEvent(new GameFileDeletedEvent(old, GameFileDeleteReason.Upgrade));
+            _eventAggregator.PublishEvent(new GameFileDeletedEvent(old, reason));
         }
 
         private TransferMode TransferModeFor(ImportRequest request, bool staged)

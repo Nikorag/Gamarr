@@ -71,6 +71,17 @@ function EditPlatformReleaseModalContent({
           </FormGroup>
 
           <FormGroup>
+            <FormLabel>{translate('MonitorUpdates')}</FormLabel>
+            <FormInputGroup
+              type={inputTypes.CHECK}
+              name="monitorUpdates"
+              value={values.monitorUpdates}
+              helpText={translate('MonitorUpdatesHelpText')}
+              onChange={handleChange}
+            />
+          </FormGroup>
+
+          <FormGroup>
             <FormLabel>{translate('Edition')}</FormLabel>
             <FormInputGroup
               type={inputTypes.TEXT}

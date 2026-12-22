@@ -19,6 +19,7 @@ namespace NzbDrone.Core.GameMetadata
             Franchises = new List<string>();
             Images = new List<MediaCover.MediaCover>();
             ExternalIds = new List<GameExternalId>();
+            Dlcs = new List<GameMetadataDlc>();
         }
 
         public string Source { get; set; }
@@ -41,6 +42,26 @@ namespace NzbDrone.Core.GameMetadata
 
         // Ids of the same game in other sources, when the source exposes them (IGDB external_games).
         public List<GameExternalId> ExternalIds { get; set; }
+
+        // DLC and expansions, from sources that list them (IGDB).
+        public List<GameMetadataDlc> Dlcs { get; set; }
+    }
+
+    public class GameMetadataDlc
+    {
+        public GameMetadataDlc()
+        {
+            SourcePlatformIds = new List<string>();
+            PlatformIds = new List<string>();
+        }
+
+        public string SourceId { get; set; }
+        public string Title { get; set; }
+        public DateTime? ReleaseDate { get; set; }
+        public List<string> SourcePlatformIds { get; set; }
+
+        // Gamarr platform ids, resolved through the registry.
+        public List<string> PlatformIds { get; set; }
     }
 
     public class GameMetadataPlatform

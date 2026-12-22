@@ -35,6 +35,7 @@ namespace NzbDrone.Core.Configuration
         bool CopyUsingHardlinks { get; set; }
         string DatFolder { get; set; }
         ArchiveHandling ArchiveHandling { get; set; }
+        int UpdatesToKeep { get; set; }
         bool EnableMediaInfo { get; set; }
         bool UseScriptImport { get; set; }
         string ScriptImportPath { get; set; }

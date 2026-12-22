@@ -94,7 +94,18 @@ namespace NzbDrone.Core.Games.Releases
         public GameReleaseFormat Format { get; set; }
         public string ReleaseGroup { get; set; }
 
+        // The base game with all its DLC ("incl. all DLC", "+DLC").
+        public bool IncludesDlc { get; set; }
+
+        // For a DLC or update: the title with the DLC/update words and the version taken out. A DLC's is the
+        // game's title followed by the DLC's name; an update's is the game's title.
+        public string ComponentTitle { get; set; }
+
+        // An update's version ("1.2.3"), read from the whole release name.
+        public string UpdateVersion { get; set; }
+
         public bool IsGame => ContentType == GameReleaseContentType.Game;
+        public bool IsComponent => ContentType is GameReleaseContentType.Dlc or GameReleaseContentType.Update;
 
         public override string ToString() => ReleaseTitle;
     }

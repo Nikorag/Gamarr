@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.Download.Clients;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.Languages;
 using NzbDrone.Core.Qualities;
@@ -24,6 +25,13 @@ namespace NzbDrone.Core.Parser.Model
         public GameReleaseMatch Match { get; set; }
         public Game Game { get; set; }
         public PlatformRelease PlatformRelease { get; set; }
+
+        // The part of the platform release the release is: its base game, an update or a DLC. A new update
+        // version is a component that isn't saved yet.
+        public GameComponent Component { get; set; }
+
+        // Why no component could be chosen (an unknown DLC, an update without a version).
+        public string ComponentProblem { get; set; }
         public QualityModel Quality { get; set; }
         public List<Language> Languages { get; set; }
 

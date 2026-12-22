@@ -16,6 +16,7 @@ using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Platforms;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Test.Framework;
+using NzbDrone.Core.Test.GamesTests.Components;
 
 namespace NzbDrone.Core.Test.Download.TrackedDownloads
 {
@@ -29,6 +30,7 @@ namespace NzbDrone.Core.Test.Download.TrackedDownloads
         [SetUp]
         public void Setup()
         {
+            Mocker.UseInMemoryComponents();
             Mocker.GetMock<IPlatformMappingRepository>().Setup(s => s.All()).Returns(new List<PlatformMapping>());
 
             var registry = Mocker.Resolve<PlatformRegistry>();

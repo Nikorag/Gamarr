@@ -55,5 +55,8 @@ public enum DownloadRejectionReason
     DiskCustomFormatScore,
     DiskCustomFormatScoreIncrement,
     DiskUpgradesNotAllowed,
-    UnwantedRegion
+    UnwantedRegion,
+    UnknownComponent,
+    ComponentNotMonitored,
+    UpdateNotNewer
 }

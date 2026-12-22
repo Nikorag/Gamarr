@@ -142,6 +142,15 @@ namespace NzbDrone.Core.GameMetadata
                 platform.PlatformId = _platformRegistry.FindByProviderId(source.SourceKey, platform.SourcePlatformId)?.Id;
             }
 
+            foreach (var dlc in result.Dlcs)
+            {
+                dlc.PlatformIds = dlc.SourcePlatformIds
+                    .Select(p => _platformRegistry.FindByProviderId(source.SourceKey, p)?.Id)
+                    .Where(p => p != null)
+                    .Distinct()
+                    .ToList();
+            }
+
             foreach (var title in result.AlternativeTitles)
             {
                 title.CleanTitle ??= GameTitleNormalizer.Clean(title.Title);

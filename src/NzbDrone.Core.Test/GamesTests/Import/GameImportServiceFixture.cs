@@ -8,7 +8,9 @@ using NUnit.Framework;
 using NzbDrone.Common.Disk;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Download;
+using NzbDrone.Core.GameMetadata;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Games.Import;
 using NzbDrone.Core.Games.Import.Archives;
 using NzbDrone.Core.Games.Releases;
@@ -17,6 +19,7 @@ using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Platforms;
 using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Test.Framework;
+using NzbDrone.Core.Test.GamesTests.Components;
 using NzbDrone.Core.Test.GamesTests.Import.ArchiveTests;
 using NzbDrone.Test.Common;
 
@@ -36,6 +39,7 @@ namespace NzbDrone.Core.Test.GamesTests.Import
         [SetUp]
         public void Setup()
         {
+            Mocker.UseInMemoryComponents();
             _downloads = Path.Combine(TempFolder, "downloads");
             _root = Path.Combine(TempFolder, "roms");
             Directory.CreateDirectory(_downloads);
@@ -213,6 +217,102 @@ namespace NzbDrone.Core.Test.GamesTests.Import
             file.Parts.Select(p => Path.GetFileName(p.RelativePath)).Should().BeEquivalentTo("witcher3.iso", "autorun.inf");
             file.RelativePath.Should().Be(Path.Combine(folder, "witcher3.iso"));
             File.Exists(Library("win", folder, "witcher3.iso")).Should().BeTrue();
+        }
+
+        // Updates and DLC
+
+        private GameComponent GivenHeldBaseGame()
+        {
+            GivenPlatform("switch");
+            var baseComponent = Mocker.Resolve<IGameComponentService>().GetBase(_release);
+
+            Directory.CreateDirectory(Library("switch"));
+            File.WriteAllBytes(Library("switch", "Super Mario World (USA).nsp"), TestArchives.Bytes(50, 9));
+            _existing.Add(new GameFile { Id = 1, PlatformReleaseId = 1, ComponentId = baseComponent.Id, Parts = new List<GameFilePart> { new() { RelativePath = "Super Mario World (USA).nsp" } } });
+            _release.Path = Library("switch");
+
+            return baseComponent;
+        }
+
+        [Test]
+        public void should_import_dlc_into_the_games_dlc_folder_without_replacing_the_game()
+        {
+            GivenHeldBaseGame();
+            var dlc = Mocker.Resolve<IGameComponentService>().SyncDlc(_release, new[] { new GameMetadataDlc { SourceId = "7", Title = "Booster Pass" } }, "igdb").Single();
+
+            Download("Super Mario World Booster Pass DLC.nsp", TestArchives.Bytes(100, 1));
+
+            var result = Subject.Import(Request());
+
+            result.Problems.Should().BeEmpty();
+            var file = result.Imported.Single();
+
+            file.ComponentId.Should().Be(dlc.Id);
+            file.RelativePath.Should().Be(Path.Combine("Super Mario World", "dlc", "Super Mario World Booster Pass DLC", "Super Mario World Booster Pass DLC.nsp"));
+            File.Exists(Library("switch", "Super Mario World (USA).nsp")).Should().BeTrue("a DLC never replaces the game");
+            Mocker.GetMock<IRecycleBinProvider>().Verify(s => s.DeleteFile(It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+        }
+
+        [Test]
+        public void should_refuse_dlc_the_game_is_not_known_to_have()
+        {
+            GivenHeldBaseGame();
+            Download("Super Mario World Mystery DLC.nsp", TestArchives.Bytes(100, 1));
+
+            var result = Subject.Import(Request());
+
+            result.Imported.Should().BeEmpty();
+            result.Problems.Should().ContainSingle(p => p.Contains("no DLC called 'Mystery'"));
+        }
+
+        [Test]
+        public void should_keep_only_the_newest_update()
+        {
+            GivenHeldBaseGame();
+            Mocker.GetMock<IConfigService>().SetupGet(s => s.UpdatesToKeep).Returns(1);
+            Mocker.GetMock<IGameFileRepository>().Setup(s => s.Insert(It.IsAny<GameFile>())).Returns<GameFile>(f =>
+            {
+                _inserted.Add(f);
+                _existing.Add(f);
+                return f;
+            });
+
+            var components = Mocker.Resolve<IGameComponentService>();
+            var old = components.GetOrAddUpdate(_release, "1.0");
+            var oldPath = Path.Combine("Super Mario World", "update", "Super Mario World Update v1.0", "Super Mario World Update v1.0.nsp");
+            Directory.CreateDirectory(Path.GetDirectoryName(Library("switch", oldPath)));
+            File.WriteAllBytes(Library("switch", oldPath), TestArchives.Bytes(10, 3));
+            _existing.Add(new GameFile { Id = 2, PlatformReleaseId = 1, ComponentId = old.Id, Parts = new List<GameFilePart> { new() { RelativePath = oldPath } } });
+
+            Download("Super Mario World Update v2.0.nsp", TestArchives.Bytes(100, 1));
+
+            var result = Subject.Import(Request());
+
+            result.Problems.Should().BeEmpty();
+            var file = result.Imported.Single();
+
+            components.Get(file.ComponentId.Value).Key.Should().Be("2.0");
+            File.Exists(Library("switch", oldPath)).Should().BeFalse();
+            Directory.Exists(Path.GetDirectoryName(Library("switch", oldPath))).Should().BeFalse("its folder is left empty");
+            File.Exists(Library("switch", file.RelativePath)).Should().BeTrue();
+            components.GetByPlatformReleaseId(1).Should().NotContain(c => c.Key == "1.0");
+            VerifyEventPublished<GameFileDeletedEvent>();
+        }
+
+        [Test]
+        public void should_keep_every_update_when_told_to()
+        {
+            GivenHeldBaseGame();
+            Mocker.GetMock<IConfigService>().SetupGet(s => s.UpdatesToKeep).Returns(0);
+
+            var old = Mocker.Resolve<IGameComponentService>().GetOrAddUpdate(_release, "1.0");
+            _existing.Add(new GameFile { Id = 2, PlatformReleaseId = 1, ComponentId = old.Id, Parts = new List<GameFilePart> { new() { RelativePath = "old.nsp" } } });
+
+            Download("Super Mario World Update v2.0.nsp", TestArchives.Bytes(100, 1));
+
+            Subject.Import(Request()).Problems.Should().BeEmpty();
+
+            Mocker.GetMock<IGameFileRepository>().Verify(s => s.Delete(It.IsAny<GameFile>()), Times.Never());
         }
 
         // Loose files

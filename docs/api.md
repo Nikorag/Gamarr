@@ -48,6 +48,8 @@ Ids in paths are numbers unless noted. `{id}` routes on resources that have them
 | `/api/v1/platformrelease` | GET | List platform releases (optional `gameId`) |
 | `/api/v1/platformrelease/{id}` | GET, PUT, DELETE | Get, update or delete a game's release on one platform (`deleteFiles=true` to delete files) |
 | `/api/v1/platformrelease/monitor` | PUT | Set monitoring for several platform releases: `{"ids": [1, 2], "monitored": true}` |
+| `/api/v1/component` | GET | The base game, updates and DLC of a game (`gameId`) or a platform release (`platformReleaseId`), with their files |
+| `/api/v1/component/monitor` | PUT | Monitor DLC or updates: `{"ids": [5], "monitored": true}`. The base game is monitored through its platform release |
 | `/api/v1/platform` | GET | List the platform registry |
 | `/api/v1/platform/{id}` | GET | Get one platform by its string id, for example `n64` |
 | `/api/v1/metadatasource` | GET, POST | List or add metadata sources |
@@ -109,7 +111,7 @@ curl -H "X-Api-Key: YOUR_API_KEY" \
 | `/api/v1/queue/grab/{id}` | POST | Grab a pending (delayed) release now |
 | `/api/v1/queue/grab/bulk` | POST | Grab several pending releases |
 | `/api/v1/manualimport` | GET | What a download (`downloadId`) or folder (`folder`) holds for a platform release (`platformReleaseId`) |
-| `/api/v1/manualimport` | POST | Import it: `downloadId` or `sourcePath`, `platformReleaseId`, optionally `setNames` (which copies) and `transfer` |
+| `/api/v1/manualimport` | POST | Import it: `downloadId` or `sourcePath`, `platformReleaseId`, optionally `setNames` (which copies), `componentId` (import them as the base game or one DLC instead of reading it from the names) and `transfer` |
 | `/api/v1/history` | GET | History, paged, with filters |
 | `/api/v1/history/since` | GET | History since `date`, optional `eventType` |
 | `/api/v1/history/game` | GET | History for `gameId`, optional `platformReleaseId` and `eventType` |
@@ -172,6 +174,8 @@ Searches, refreshes, scans and verification run as commands. Post the command na
 | Name | Options |
 | --- | --- |
 | `GameSearch` | `platformReleaseIds` |
+| `DlcSearch` | `componentIds` (DLC to search for) |
+| `UpdateSearch` | `platformReleaseIds` |
 | `MissingGameSearch` | none |
 | `CutoffUnmetGameSearch` | none |
 | `RssSync` | none |

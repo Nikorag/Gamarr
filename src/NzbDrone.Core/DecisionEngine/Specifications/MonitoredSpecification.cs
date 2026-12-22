@@ -1,4 +1,5 @@
 using NLog;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.DecisionEngine.Specifications
@@ -36,6 +37,20 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             {
                 _logger.Debug("{0} on {1} is not monitored, skipping.", subject.Game, subject.PlatformRelease.PlatformId);
                 return DownloadSpecDecision.Reject(DownloadRejectionReason.PlatformReleaseNotMonitored, "Platform release is not monitored");
+            }
+
+            var component = subject.Component;
+
+            if (component?.Type == GameComponentType.Dlc && !component.Monitored)
+            {
+                _logger.Debug("{0} DLC {1} is not monitored, skipping.", subject.Game, component.Title);
+                return DownloadSpecDecision.Reject(DownloadRejectionReason.ComponentNotMonitored, "DLC is not monitored");
+            }
+
+            if (component?.Type == GameComponentType.Update && !subject.PlatformRelease.MonitorUpdates && !component.Monitored)
+            {
+                _logger.Debug("Updates of {0} on {1} are not monitored, skipping.", subject.Game, subject.PlatformRelease.PlatformId);
+                return DownloadSpecDecision.Reject(DownloadRejectionReason.ComponentNotMonitored, "Updates are not monitored");
             }
 
             return DownloadSpecDecision.Accept();
