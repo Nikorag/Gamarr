@@ -138,7 +138,30 @@ search checkbox, for the next game you add.
 If the game is already in the library on a platform, that platform is marked **In Library**. Adding it on a new
 platform adds a platform release to the existing game rather than a second game.
 
-## 6. The game page
+## 6. The library and the game page
+
+**Library** shows your games as posters, laid out like Sonarr's series list. The bar under each poster counts its
+platforms in the library and is coloured by status. The key is at the bottom of the page:
+
+| Colour | Meaning |
+| --- | --- |
+| Green | Every monitored platform is in the library |
+| Red | Monitored platforms are missing. The red part shows how many are in the library; with none, the whole bar is red |
+| Orange | No platform is monitored and some are missing |
+| Purple | A release is downloading or importing |
+
+The toolbar has:
+
+- **Options** (poster view only): the poster size, the text on the progress bar, and which rows show under each
+  poster (title, monitored, quality profile, platforms, tags). Sorting by year, date added, size or platforms adds a
+  row for that value.
+- **View**: **Posters**, **Compact** or **Table**.
+- **Sort**: title, year, date added, platform count or size on disk.
+- **Filter**: **All**, **Monitored Only**, **Unmonitored Only**, **Missing Games** or **Available**, and **Custom
+  Filters**. A custom filter combines conditions on title, monitored, status, platforms, genres, regions, developer,
+  publisher, year, quality profile, date added, size on disk and tags, and is saved for next time.
+
+Gamarr remembers the view, sort, filter and poster options in your browser.
 
 Click a game in the **Library** to open it.
 
