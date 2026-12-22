@@ -35,12 +35,15 @@ export interface EditDownloadClientModalContentProps {
   id?: number;
   onModalClose: () => void;
   onDeleteDownloadClientPress?: () => void;
+  // The Direct indexer this client is paired with; the pair is deleted from the indexer.
+  pairedIndexerName?: string;
 }
 
 function EditDownloadClientModalContent({
   id,
   onModalClose,
   onDeleteDownloadClientPress,
+  pairedIndexerName,
 }: EditDownloadClientModalContentProps) {
   const dispatch = useDispatch();
   const showAdvancedSettings = useShowAdvancedSettings();
@@ -131,6 +134,14 @@ function EditDownloadClientModalContent({
             validationErrors={validationErrors}
             validationWarnings={validationWarnings}
           >
+            {pairedIndexerName ? (
+              <Alert kind={kinds.INFO}>
+                {translate('DirectClientPairedInfo', {
+                  name: pairedIndexerName,
+                })}
+              </Alert>
+            ) : null}
+
             {!!message && (
               <Alert className={styles.message} kind={message.value.type}>
                 {message.value.message}
@@ -234,7 +245,7 @@ function EditDownloadClientModalContent({
       </ModalBody>
 
       <ModalFooter>
-        {id ? (
+        {id && onDeleteDownloadClientPress ? (
           <Button
             className={styles.deleteButton}
             kind={kinds.DANGER}

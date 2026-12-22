@@ -24,7 +24,13 @@ namespace NzbDrone.Core.Profiles.Delay
 
         public int GetProtocolDelay(DownloadProtocol protocol)
         {
-            return protocol == DownloadProtocol.Torrent ? TorrentDelay : UsenetDelay;
+            // Direct releases come from sources you set up yourself, so they aren't held back.
+            return protocol switch
+            {
+                DownloadProtocol.Torrent => TorrentDelay,
+                DownloadProtocol.Direct => 0,
+                _ => UsenetDelay
+            };
         }
     }
 }

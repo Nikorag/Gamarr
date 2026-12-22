@@ -6,7 +6,10 @@ import FieldSet from 'Components/FieldSet';
 import Icon from 'Components/Icon';
 import PageSectionContent from 'Components/Page/PageSectionContent';
 import { icons } from 'Helpers/Props';
-import { fetchDownloadClients } from 'Store/Actions/settingsActions';
+import {
+  fetchDownloadClients,
+  fetchIndexers,
+} from 'Store/Actions/settingsActions';
 import createSortedSectionSelector from 'Store/Selectors/createSortedSectionSelector';
 import DownloadClientModel from 'typings/DownloadClient';
 import sortByProp from 'Utilities/Array/sortByProp';
@@ -51,6 +54,8 @@ function DownloadClients() {
 
   useEffect(() => {
     dispatch(fetchDownloadClients());
+    // For the Direct clients' paired indexers.
+    dispatch(fetchIndexers());
   }, [dispatch]);
 
   return (

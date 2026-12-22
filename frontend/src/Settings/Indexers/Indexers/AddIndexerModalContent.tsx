@@ -30,16 +30,19 @@ function AddIndexerModalContent({
   const { isSchemaFetching, isSchemaPopulated, schemaError, schema } =
     useSelector((state: AppState) => state.settings.indexers);
 
-  const { usenetIndexers, torrentIndexers } = useMemo(() => {
+  const { usenetIndexers, torrentIndexers, directIndexers } = useMemo(() => {
     return schema.reduce<{
       usenetIndexers: Indexer[];
       torrentIndexers: Indexer[];
+      directIndexers: Indexer[];
     }>(
       (acc, item) => {
         if (item.protocol === 'usenet') {
           acc.usenetIndexers.push(item);
         } else if (item.protocol === 'torrent') {
           acc.torrentIndexers.push(item);
+        } else if (item.protocol === 'direct') {
+          acc.directIndexers.push(item);
         }
 
         return acc;
@@ -47,6 +50,7 @@ function AddIndexerModalContent({
       {
         usenetIndexers: [],
         torrentIndexers: [],
+        directIndexers: [],
       }
     );
   }, [schema]);
@@ -102,6 +106,27 @@ function AddIndexerModalContent({
                 })}
               </div>
             </FieldSet>
+
+            {directIndexers.length ? (
+              <FieldSet legend={translate('Direct')}>
+                <Alert kind={kinds.INFO}>
+                  {translate('DirectIndexersPairingInfo')}
+                </Alert>
+
+                <div className={styles.indexers}>
+                  {directIndexers.map((indexer) => {
+                    return (
+                      <AddIndexerItem
+                        key={indexer.implementation}
+                        {...indexer}
+                        implementation={indexer.implementation}
+                        onIndexerSelect={onIndexerSelect}
+                      />
+                    );
+                  })}
+                </div>
+              </FieldSet>
+            ) : null}
           </div>
         ) : null}
       </ModalBody>

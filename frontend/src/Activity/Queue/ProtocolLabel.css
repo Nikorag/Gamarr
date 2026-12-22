@@ -12,6 +12,13 @@
   background-color: var(--usenetColor);
 }
 
+.direct {
+  composes: label from '~Components/Label.css';
+
+  border-color: var(--themeAlternateBlue);
+  background-color: var(--themeAlternateBlue);
+}
+
 .unknown {
   composes: label from '~Components/Label.css';
 }

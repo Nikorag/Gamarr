@@ -10,6 +10,7 @@ using NzbDrone.Core.Download.Clients;
 using NzbDrone.Core.Download.Pending;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.Indexers;
+using NzbDrone.Core.Indexers.Direct;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Parser.Model;
 
@@ -29,6 +30,7 @@ namespace NzbDrone.Core.Download
         private readonly IRateLimitService _rateLimitService;
         private readonly IEventAggregator _eventAggregator;
         private readonly ISeedConfigProvider _seedConfigProvider;
+        private readonly IDirectPairingService _directPairingService;
         private readonly Logger _logger;
 
         public DownloadService(IProvideDownloadClient downloadClientProvider,
@@ -38,6 +40,7 @@ namespace NzbDrone.Core.Download
                                IRateLimitService rateLimitService,
                                IEventAggregator eventAggregator,
                                ISeedConfigProvider seedConfigProvider,
+                               IDirectPairingService directPairingService,
                                Logger logger)
         {
             _downloadClientProvider = downloadClientProvider;
@@ -47,6 +50,7 @@ namespace NzbDrone.Core.Download
             _rateLimitService = rateLimitService;
             _eventAggregator = eventAggregator;
             _seedConfigProvider = seedConfigProvider;
+            _directPairingService = directPairingService;
             _logger = logger;
         }
 
@@ -74,6 +78,9 @@ namespace NzbDrone.Core.Download
             {
                 throw new DownloadClientUnavailableException($"{remoteGame.Release.DownloadProtocol} Download client isn't configured yet");
             }
+
+            // A Direct release only goes to its indexer's paired client, and no client takes another protocol.
+            _directPairingService.EnsureCanDownload(remoteGame.Release, downloadClient);
 
             // Get the seed configuration for this release.
             remoteGame.SeedConfiguration = _seedConfigProvider.GetSeedConfiguration(remoteGame);

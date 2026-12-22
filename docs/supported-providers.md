@@ -37,6 +37,12 @@ interactive search, minimum seeders and seed goals. Don't use Jackett's "all" en
 
 **Torrent RSS Feed**: any torrent RSS feed. RSS only, no search.
 
+### DirectIndexer
+
+**Stub, not functional yet.** The indexer half of a Direct pair, for a source you run yourself, such as a tool that
+searches your NAS. Its methods only write a line to the console and return no results; they are there to be filled
+in (`src/NzbDrone.Core/Indexers/Direct/DirectIndexer.cs`). See [Direct pairs](#direct-pairs).
+
 ## Download clients
 
 See [Download clients](download-clients.md) for categories, completed download handling and paths.
@@ -117,6 +123,24 @@ finished downloads.
 **Torrent Blackhole**: saves `.torrent` files (and optionally magnet links) into a folder for another program, and
 watches a folder for finished downloads. Downloads are linked to Gamarr's grab by title, since there is no download
 id.
+
+### DirectDownload
+
+**Stub, not functional yet.** The download client half of a Direct pair. Its methods only write a line to the
+console (`src/NzbDrone.Core/Download/Clients/Direct/DirectDownload.cs`). See [Direct pairs](#direct-pairs).
+
+## Direct pairs
+
+Direct releases use their own protocol, `Direct`, next to Usenet and torrents. A Direct indexer and a Direct
+download client always work as a pair:
+
+- A Direct indexer must name its **Paired Download Client**: a Direct download client that no other indexer uses.
+  Add the client first, then the indexer.
+- Releases from a Direct indexer download only with its paired client, and a Direct client downloads nothing
+  else, even from a manual grab.
+- A paired client can't be deleted on its own. Deleting the indexer deletes its client too.
+- A Direct client with no indexer shows **Not paired**, and a health check warns about it.
+- Delay profiles don't hold Direct releases back, and blocklisting works by release title as for Usenet.
 
 ## Connections
 
