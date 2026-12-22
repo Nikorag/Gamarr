@@ -1,0 +1,11 @@
+{"id":880001,"slug":"lumen-drift","name":"Lumen Drift","name_original":"Lumen Drift",
+ "description":"<p>A drifting puzzle game.</p>","description_raw":"A drifting puzzle game.\n",
+ "released":"2019-04-18","tba":false,"background_image":"https://example.invalid/rawg-bg.jpg",
+ "alternative_names":["Lumen Drift: Deluxe","Lumen Drift"],
+ "platforms":[{"platform":{"id":4,"name":"PC","slug":"pc"},"released_at":"2019-04-18"},
+              {"platform":{"id":7,"name":"Nintendo Switch","slug":"nintendo-switch"},"released_at":"2020-10-01"}],
+ "stores":[{"id":1,"url":"https://store.steampowered.com/app/9990001/Lumen_Drift/","store":{"id":1,"name":"Steam","slug":"steam"}},
+           {"id":2,"url":"","store":{"id":6,"name":"Nintendo Store","slug":"nintendo"}}],
+ "developers":[{"id":1,"name":"Example Studio","slug":"example-studio"}],
+ "publishers":[{"id":2,"name":"Example Publishing","slug":"example-publishing"}],
+ "genres":[{"id":3,"name":"Adventure","slug":"adventure"},{"id":51,"name":"Indie","slug":"indie"}]}

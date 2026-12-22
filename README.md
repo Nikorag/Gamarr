@@ -1,10 +1,10 @@
 # <img width="24px" src="./Logo/256.png" alt="Gamarr"></img> Gamarr
 
 Gamarr manages a game (ROM) library the way Sonarr manages TV. You add games on the platforms you want, and Gamarr
-looks them up in IGDB, ScreenScraper or TheGamesDB, searches your own Newznab and Torznab indexers, sends releases
-to your download client, and imports the finished downloads into an EmuDeck, RomM or custom folder layout. It can
-check your files against DAT files you supply and tell RomM to rescan when new games arrive. Gamarr is a fork of
-[Sonarr](https://github.com/Sonarr/Sonarr).
+looks them up in IGDB, ScreenScraper, TheGamesDB, RAWG or Steam, searches your own Newznab and Torznab indexers,
+sends releases to your download client, and imports the finished downloads into an EmuDeck, RomM or custom folder
+layout. It can check your files against DAT files you supply and tell RomM to rescan when new games arrive. Gamarr is
+a fork of [Sonarr](https://github.com/Sonarr/Sonarr).
 
 ![Library](docs/images/library.png)
 
@@ -21,8 +21,8 @@ that you have the right to.
 - **Platforms**: a registry of 51 platforms with their IGDB, ScreenScraper, TheGamesDB, EmuDeck and RomM
   identifiers, file extensions, archive formats, multi-disc conventions and BIOS files. Folder names can be
   overridden per install.
-- **Metadata**: IGDB, ScreenScraper and TheGamesDB, used in the priority order you set, with failover, rate
-  limiting, retries and caching. Search by title, by title and platform ("mario kart n64") or by id ("igdb:1074").
+- **Metadata**: IGDB, ScreenScraper, TheGamesDB, RAWG and Steam, used in the priority order you set, with failover,
+  rate limiting, retries and caching. Search by title, by title and platform ("mario kart n64") or by id ("igdb:1074").
 - **Library**: cover grid, compact grid and table views; filters for text, platform, status, region, genre, year,
   quality profile and recently added; a game page with its platform releases, monitoring, editing and deletion;
   scheduled metadata refresh and local cover art. The header search finds games by title, alternative title,

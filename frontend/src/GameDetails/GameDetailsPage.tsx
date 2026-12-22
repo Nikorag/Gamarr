@@ -44,6 +44,8 @@ const sourceNames: Record<string, string> = {
   igdb: 'IGDB',
   screenscraper: 'ScreenScraper',
   thegamesdb: 'TheGamesDB',
+  steam: 'Steam',
+  rawg: 'RAWG',
   romm: 'RomM',
 };
 
