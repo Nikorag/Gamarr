@@ -127,6 +127,10 @@ id.
 
 Downloads releases from the Direct source targets, including RomsFun pages. See [Direct pairs](#direct-pairs).
 
+A RomsFun game page lists several files (mirrors). The client tries retail dumps before demos, kiosk builds, betas,
+prototypes, hacks and translations, and among those it follows the game's **Preferred Regions** (USA, Europe, World,
+Japan when none are set). If a mirror fails, it moves on to the next best.
+
 RomsFun sits behind Cloudflare, which challenges Gamarr's own requests (on Linux, whatever cookie they carry). Set the
 client's **FlareSolverr URL** to a [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) server: when RomsFun
 is challenged, the download page is loaded in FlareSolverr's browser instead. Some RomsFun ROMs ("Restricted PC") are

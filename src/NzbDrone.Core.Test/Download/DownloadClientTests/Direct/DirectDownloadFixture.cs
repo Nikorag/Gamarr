@@ -14,8 +14,11 @@ using NUnit.Framework;
 using NzbDrone.Common.Disk;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.Clients.Direct;
+using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Parser.Model;
+using NzbDrone.Core.Platforms;
 using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
@@ -53,6 +56,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
         [SetUp]
         public void Setup()
         {
+            Mocker.SetConstant<IGameReleaseParser>(new GameReleaseParser(Mocker.Resolve<PlatformRegistry>()));
             _downloadFolder = Path.Combine(Path.GetTempPath(), "gamarr-direct-test-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_downloadFolder);
 
@@ -600,6 +604,102 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             item.Message.Should().Contain("signed-in members").And.Contain("phones").And.Contain("gamarr-flaresolverr");
             commands.Count(c => c.TryGetProperty("waitInSeconds", out _)).Should().Be(1);
             ExceptionVerification.ExpectedErrors(1);
+        }
+
+        // RomsFun's mirror table, as on the Phantom Hourglass page.
+        private static string MirrorTable(params (string Name, string Type)[] rows) =>
+            "<table><tbody>" + string.Concat(rows.Select((r, i) =>
+                $@"<tr class=""odd:bg-gray-100""><td><a target=""_blank"" href=""https://romsfun.com/download/zelda-1857/{i + 1}"">{r.Name} <svg><path d=""M0""/></svg></a></td><td>{r.Type}</td><td>50 M</td></tr>")) + "</tbody></table>";
+
+        private static readonly (string Name, string Type)[] PhantomHourglassMirrors =
+        {
+            ("Legend of Zelda The - Phantom Hourglass (Europe) (EnFrDeEsIt) (Demo) (Kiosk)", ""),
+            ("Legend of Zelda The - Phantom Hourglass (Europe) (EnFrDeEsIt)", ""),
+            ("Legend of Zelda The - Phantom Hourglass (USA) (Demo) (Kiosk)", ""),
+            ("Legend of Zelda The - Phantom Hourglass (USA) (EnFrEs)", ""),
+            ("Legend of Zelda The - Phantom Hourglass", "Spanish Translate"),
+            ("Zeldaui Jeonseol - Monghwanui Moraesigye (Korea)", ""),
+            ("Zelda no Densetsu - Mugen no Sunadokei (Japan)", "")
+        };
+
+        // Downloads from a RomsFun page with these mirrors and returns the mirror number the file came from. Mirrors
+        // listed in `broken` have no download endpoint.
+        private async Task<string> DownloadFromMirrors((string Name, string Type)[] mirrors, List<Region> preferredRegions, params int[] broken)
+        {
+            Subject.TestMessageHandler = new StubHttpMessageHandler(req =>
+            {
+                if (req.RequestUri.Host == "romsfast.com")
+                {
+                    return BytesResponse("mirror-" + req.RequestUri.AbsolutePath.Trim('/'));
+                }
+
+                if (req.RequestUri.AbsolutePath == "/download/zelda-1857")
+                {
+                    return BytesResponse(MirrorTable(mirrors));
+                }
+
+                if (req.Method == HttpMethod.Get)
+                {
+                    var number = int.Parse(req.RequestUri.Segments.Last());
+                    return BytesResponse(broken.Contains(number) ? "<div>gone</div>" : @"<div data-ajax-url=""/wp-admin/admin-ajax.php"" data-countdown=""0""></div>");
+                }
+
+                // Ticket flow: the file comes from the mirror page named by the Referer.
+                var post = req.Content.ReadAsStringAsync().Result;
+                var mirror = req.Headers.Referrer.Segments.Last();
+                return BytesResponse(post.Contains("ticket=")
+                    ? $@"{{ ""success"": true, ""data"": {{ ""download_url"": ""https://romsfast.com/{mirror}"" }} }}"
+                    : @"{ ""success"": true, ""data"": { ""ticket"": ""t1"", ""wait"": 0 } }");
+            });
+
+            var game = GameWith("Zelda", RomsFunPage);
+            game.PlatformRelease = new PlatformRelease { PlatformId = "nds", PreferredRegions = preferredRegions };
+            await Subject.Download(game, CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            item.Message.Should().BeNull();
+            return File.ReadAllText(item.OutputPath.FullPath);
+        }
+
+        [Test]
+        public async Task download_should_pick_retail_romsfun_mirror_in_preferred_region()
+        {
+            (await DownloadFromMirrors(PhantomHourglassMirrors, new List<Region> { Region.Europe, Region.Usa })).Should().Be("mirror-2");
+        }
+
+        [Test]
+        public async Task download_should_use_default_regions_when_game_has_none()
+        {
+            // Gamarr's default order is USA, Europe, World, Japan.
+            (await DownloadFromMirrors(PhantomHourglassMirrors, new List<Region>())).Should().Be("mirror-4");
+        }
+
+        [Test]
+        public async Task download_should_take_next_best_mirror_when_one_fails()
+        {
+            (await DownloadFromMirrors(PhantomHourglassMirrors, new List<Region> { Region.Europe }, 2)).Should().Be("mirror-4");
+        }
+
+        [Test]
+        public async Task download_should_rank_translations_by_type_and_regionless_retail_after_regional()
+        {
+            var mirrors = new[]
+            {
+                ("Some Game", "Spanish Translate"),
+                ("Some Game (Beta)", ""),
+                ("Some Game", ""),
+                ("Some Game (Japan)", "")
+            };
+
+            // The untagged retail dump comes after one in a preferred region, and before the translation and the beta.
+            (await DownloadFromMirrors(mirrors, new List<Region> { Region.Japan })).Should().Be("mirror-4");
+        }
+
+        [Test]
+        public async Task download_should_still_use_hack_mirrors_when_page_has_nothing_else()
+        {
+            (await DownloadFromMirrors(new[] { ("Omega (S2 Hack)", ""), ("Omega (S2 Hack) (Alt)", "") }, new List<Region> { Region.Europe })).Should().Be("mirror-1");
         }
 
         [Test]

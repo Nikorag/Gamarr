@@ -13,11 +13,13 @@ using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.Clients.Direct;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Indexers.Direct;
 using NzbDrone.Core.IndexerSearch.Definitions;
 using NzbDrone.Core.Localization;
 using NzbDrone.Core.Parser.Model;
+using NzbDrone.Core.Platforms;
 using NzbDrone.Core.RemotePathMappings;
 
 namespace DirectCli
@@ -38,6 +40,8 @@ Options:
   -v, --verbose            Show Debug logs (every HTTP request/response)
       --cookie <value>     RomsFun cookie (DownloadClient setting RomsFunCookie)
       --user-agent <value> RomsFun user agent (DownloadClient setting RomsFunUserAgent)
+      --region <name>      Preferred region for choosing a mirror, repeatable, best first (e.g. Europe, Usa,
+                           World, Japan). Default: Gamarr's default, Usa Europe World Japan
       --flaresolverr <url> FlareSolverr server for Cloudflare challenges (default: $FLARESOLVERR_URL)
       --keep               Keep the temporary download folder (state file, .part)
 ";
@@ -54,6 +58,7 @@ Options:
             string cookie = null;
             string userAgent = null;
             var flareSolverr = Environment.GetEnvironmentVariable("FLARESOLVERR_URL");
+            var regions = new List<Region>();
 
             for (var i = 0; i < args.Length; i++)
             {
@@ -92,6 +97,12 @@ Options:
                         break;
                     case "--flaresolverr":
                         flareSolverr = Next();
+                        break;
+                    case "--region":
+                        var region = Next();
+                        regions.Add(Enum.TryParse<Region>(region, true, out var parsed)
+                            ? parsed
+                            : throw new ArgumentException($"Unknown region '{region}'. Known: {string.Join(", ", Enum.GetNames<Region>())}"));
                         break;
                     default:
                         if (system == null)
@@ -178,7 +189,9 @@ Options:
                 settings.RomsFunUserAgent = userAgent;
             }
 
-            var client = new DirectDownload(Null<IConfigService>(), Null<IDiskProvider>(), Null<IRemotePathMappingService>(), LogManager.GetLogger(nameof(DirectDownload)), Null<ILocalizationService>())
+            // The release parser reads mirror names; its platform registry only needs the built-in platform list.
+            var releaseParser = new GameReleaseParser(new PlatformRegistry(Null<IPlatformMappingRepository>(), LogManager.GetLogger(nameof(PlatformRegistry))));
+            var client = new DirectDownload(Null<IConfigService>(), Null<IDiskProvider>(), Null<IRemotePathMappingService>(), LogManager.GetLogger(nameof(DirectDownload)), Null<ILocalizationService>(), releaseParser)
             {
                 Definition = new DownloadClientDefinition { Id = 1, Name = "Direct", Settings = settings }
             };
@@ -197,7 +210,8 @@ Options:
                 Console.WriteLine($"  working folder: {work}");
             }
 
-            var id = await client.Download(new RemoteGame { Release = release }, indexer);
+            var platformRelease = new PlatformRelease { PlatformId = system, PreferredRegions = regions };
+            var id = await client.Download(new RemoteGame { Release = release, PlatformRelease = platformRelease }, indexer);
 
             DownloadClientItem item;
             var lastLine = string.Empty;
@@ -316,14 +330,26 @@ Options:
             return $"{value:0.#} {units[unit]}";
         }
 
-        // A do-nothing implementation of T: members return default values.
+        // A do-nothing implementation of T: members return default values, or empty lists for collections.
         private static T Null<T>()
             where T : class => DispatchProxy.Create<T, NullProxy>();
 
         public class NullProxy : DispatchProxy
         {
-            protected override object Invoke(MethodInfo targetMethod, object[] args) =>
-                targetMethod.ReturnType.IsValueType && targetMethod.ReturnType != typeof(void) ? Activator.CreateInstance(targetMethod.ReturnType) : null;
+            protected override object Invoke(MethodInfo targetMethod, object[] args)
+            {
+                var type = targetMethod.ReturnType;
+                if (type.IsGenericType && type.GetGenericArguments().Length == 1)
+                {
+                    var list = typeof(List<>).MakeGenericType(type.GetGenericArguments()[0]);
+                    if (type.IsAssignableFrom(list))
+                    {
+                        return Activator.CreateInstance(list);
+                    }
+                }
+
+                return type.IsValueType && type != typeof(void) ? Activator.CreateInstance(type) : null;
+            }
         }
     }
 }

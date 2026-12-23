@@ -15,6 +15,8 @@ using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.Http.FlareSolverr;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Localization;
@@ -28,6 +30,12 @@ namespace NzbDrone.Core.Download.Clients.Direct
         public const string Category = "gamarr";
         private const string StateFile = "download.json";
         private const string RomsFunMembersOnly = "RomsFun restricts this ROM on desktop browsers to signed-in members (phones can download it as guests), and this FlareSolverr's browser counts as desktop. Gamarr's FlareSolverr image, ghcr.io/nikorag/gamarr-flaresolverr, can load it as a phone.";
+
+        // Mirrors that aren't the retail game: tried only after every clean one.
+        private const RomReleaseFlags UnwantedMirrorFlags = RomReleaseFlags.Demo | RomReleaseFlags.Kiosk | RomReleaseFlags.Sample |
+            RomReleaseFlags.Beta | RomReleaseFlags.Prototype | RomReleaseFlags.Hack | RomReleaseFlags.Translation | RomReleaseFlags.Pirate |
+            RomReleaseFlags.Trained | RomReleaseFlags.BadDump | RomReleaseFlags.Overdump | RomReleaseFlags.Incomplete;
+
         private static readonly Uri RomsGamesReferer = new("https://www.romsgames.net/");
         private static readonly string[] AllowedHosts =
         {
@@ -79,11 +87,22 @@ namespace NzbDrone.Core.Download.Clients.Direct
             public string Message { get; set; }
             public long TotalSize { get; set; }
             public DownloadItemStatus Status { get; set; }
+
+            // The game's preferred regions, for choosing between a page's mirrors.
+            public List<Region> PreferredRegions { get; set; }
         }
 
-        public DirectDownload(IConfigService configService, IDiskProvider diskProvider, IRemotePathMappingService remotePathMappingService, Logger logger, ILocalizationService localizationService)
+        // Gamarr's default when a game has no preferred regions (as for library scans).
+        private static readonly List<Region> DefaultRegions = new() { Region.Usa, Region.Europe, Region.World, Region.Japan };
+
+        private static readonly Regex UnwantedMirrorType = new("translat|hack|patch|\\bmods?\\b|demo|beta|proto", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private readonly IGameReleaseParser _releaseParser;
+
+        public DirectDownload(IConfigService configService, IDiskProvider diskProvider, IRemotePathMappingService remotePathMappingService, Logger logger, ILocalizationService localizationService, IGameReleaseParser releaseParser)
             : base(configService, diskProvider, remotePathMappingService, logger, localizationService)
         {
+            _releaseParser = releaseParser;
         }
 
         public override string Name => "Direct Download";
@@ -108,7 +127,8 @@ namespace NzbDrone.Core.Download.Clients.Direct
                 Url = release.DownloadUrl,
                 FileName = SafeFileName(release.Title),
                 Status = DownloadItemStatus.Queued,
-                TotalSize = Math.Max(0, release.Size)
+                TotalSize = Math.Max(0, release.Size),
+                PreferredRegions = remoteGame.PlatformRelease?.PreferredRegions?.ToList() ?? new List<Region>()
             };
             await SaveState(folder, state).ConfigureAwait(false);
             StartTransfer(folder, state);
@@ -244,7 +264,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
 
         private async Task Transfer(string folder, State state, CancellationToken token)
         {
-            var (url, referer) = await Resolve(state.Url, token).ConfigureAwait(false);
+            var (url, referer) = await Resolve(state, token).ConfigureAwait(false);
             EnsureAllowed(url);
             var destination = Path.Combine(folder, state.FileName);
             var part = destination + ".part";
@@ -376,9 +396,9 @@ namespace NzbDrone.Core.Download.Clients.Direct
             return null;
         }
 
-        private async Task<(Uri Url, Uri Referer)> Resolve(string value, CancellationToken token)
+        private async Task<(Uri Url, Uri Referer)> Resolve(State state, CancellationToken token)
         {
-            var uri = new Uri(value);
+            var uri = new Uri(state.Url);
             Uri referer = null;
             EnsureAllowed(uri);
             if (uri.Host.Equals("uptobox.dlarchive.my.id", StringComparison.OrdinalIgnoreCase) && uri.Query.Contains("file-url", StringComparison.OrdinalIgnoreCase))
@@ -426,18 +446,18 @@ namespace NzbDrone.Core.Download.Clients.Direct
             }
             else if (IsHostOrSubdomain(uri, "romsfun.com"))
             {
-                return await ResolveRomsFun(uri, token).ConfigureAwait(false);
+                return await ResolveRomsFun(uri, state.PreferredRegions, token).ConfigureAwait(false);
             }
 
             return (uri, referer);
         }
 
-        private async Task<(Uri Url, Uri Referer)> ResolveRomsFun(Uri page, CancellationToken token)
+        private async Task<(Uri Url, Uri Referer)> ResolveRomsFun(Uri page, List<Region> preferredRegions, CancellationToken token)
         {
             var context = CreateRomsFunContext();
             try
             {
-                return await ResolveRomsFun(page, context, token).ConfigureAwait(false);
+                return await ResolveRomsFun(page, preferredRegions, context, token).ConfigureAwait(false);
             }
             finally
             {
@@ -449,16 +469,11 @@ namespace NzbDrone.Core.Download.Clients.Direct
         // resolve runs in FlareSolverr's browser: Cloudflare also fingerprints the TLS client, so its clearance cookie
         // doesn't get .NET's own requests through, at least on Linux. The browser is asked to be a phone, since RomsFun's
         // "Restricted PC" ROMs are open to guests only on phones; Gamarr's FlareSolverr image does that.
-        private async Task<(Uri Url, Uri Referer)> ResolveRomsFun(Uri page, RomsFunContext context, CancellationToken token)
+        private async Task<(Uri Url, Uri Referer)> ResolveRomsFun(Uri page, List<Region> preferredRegions, RomsFunContext context, CancellationToken token)
         {
             using var client = CreateHttpClient();
             var html = await GetRomsFunPage(client, context, page, null, token).ConfigureAwait(false);
-            var filePages = Regex.Matches(html, "href=[\\\"']([^\\\"']+/download/[^\\\"']+/\\d+)[\\\"']", RegexOptions.IgnoreCase)
-                .Select(m => WebUtility.HtmlDecode(m.Groups[1].Value))
-                .Select(link => Uri.TryCreate(page, link, out var candidate) ? candidate : null)
-                .Where(candidate => candidate != null && IsHostOrSubdomain(candidate, "romsfun.com"))
-                .Distinct()
-                .ToList();
+            var filePages = RankRomsFunMirrors(ReadRomsFunMirrors(html, page), preferredRegions);
 
             var failure = "No RomsFun download mirrors were listed.";
             foreach (var filePage in filePages)
@@ -488,6 +503,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
                     }
 
                     EnsureAllowed(download);
+                    _logger.Info("RomsFun download from mirror {0}", filePage);
                     return (download, filePage);
                 }
                 catch (HttpRequestException ex)
@@ -629,6 +645,75 @@ namespace NzbDrone.Core.Download.Clients.Direct
             }
 
             return (null, "RomsFun's download page did not show a file link in FlareSolverr.");
+        }
+
+        private sealed class RomsFunMirror
+        {
+            public Uri Page { get; init; }
+            public string Name { get; init; }
+            public string Type { get; init; }
+        }
+
+        // The game page's mirror table: one row per file, with its file name and a Type ("Spanish Translate" and the
+        // like, empty for the game itself). Links outside the table are kept too, after it, without names.
+        private static List<RomsFunMirror> ReadRomsFunMirrors(string html, Uri page)
+        {
+            static string Text(string cell) =>
+                Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(Regex.Replace(cell, "<svg\\b.*?</svg>", " ", RegexOptions.Singleline | RegexOptions.IgnoreCase), "<[^>]+>", " ")), "\\s+", " ").Trim();
+
+            Uri MirrorUri(string link) =>
+                Uri.TryCreate(page, WebUtility.HtmlDecode(link), out var candidate) && IsHostOrSubdomain(candidate, "romsfun.com") ? candidate : null;
+
+            var mirrors = new List<RomsFunMirror>();
+            foreach (Match row in Regex.Matches(html, "<tr\\b[^>]*>(.*?)</tr>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
+            {
+                var href = Regex.Match(row.Groups[1].Value, "href=[\\\"']([^\\\"']+/download/[^\\\"']+/\\d+)[\\\"']", RegexOptions.IgnoreCase);
+                var uri = href.Success ? MirrorUri(href.Groups[1].Value) : null;
+                if (uri == null || mirrors.Any(m => m.Page == uri))
+                {
+                    continue;
+                }
+
+                var cells = Regex.Matches(row.Groups[1].Value, "<td\\b[^>]*>(.*?)</td>", RegexOptions.Singleline | RegexOptions.IgnoreCase).Select(c => Text(c.Groups[1].Value)).ToList();
+                mirrors.Add(new RomsFunMirror { Page = uri, Name = cells.ElementAtOrDefault(0) ?? string.Empty, Type = cells.ElementAtOrDefault(1) ?? string.Empty });
+            }
+
+            foreach (Match link in Regex.Matches(html, "href=[\\\"']([^\\\"']+/download/[^\\\"']+/\\d+)[\\\"']", RegexOptions.IgnoreCase))
+            {
+                var uri = MirrorUri(link.Groups[1].Value);
+                if (uri != null && mirrors.All(m => m.Page != uri))
+                {
+                    mirrors.Add(new RomsFunMirror { Page = uri, Name = string.Empty, Type = string.Empty });
+                }
+            }
+
+            return mirrors;
+        }
+
+        // Retail dumps before demos, kiosk builds, betas, hacks and translations; then the game's preferred regions,
+        // earliest first; then page order. Nothing is dropped: a page may hold only hacks (a hack's own page) or demos.
+        private List<Uri> RankRomsFunMirrors(List<RomsFunMirror> mirrors, List<Region> preferredRegions)
+        {
+            var preferred = preferredRegions != null && preferredRegions.Any() ? preferredRegions : DefaultRegions;
+            var ranked = mirrors
+                .Select((mirror, index) =>
+                {
+                    var parsed = mirror.Name.IsNullOrWhiteSpace() ? null : _releaseParser?.Parse(mirror.Name);
+                    var unwanted = (parsed != null && (parsed.Flags & UnwantedMirrorFlags) != 0) || UnwantedMirrorType.IsMatch(mirror.Type);
+                    var regionRank = preferred.FindIndex(r => parsed?.Regions != null && parsed.Regions.Contains(r));
+                    return new { mirror, index, unwanted, regionRank = regionRank < 0 ? preferred.Count : regionRank };
+                })
+                .OrderBy(m => m.unwanted)
+                .ThenBy(m => m.regionRank)
+                .ThenBy(m => m.index)
+                .ToList();
+
+            if (ranked.Count > 1)
+            {
+                _logger.Debug("RomsFun mirrors, best first: {0}", string.Join(" | ", ranked.Select(m => $"{m.mirror.Name}{(m.mirror.Type.IsNullOrWhiteSpace() ? string.Empty : $" [{m.mirror.Type}]")}")));
+            }
+
+            return ranked.Select(m => m.mirror.Page).ToList();
         }
 
         private static int GetRomsFunCountdown(string html)
