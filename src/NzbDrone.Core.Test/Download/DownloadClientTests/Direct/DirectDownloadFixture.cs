@@ -250,6 +250,10 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             var item = Subject.GetItems().Single();
             VerifyFailed(item);
             item.Message.Should().Contain("500");
+
+            // The failed request is logged with its response body as a warning, then the download fails with an error.
+            ExceptionVerification.ExpectedWarns(1);
+            ExceptionVerification.ExpectedErrors(1);
         }
 
         [TestCase("attachment; filename=\"game.zip\"", "https://dlpsgame.com/output.bin", "Game.zip")]
@@ -294,6 +298,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             var item = Subject.GetItems().Single();
             VerifyFailed(item);
             item.Message.Should().Contain("incomplete");
+            ExceptionVerification.ExpectedErrors(1);
         }
 
         [Test]
@@ -344,6 +349,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             items.Single(i => i.Title == "BlockedRedir").Message.Should().Contain("not an allowed download host");
             items.Single(i => i.Title == "Loop").Message.Should().Contain("Too many redirects");
             items.Should().OnlyContain(i => i.Status == DownloadItemStatus.Failed);
+            ExceptionVerification.ExpectedErrors(3);
         }
 
         [Test]
@@ -760,6 +766,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             items.Single(i => i.Title == "BadDL").Message.Should().Contain("DLArchive");
             items.Single(i => i.Title == "BadArch").Message.Should().Contain("no downloadable file");
             items.Single(i => i.Title == "BadRom").Message.Should().Contain("download form");
+            ExceptionVerification.ExpectedErrors(3);
         }
 
         [Test]
@@ -824,6 +831,9 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             VerifyFailed(items[0]);
             items[0].RemainingSize.Should().Be(6);
             items[0].Message.Should().Be("boom");
+
+            // The unreadable state file is skipped with a warning.
+            ExceptionVerification.ExpectedWarns(1);
         }
 
         [Test]

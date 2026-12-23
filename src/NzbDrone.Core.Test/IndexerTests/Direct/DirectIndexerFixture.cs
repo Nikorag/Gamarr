@@ -403,6 +403,7 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
             var results = await Subject.Fetch(Criteria("switch", "zelda"));
 
             results.Should().BeEmpty();
+            ExceptionVerification.ExpectedWarns(1);
         }
     }
 }
