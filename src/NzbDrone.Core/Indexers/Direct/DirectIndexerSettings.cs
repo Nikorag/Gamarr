@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Equ;
 using FluentValidation;
+using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Annotations;
 using NzbDrone.Core.Languages;
 using NzbDrone.Core.Validation;
@@ -10,6 +11,10 @@ namespace NzbDrone.Core.Indexers.Direct
 {
     public class DirectIndexerSettingsValidator : AbstractValidator<DirectIndexerSettings>
     {
+        public DirectIndexerSettingsValidator()
+        {
+            RuleFor(c => c.FlareSolverrUrl).IsValidUrl().When(c => !c.FlareSolverrUrl.IsNullOrWhiteSpace());
+        }
     }
 
     public class DirectIndexerSettings : PropertywiseEquatable<DirectIndexerSettings>, IIndexerSettings
@@ -21,6 +26,7 @@ namespace NzbDrone.Core.Indexers.Direct
             BaseUrl = string.Empty;
             MultiLanguages = Array.Empty<int>();
             FailDownloads = Array.Empty<int>();
+            FlareSolverrUrl = string.Empty;
         }
 
         // Hosts are hardcoded per platform; kept only to satisfy IIndexerSettings without exposing a UI field.
@@ -31,6 +37,9 @@ namespace NzbDrone.Core.Indexers.Direct
 
         [FieldDefinition(1, Type = FieldType.Select, SelectOptions = typeof(FailDownloads), Label = "IndexerSettingsFailDownloads", HelpText = "IndexerSettingsFailDownloadsHelpText", Advanced = true)]
         public IEnumerable<int> FailDownloads { get; set; }
+
+        [FieldDefinition(2, Type = FieldType.Url, Label = "IndexerDirectFlareSolverrUrl", HelpText = "IndexerDirectFlareSolverrUrlHelpText")]
+        public string FlareSolverrUrl { get; set; }
 
         public NzbDroneValidationResult Validate() => new(Validator.Validate(this));
     }

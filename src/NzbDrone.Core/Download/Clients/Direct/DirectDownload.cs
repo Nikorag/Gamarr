@@ -15,6 +15,7 @@ using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.Http.FlareSolverr;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Localization;
 using NzbDrone.Core.Parser.Model;
@@ -26,6 +27,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
     {
         public const string Category = "gamarr";
         private const string StateFile = "download.json";
+        private const string RomsFunMembersOnly = "RomsFun restricts this ROM on desktop browsers to signed-in members (phones can download it as guests), and FlareSolverr's browser counts as desktop.";
         private static readonly Uri RomsGamesReferer = new("https://www.romsgames.net/");
         private static readonly string[] AllowedHosts =
         {
@@ -44,6 +46,23 @@ namespace NzbDrone.Core.Download.Clients.Direct
         private static readonly ConcurrentDictionary<int, SemaphoreSlim> Limits = new();
 
         internal HttpMessageHandler TestMessageHandler { get; set; }
+
+        // One RomsFun resolve. Once Cloudflare challenges it, the rest runs in one FlareSolverr browser session.
+        private sealed class RomsFunContext
+        {
+            public System.Net.Http.HttpClient SolverHttp { get; init; }
+            public FlareSolverrClient Solver { get; init; }
+            public string Session { get; set; }
+            public bool InBrowser { get; set; }
+        }
+
+        private sealed class CloudflareChallengeException : Exception
+        {
+            public CloudflareChallengeException(Uri uri)
+                : base($"Cloudflare challenged the request to '{uri}'.")
+            {
+            }
+        }
 
         private sealed class ActiveTransfer
         {
@@ -415,8 +434,24 @@ namespace NzbDrone.Core.Download.Clients.Direct
 
         private async Task<(Uri Url, Uri Referer)> ResolveRomsFun(Uri page, CancellationToken token)
         {
+            var context = CreateRomsFunContext();
+            try
+            {
+                return await ResolveRomsFun(page, context, token).ConfigureAwait(false);
+            }
+            finally
+            {
+                await CloseRomsFunContext(context).ConfigureAwait(false);
+            }
+        }
+
+        // RomsFun is tried direct first. When Cloudflare challenges it and a FlareSolverr URL is set, the rest of the
+        // resolve runs in FlareSolverr's browser: Cloudflare also fingerprints the TLS client, so its clearance cookie
+        // doesn't get .NET's own requests through, at least on Linux.
+        private async Task<(Uri Url, Uri Referer)> ResolveRomsFun(Uri page, RomsFunContext context, CancellationToken token)
+        {
             using var client = CreateHttpClient();
-            var html = await GetRomsFunString(client, page, null, token).ConfigureAwait(false);
+            var html = await GetRomsFunPage(client, context, page, null, token).ConfigureAwait(false);
             var filePages = Regex.Matches(html, "href=[\\\"']([^\\\"']+/download/[^\\\"']+/\\d+)[\\\"']", RegexOptions.IgnoreCase)
                 .Select(m => WebUtility.HtmlDecode(m.Groups[1].Value))
                 .Select(link => Uri.TryCreate(page, link, out var candidate) ? candidate : null)
@@ -429,81 +464,20 @@ namespace NzbDrone.Core.Download.Clients.Direct
             {
                 try
                 {
-                    var fileHtml = await GetRomsFunString(client, filePage, page, token).ConfigureAwait(false);
-                    var ajaxMatch = Regex.Match(fileHtml, "data-ajax-url=[\\\"']([^\\\"']+)", RegexOptions.IgnoreCase);
-                    if (!ajaxMatch.Success)
-                    {
-                        failure = "RomsFun download page did not include its download endpoint.";
-                        continue;
-                    }
-
-                    var ajaxUrl = new Uri(filePage, WebUtility.HtmlDecode(ajaxMatch.Groups[1].Value));
-                    EnsureAllowed(ajaxUrl);
-                    var countdownMatch = Regex.Match(fileHtml, "data-countdown=[\\\"'](\\d+)", RegexOptions.IgnoreCase);
-                    var countdown = countdownMatch.Success && int.TryParse(countdownMatch.Groups[1].Value, out var seconds) ? seconds : 7;
-                    var ticketBody = await PostRomsFun(
-                        client,
-                        ajaxUrl,
-                        filePage,
-                        new[]
-                        {
-                            new KeyValuePair<string, string>("action", "k_get_download")
-                        },
-                        token).ConfigureAwait(false);
-                    using var ticketDoc = JsonDocument.Parse(ticketBody);
-                    var ticketData = ticketDoc.RootElement.TryGetProperty("data", out var data) ? data : default;
-                    if (!ticketDoc.RootElement.TryGetProperty("success", out var success) || !success.GetBoolean())
-                    {
-                        failure = GetJsonString(ticketData, "message");
-                        continue;
-                    }
-
-                    var ticket = GetJsonString(ticketData, "ticket");
-                    if (string.IsNullOrWhiteSpace(ticket))
-                    {
-                        failure = "RomsFun did not issue a download ticket.";
-                        continue;
-                    }
-
-                    if (ticketData.TryGetProperty("wait", out var wait) && wait.TryGetInt32(out var waitSeconds))
-                    {
-                        countdown = waitSeconds;
-                    }
-
-                    if (countdown > 0)
-                    {
-                        await Task.Delay(TimeSpan.FromSeconds(countdown), token).ConfigureAwait(false);
-                    }
-
-                    var linkBody = await PostRomsFun(
-                        client,
-                        ajaxUrl,
-                        filePage,
-                        new[]
-                        {
-                            new KeyValuePair<string, string>("action", "k_get_download"),
-                            new KeyValuePair<string, string>("ticket", ticket)
-                        },
-                        token).ConfigureAwait(false);
-                    using var linkDoc = JsonDocument.Parse(linkBody);
-                    if (!linkDoc.RootElement.TryGetProperty("success", out success) || !success.GetBoolean())
-                    {
-                        failure = GetJsonString(linkDoc.RootElement.TryGetProperty("data", out data) ? data : default, "message");
-                        continue;
-                    }
-
-                    var linkData = linkDoc.RootElement.TryGetProperty("data", out data) ? data : default;
-                    var downloadUrl = GetJsonString(linkData, "download_url");
-                    if (!Uri.TryCreate(downloadUrl, UriKind.Absolute, out var download))
-                    {
-                        var fragment = GetJsonString(linkData, "html");
-                        var href = Regex.Match(fragment, "href=[\\\"']([^\\\"']+)[\\\"']", RegexOptions.IgnoreCase);
-                        download = href.Success && Uri.TryCreate(filePage, WebUtility.HtmlDecode(href.Groups[1].Value), out var parsed) ? parsed : null;
-                    }
+                    var (download, problem) = context.InBrowser
+                        ? await ResolveRomsFunMirrorInBrowser(context, filePage, token).ConfigureAwait(false)
+                        : await ResolveRomsFunMirror(client, context, page, filePage, token).ConfigureAwait(false);
 
                     if (download == null)
                     {
-                        failure = "RomsFun did not return a file URL.";
+                        failure = problem;
+
+                        // The restriction is per ROM, so other mirrors won't help.
+                        if (problem == RomsFunMembersOnly)
+                        {
+                            break;
+                        }
+
                         continue;
                     }
 
@@ -528,21 +502,229 @@ namespace NzbDrone.Core.Download.Clients.Direct
             throw new InvalidOperationException(string.IsNullOrWhiteSpace(failure) ? "RomsFun download was unavailable." : $"RomsFun download was unavailable: {failure}");
         }
 
-        private async Task<string> GetRomsFunString(System.Net.Http.HttpClient client, Uri uri, Uri referer, CancellationToken token)
+        // The ticket flow the download page runs: ask for a ticket, wait out the countdown, trade the ticket for the link.
+        // RomsFun works out the file from the Referer, so both posts carry the mirror page.
+        private async Task<(Uri Download, string Failure)> ResolveRomsFunMirror(System.Net.Http.HttpClient client, RomsFunContext context, Uri page, Uri filePage, CancellationToken token)
         {
-            using var request = CreateRomsFunRequest(HttpMethod.Get, uri, referer);
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, token).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            return await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+            string fileHtml;
+            try
+            {
+                fileHtml = await GetRomsFunPage(client, context, filePage, page, token).ConfigureAwait(false);
+                if (context.InBrowser)
+                {
+                    // Challenged just now: the page came from FlareSolverr without its script having run; let the browser do it.
+                    return await ResolveRomsFunMirrorInBrowser(context, filePage, token).ConfigureAwait(false);
+                }
+
+                var ajaxMatch = Regex.Match(fileHtml, "data-ajax-url=[\\\"']([^\\\"']+)", RegexOptions.IgnoreCase);
+                if (!ajaxMatch.Success)
+                {
+                    return (null, "RomsFun download page did not include its download endpoint.");
+                }
+
+                var ajaxUrl = new Uri(filePage, WebUtility.HtmlDecode(ajaxMatch.Groups[1].Value));
+                EnsureAllowed(ajaxUrl);
+                var countdown = GetRomsFunCountdown(fileHtml);
+                var ticketBody = await PostRomsFun(client, ajaxUrl, filePage, new[] { new KeyValuePair<string, string>("action", "k_get_download") }, token).ConfigureAwait(false);
+                using var ticketDoc = JsonDocument.Parse(ticketBody);
+                var ticketData = ticketDoc.RootElement.TryGetProperty("data", out var data) ? data : default;
+                if (!ticketDoc.RootElement.TryGetProperty("success", out var success) || !success.GetBoolean())
+                {
+                    return (null, GetJsonString(ticketData, "message"));
+                }
+
+                var ticket = GetJsonString(ticketData, "ticket");
+                if (string.IsNullOrWhiteSpace(ticket))
+                {
+                    return (null, "RomsFun did not issue a download ticket.");
+                }
+
+                if (ticketData.TryGetProperty("wait", out var wait) && wait.TryGetInt32(out var waitSeconds))
+                {
+                    countdown = waitSeconds;
+                }
+
+                if (countdown > 0)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(countdown), token).ConfigureAwait(false);
+                }
+
+                var linkBody = await PostRomsFun(
+                    client,
+                    ajaxUrl,
+                    filePage,
+                    new[]
+                    {
+                        new KeyValuePair<string, string>("action", "k_get_download"),
+                        new KeyValuePair<string, string>("ticket", ticket)
+                    },
+                    token).ConfigureAwait(false);
+                using var linkDoc = JsonDocument.Parse(linkBody);
+                var linkData = linkDoc.RootElement.TryGetProperty("data", out data) ? data : default;
+                if (!linkDoc.RootElement.TryGetProperty("success", out success) || !success.GetBoolean())
+                {
+                    return (null, GetJsonString(linkData, "message"));
+                }
+
+                var downloadUrl = GetJsonString(linkData, "download_url");
+                if (Uri.TryCreate(downloadUrl, UriKind.Absolute, out var download))
+                {
+                    return (download, null);
+                }
+
+                var href = Regex.Match(GetJsonString(linkData, "html"), "href=[\\\"']([^\\\"']+)[\\\"']", RegexOptions.IgnoreCase);
+                return href.Success && Uri.TryCreate(filePage, WebUtility.HtmlDecode(href.Groups[1].Value), out var parsed)
+                    ? (parsed, null)
+                    : (null, "RomsFun did not return a file URL.");
+            }
+            catch (CloudflareChallengeException) when (context.Solver != null)
+            {
+                // Challenged part-way through the ticket flow: start this mirror again in the browser.
+                context.InBrowser = true;
+                _logger.Info("Cloudflare challenged RomsFun; continuing in FlareSolverr");
+                return await ResolveRomsFunMirrorInBrowser(context, filePage, token).ConfigureAwait(false);
+            }
         }
 
-        private async Task<string> PostRomsFun(System.Net.Http.HttpClient client, Uri uri, Uri referer, IEnumerable<KeyValuePair<string, string>> fields, CancellationToken token)
+        // FlareSolverr loads the mirror page and waits while the page's own script runs the ticket flow, then the link
+        // it put on the page is read back.
+        private async Task<(Uri Download, string Failure)> ResolveRomsFunMirrorInBrowser(RomsFunContext context, Uri filePage, CancellationToken token)
         {
-            using var request = CreateRomsFunRequest(HttpMethod.Post, uri, referer);
-            request.Content = new FormUrlEncodedContent(fields);
+            var wait = 10;
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                context.Session ??= await context.Solver.CreateSession(token).ConfigureAwait(false);
+                var solution = await context.Solver.Get(filePage, context.Session, token, wait).ConfigureAwait(false);
+                if (solution.Status >= 400)
+                {
+                    return (null, $"RomsFun download page '{filePage}' returned {solution.Status} through FlareSolverr.");
+                }
+
+                var html = solution.Body;
+                var link = Regex.Match(html, "<a\\b[^>]*\\bid=[\\\"']download-link[\\\"'][^>]*>", RegexOptions.IgnoreCase);
+
+                // RomsFun's "Restricted PC" ROMs: phones download them as guests, desktops must sign in. The ticket was
+                // refused, so the page still shows its members' button (href="#") instead of a link.
+                if (link.Success && link.Value.Contains("data-rf-download", StringComparison.OrdinalIgnoreCase))
+                {
+                    return (null, RomsFunMembersOnly);
+                }
+
+                var href = link.Success ? Regex.Match(link.Value, "\\bhref=[\\\"']([^\\\"'#][^\\\"']*)[\\\"']", RegexOptions.IgnoreCase) : Match.Empty;
+                if (href.Success && Uri.TryCreate(filePage, WebUtility.HtmlDecode(href.Groups[1].Value), out var download) &&
+                    (download.Scheme == Uri.UriSchemeHttps || download.Scheme == Uri.UriSchemeHttp))
+                {
+                    return (download, null);
+                }
+
+                // A longer countdown than waited for: wait it out once.
+                var countdown = GetRomsFunCountdown(html);
+                if (countdown + 3 <= wait)
+                {
+                    break;
+                }
+
+                wait = countdown + 3;
+            }
+
+            return (null, "RomsFun's download page did not show a file link in FlareSolverr.");
+        }
+
+        private static int GetRomsFunCountdown(string html)
+        {
+            var match = Regex.Match(html, "data-countdown=[\\\"'](\\d+)", RegexOptions.IgnoreCase);
+            return match.Success && int.TryParse(match.Groups[1].Value, out var seconds) ? seconds : 7;
+        }
+
+        // A RomsFun page, direct or (once challenged) through FlareSolverr.
+        private async Task<string> GetRomsFunPage(System.Net.Http.HttpClient client, RomsFunContext context, Uri uri, Uri referer, CancellationToken token)
+        {
+            if (!context.InBrowser)
+            {
+                try
+                {
+                    return await SendRomsFun(client, HttpMethod.Get, uri, referer, null, token).ConfigureAwait(false);
+                }
+                catch (CloudflareChallengeException) when (context.Solver != null)
+                {
+                    context.InBrowser = true;
+                    _logger.Info("Cloudflare challenged RomsFun {0}; continuing in FlareSolverr", uri);
+                }
+            }
+
+            context.Session ??= await context.Solver.CreateSession(token).ConfigureAwait(false);
+            var solution = await context.Solver.Get(uri, context.Session, token).ConfigureAwait(false);
+            if (solution.Status >= 400)
+            {
+                throw new HttpRequestException($"RomsFun GET request to '{uri}' through FlareSolverr returned {solution.Status}.", null, (HttpStatusCode)solution.Status);
+            }
+
+            return solution.Body;
+        }
+
+        private Task<string> PostRomsFun(System.Net.Http.HttpClient client, Uri uri, Uri referer, IEnumerable<KeyValuePair<string, string>> fields, CancellationToken token) =>
+            SendRomsFun(client, HttpMethod.Post, uri, referer, fields, token);
+
+        private async Task<string> SendRomsFun(System.Net.Http.HttpClient client, HttpMethod method, Uri uri, Uri referer, IEnumerable<KeyValuePair<string, string>> fields, CancellationToken token)
+        {
+            using var request = CreateRomsFunRequest(method, uri, referer);
+            if (fields != null)
+            {
+                request.Content = new FormUrlEncodedContent(fields);
+            }
+
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, token).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            return await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+            var body = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+            if (response.IsSuccessStatusCode)
+            {
+                return body;
+            }
+
+            if (FlareSolverrClient.IsChallenge(response, body))
+            {
+                if (Settings.FlareSolverrUrl.IsNotNullOrWhiteSpace())
+                {
+                    throw new CloudflareChallengeException(uri);
+                }
+
+                throw new HttpRequestException(
+                    $"RomsFun {method} request to '{uri}' returned {(int)response.StatusCode} ({response.ReasonPhrase}). Cloudflare challenged the request: set a FlareSolverr URL, or a browser cookie and its User-Agent.",
+                    null,
+                    response.StatusCode);
+            }
+
+            throw new HttpRequestException($"RomsFun {method} request to '{uri}' returned {(int)response.StatusCode} ({response.ReasonPhrase}).", null, response.StatusCode);
+        }
+
+        private RomsFunContext CreateRomsFunContext()
+        {
+            if (Settings.FlareSolverrUrl.IsNullOrWhiteSpace())
+            {
+                return new RomsFunContext();
+            }
+
+            var http = CreateHttpClient();
+            http.Timeout = Timeout.InfiniteTimeSpan;
+            return new RomsFunContext { SolverHttp = http, Solver = new FlareSolverrClient(http, Settings.FlareSolverrUrl, Settings.FlareSolverrTimeout) };
+        }
+
+        private async Task CloseRomsFunContext(RomsFunContext context)
+        {
+            try
+            {
+                if (context.Session != null)
+                {
+                    await context.Solver.DestroySession(context.Session, CancellationToken.None).ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Debug(ex, "Unable to close FlareSolverr session {0}", context.Session);
+            }
+            finally
+            {
+                context.SolverHttp?.Dispose();
+            }
         }
 
         private HttpRequestMessage CreateRomsFunRequest(HttpMethod method, Uri uri, Uri referer)

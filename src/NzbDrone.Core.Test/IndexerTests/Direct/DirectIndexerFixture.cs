@@ -13,6 +13,7 @@ using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Indexers.Direct;
 using NzbDrone.Core.IndexerSearch.Definitions;
 using NzbDrone.Core.Test.Framework;
+using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.IndexerTests.Direct
 {
@@ -138,6 +139,56 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
             item.DownloadProtocol.Should().Be(DownloadProtocol.Direct);
             item.Indexer.Should().Be("Direct Test");
             item.IndexerId.Should().Be(42);
+        }
+
+        [Test]
+        public async Task fetch_should_search_through_flaresolverr_when_cloudflare_challenges()
+        {
+            ((DirectIndexerSettings)Subject.Definition.Settings).FlareSolverrUrl = "http://flaresolverr:8191";
+            var stub = UseHandler(req =>
+            {
+                if (req.RequestUri.Host == "flaresolverr")
+                {
+                    var command = System.Text.Json.JsonDocument.Parse(req.Content.ReadAsStringAsync().Result).RootElement;
+                    command.GetProperty("cmd").GetString().Should().Be("request.get");
+                    command.GetProperty("url").GetString().Should().StartWith("https://romsfun.com/wp-json/wp/v2/rom?search=zelda");
+                    var json = @"[{ ""title"": { ""rendered"": ""Zelda &amp; Friends"" }, ""link"": ""https://romsfun.com/roms/sega-saturn/zelda/"", ""slug"": ""zelda"", ""id"": 7 }]";
+                    return JsonResponse(System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        status = "ok",
+                        solution = new { url = "https://romsfun.com/", status = 200, response = "<html><body><pre>" + WebUtility.HtmlEncode(json) + "</pre></body></html>", userAgent = "UA", cookies = Array.Empty<object>() }
+                    }));
+                }
+
+                if (req.RequestUri.Host == "romsfun.com")
+                {
+                    var challenge = new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("<title>Just a moment...</title>") };
+                    challenge.Headers.TryAddWithoutValidation("cf-mitigated", "challenge");
+                    return challenge;
+                }
+
+                return JsonResponse("[]");
+            });
+
+            var results = await Subject.Fetch(Criteria("saturn", "zelda"));
+
+            stub.Requests.Select(r => r.RequestUri.Host).Should().Equal("www.romsgames.net", "romsfun.com", "flaresolverr");
+            results.Should().ContainSingle();
+            results[0].Title.Should().Be("Zelda & Friends");
+            results[0].DownloadUrl.Should().Be("https://romsfun.com/download/zelda-7");
+        }
+
+        [Test]
+        public async Task fetch_should_not_use_flaresolverr_for_ordinary_errors()
+        {
+            ((DirectIndexerSettings)Subject.Definition.Settings).FlareSolverrUrl = "http://flaresolverr:8191";
+            var stub = UseHandler(_ => JsonResponse(@"{""ok"":false,""error"":""File listing is not public.""}", HttpStatusCode.Forbidden));
+
+            var results = await Subject.Fetch(Criteria("snes", "zelda"));
+
+            results.Should().BeEmpty();
+            stub.Requests.Select(r => r.RequestUri.Host).Should().NotContain("flaresolverr");
+            ExceptionVerification.ExpectedWarns(1);
         }
 
         [TestCase("nes", "nintendo")]

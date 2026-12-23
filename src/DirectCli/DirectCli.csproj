@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Local test harness for the Direct indexer + download client. Not part of Sonarr.sln, so CI and nightlies ignore it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net8.0</TargetFrameworks>
+    <AssemblyName>direct-cli</AssemblyName>
+    <!-- Run on whatever newer runtime is installed. -->
+    <RollForward>Major</RollForward>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NzbDrone.Core\Sonarr.Core.csproj" />
+  </ItemGroup>
+</Project>
