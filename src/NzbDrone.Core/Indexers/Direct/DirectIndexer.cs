@@ -3,11 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentValidation.Results;
 using NLog;
+using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.Http.FlareSolverr;
 using NzbDrone.Core.IndexerSearch.Definitions;
 using NzbDrone.Core.Localization;
 using NzbDrone.Core.Parser.Model;
@@ -170,9 +173,8 @@ namespace NzbDrone.Core.Indexers.Direct
             if (kind == "dlarchive")
             {
                 var url = "https://uptobox.dlarchive.my.id/files_api.php?action=list&limit=200&offset=0";
-                using var response = await HttpClient.GetAsync(url).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
-                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                using var doc = JsonDocument.Parse(await GetText(request).ConfigureAwait(false));
                 if (doc.RootElement.TryGetProperty("items", out var items))
                 {
                     foreach (var item in items.EnumerateArray())
@@ -193,9 +195,7 @@ namespace NzbDrone.Core.Indexers.Direct
                 var url = "https://www.romsgames.net/search/hint/?q=" + encoded;
                 using var request = new HttpRequestMessage(HttpMethod.Get, url);
                 request.Headers.Add("X-Requested-With", "XMLHttpRequest");
-                using var response = await HttpClient.SendAsync(request).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
-                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+                using var doc = JsonDocument.Parse(await GetText(request).ConfigureAwait(false));
                 foreach (var item in doc.RootElement.EnumerateArray())
                 {
                     var href = GetString(item, "url");
@@ -232,9 +232,8 @@ namespace NzbDrone.Core.Indexers.Direct
             else if (kind == "dlpsgame")
             {
                 var url = $"https://dlpsgame.com/wp-json/wp/v2/search?search={encoded}&per_page=20";
-                using var response = await HttpClient.GetAsync(url).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
-                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                using var doc = JsonDocument.Parse(await GetText(request).ConfigureAwait(false));
                 foreach (var item in doc.RootElement.EnumerateArray())
                 {
                     var href = GetString(item, "url");
@@ -255,9 +254,7 @@ namespace NzbDrone.Core.Indexers.Direct
                 var url = $"https://romsfun.com/wp-json/wp/v2/rom?search={encoded}&per_page=10";
                 using var request = new HttpRequestMessage(HttpMethod.Get, url);
                 request.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
-                using var response = await HttpClient.SendAsync(request).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
-                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+                using var doc = JsonDocument.Parse(await GetText(request).ConfigureAwait(false));
                 foreach (var item in doc.RootElement.EnumerateArray())
                 {
                     var title = GetString(item, "title");
@@ -283,6 +280,32 @@ namespace NzbDrone.Core.Indexers.Direct
             }
 
             return output;
+        }
+
+        // Sends a search request; if Cloudflare challenges it and a FlareSolverr URL is set, fetches it through FlareSolverr instead.
+        private async Task<string> GetText(HttpRequestMessage request)
+        {
+            using var response = await HttpClient.SendAsync(request).ConfigureAwait(false);
+            var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            if (response.IsSuccessStatusCode)
+            {
+                return body;
+            }
+
+            if (Settings.FlareSolverrUrl.IsNotNullOrWhiteSpace() && FlareSolverrClient.IsChallenge(response, body))
+            {
+                _logger.Debug("Cloudflare challenged {0}; retrying through FlareSolverr", request.RequestUri);
+                var solution = await new FlareSolverrClient(HttpClient, Settings.FlareSolverrUrl).Get(request.RequestUri, null, CancellationToken.None).ConfigureAwait(false);
+                if (solution.Status >= 400)
+                {
+                    throw new HttpRequestException($"{request.RequestUri.Host} returned {solution.Status} through FlareSolverr.", null, (System.Net.HttpStatusCode)solution.Status);
+                }
+
+                return solution.Body;
+            }
+
+            response.EnsureSuccessStatusCode();
+            return body;
         }
 
         private static ReleaseInfo Create(string title, string url, long size, string source)

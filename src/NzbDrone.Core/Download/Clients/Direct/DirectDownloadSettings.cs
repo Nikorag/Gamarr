@@ -1,4 +1,5 @@
 using FluentValidation;
+using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Annotations;
 using NzbDrone.Core.Validation;
 using NzbDrone.Core.Validation.Paths;
@@ -11,6 +12,8 @@ namespace NzbDrone.Core.Download.Clients.Direct
         {
             RuleFor(c => c.DownloadFolder).IsValidPath();
             RuleFor(c => c.MaxParallelDownloads).InclusiveBetween(1, 8);
+            RuleFor(c => c.FlareSolverrUrl).IsValidUrl().When(c => !c.FlareSolverrUrl.IsNullOrWhiteSpace());
+            RuleFor(c => c.FlareSolverrTimeout).InclusiveBetween(10, 300);
         }
     }
 
@@ -29,6 +32,12 @@ namespace NzbDrone.Core.Download.Clients.Direct
 
         [FieldDefinition(3, Type = FieldType.Textbox, Label = "DownloadClientDirectRomsFunUserAgent", HelpText = "DownloadClientDirectRomsFunUserAgentHelpText", Advanced = true)]
         public string RomsFunUserAgent { get; set; } = "Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2.1 Mobile/15E148 Safari/604.1";
+
+        [FieldDefinition(4, Type = FieldType.Url, Label = "DownloadClientDirectFlareSolverrUrl", HelpText = "DownloadClientDirectFlareSolverrUrlHelpText")]
+        public string FlareSolverrUrl { get; set; } = string.Empty;
+
+        [FieldDefinition(5, Type = FieldType.Number, Label = "DownloadClientDirectFlareSolverrTimeout", HelpText = "DownloadClientDirectFlareSolverrTimeoutHelpText", Unit = "seconds", Advanced = true)]
+        public int FlareSolverrTimeout { get; set; } = 60;
 
         public string GameCategory => DirectDownload.Category;
         public override NzbDroneValidationResult Validate() => new(Validator.Validate(this));

@@ -14,14 +14,20 @@ using NUnit.Framework;
 using NzbDrone.Common.Disk;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.Clients.Direct;
+using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Parser.Model;
+using NzbDrone.Core.Platforms;
+using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
 {
     [TestFixture]
     public class DirectDownloadFixture : DownloadClientFixtureBase<DirectDownload>
     {
+        private const string RomsFunPage = "https://romsfun.com/download/zelda-1857";
+
         private string _downloadFolder;
 
         private sealed class StubHttpMessageHandler : HttpMessageHandler
@@ -50,6 +56,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
         [SetUp]
         public void Setup()
         {
+            Mocker.SetConstant<IGameReleaseParser>(new GameReleaseParser(Mocker.Resolve<PlatformRegistry>()));
             _downloadFolder = Path.Combine(Path.GetTempPath(), "gamarr-direct-test-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_downloadFolder);
 
@@ -444,6 +451,286 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             File.ReadAllText(items.Single(i => i.Title == "DL").OutputPath.FullPath).Should().Be("from-/dl.zip");
             File.ReadAllText(items.Single(i => i.Title == "Arch").OutputPath.FullPath).Should().Be("from-/download/my-item/My%20Game.zip");
             File.ReadAllText(items.Single(i => i.Title == "Rom").OutputPath.FullPath).Should().Be("from-/rom.zip");
+        }
+
+        private static HttpResponseMessage CloudflareChallenge()
+        {
+            var response = BytesResponse("<!DOCTYPE html><html><head><title>Just a moment...</title></head></html>", HttpStatusCode.Forbidden);
+            response.Headers.TryAddWithoutValidation("cf-mitigated", "challenge");
+            return response;
+        }
+
+        // The RomsFun pages and ticket responses, by request. Mirror pages are shown as the browser leaves them once the
+        // page's script has fetched the link (rendered), or as served (not rendered).
+        private static string RomsFunBody(Uri uri, string postData, bool rendered = false, bool membersOnly = false)
+        {
+            if (uri.AbsolutePath == "/download/zelda-1857")
+            {
+                return @"<a href=""https://romsfun.com/download/zelda-1857/1"">Mirror 1</a><a href=""https://romsfun.com/download/zelda-1857/2"">Mirror 2</a>";
+            }
+
+            if (uri.AbsolutePath.StartsWith("/download/zelda-1857/"))
+            {
+                var link = membersOnly
+                    ? @"<a href=""#"" id=""download-link"" data-rf-download="""" data-post=""1857"">Sign in</a>"
+                    : rendered ? @"<a href=""https://romsfast.com/zelda.nds?e=1&amp;s=sig"" id=""download-link"">Download Now</a>" : string.Empty;
+                return @"<div id=""download-container"" data-countdown=""0"" data-ajax-url=""/wp-admin/admin-ajax.php"">" + link + "</div>";
+            }
+
+            return postData.Contains("ticket=t1")
+                ? @"{ ""success"": true, ""data"": { ""download_url"": ""https://romsfast.com/zelda.nds"" } }"
+                : @"{ ""success"": true, ""data"": { ""ticket"": ""t1"", ""wait"": 0 } }";
+        }
+
+        private static HttpResponseMessage FlareSolverrResponse(HttpRequestMessage req, List<JsonElement> commands, bool membersOnly = false)
+        {
+            req.RequestUri.AbsolutePath.Should().Be("/v1");
+            var command = JsonDocument.Parse(req.Content.ReadAsStringAsync().Result).RootElement.Clone();
+            commands.Add(command);
+            var cmd = command.GetProperty("cmd").GetString();
+            if (cmd == "sessions.create")
+            {
+                return JsonResponse(@"{ ""status"": ""ok"", ""session"": ""s1"" }");
+            }
+
+            if (cmd == "sessions.destroy")
+            {
+                return JsonResponse(@"{ ""status"": ""ok"" }");
+            }
+
+            cmd.Should().Be("request.get");
+            command.GetProperty("session").GetString().Should().Be("s1");
+            var url = new Uri(command.GetProperty("url").GetString());
+            var rendered = command.TryGetProperty("waitInSeconds", out _);
+            return JsonResponse(JsonSerializer.Serialize(new
+            {
+                status = "ok",
+                solution = new
+                {
+                    url = url.AbsoluteUri,
+                    status = 200,
+                    response = RomsFunBody(url, string.Empty, rendered, membersOnly),
+                    userAgent = "SolverAgent/1.0",
+                    cookies = new[] { new { name = "cf_clearance", value = "solved", domain = ".romsfun.com", expiry = 1900000000 } }
+                }
+            }));
+        }
+
+        [Test]
+        public async Task download_should_resolve_challenged_romsfun_in_flaresolverr_browser()
+        {
+            ClientSettings.FlareSolverrUrl = "http://flaresolverr:8191/";
+            var commands = new List<JsonElement>();
+            Subject.TestMessageHandler = new StubHttpMessageHandler(req =>
+            {
+                if (req.RequestUri.Host == "flaresolverr")
+                {
+                    return FlareSolverrResponse(req, commands);
+                }
+
+                if (req.RequestUri.Host == "romsfun.com")
+                {
+                    return CloudflareChallenge();
+                }
+
+                req.RequestUri.Host.Should().Be("romsfast.com");
+                req.RequestUri.Query.Should().Be("?e=1&s=sig");
+                req.Headers.Referrer.Should().Be(new Uri("https://romsfun.com/download/zelda-1857/1"));
+                return BytesResponse("rom-bytes");
+            });
+
+            await Subject.Download(GameWith("Zelda", RomsFunPage), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            item.Message.Should().BeNull();
+            item.Status.Should().Be(DownloadItemStatus.Completed);
+            File.ReadAllText(item.OutputPath.FullPath).Should().Be("rom-bytes");
+
+            commands.Select(c => c.GetProperty("cmd").GetString()).Should().Equal("sessions.create", "request.get", "request.get", "sessions.destroy");
+            commands[1].GetProperty("url").GetString().Should().Be(RomsFunPage);
+            commands[1].TryGetProperty("waitInSeconds", out _).Should().BeFalse();
+            commands.Where(c => c.GetProperty("cmd").GetString() == "request.get").Should().OnlyContain(c => c.GetProperty("emulateMobile").GetBoolean());
+            commands[2].GetProperty("url").GetString().Should().Be(RomsFunPage + "/1");
+            commands[2].GetProperty("waitInSeconds").GetInt32().Should().Be(10);
+            commands[2].GetProperty("maxTimeout").GetInt32().Should().Be(70000);
+        }
+
+        [Test]
+        public async Task download_should_move_to_flaresolverr_when_ticket_request_is_challenged()
+        {
+            ClientSettings.FlareSolverrUrl = "http://flaresolverr:8191";
+            var commands = new List<JsonElement>();
+            var stub = new StubHttpMessageHandler(req =>
+            {
+                if (req.RequestUri.Host == "flaresolverr")
+                {
+                    return FlareSolverrResponse(req, commands);
+                }
+
+                if (req.RequestUri.Host == "romsfun.com")
+                {
+                    return req.Method == HttpMethod.Post ? CloudflareChallenge() : BytesResponse(RomsFunBody(req.RequestUri, string.Empty));
+                }
+
+                return BytesResponse("rom-bytes");
+            });
+            Subject.TestMessageHandler = stub;
+
+            await Subject.Download(GameWith("Zelda", RomsFunPage), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            Subject.GetItems().Single().Status.Should().Be(DownloadItemStatus.Completed);
+            stub.Requests.Where(r => r.Method == HttpMethod.Post && r.RequestUri.Host == "romsfun.com").Should().ContainSingle()
+                .Which.Headers.Referrer.Should().Be(new Uri(RomsFunPage + "/1"));
+            commands.Where(c => c.GetProperty("cmd").GetString() == "request.get").Should().ContainSingle()
+                .Which.GetProperty("url").GetString().Should().Be(RomsFunPage + "/1");
+        }
+
+        [Test]
+        public async Task download_should_report_members_only_romsfun_rom_after_one_mirror()
+        {
+            ClientSettings.FlareSolverrUrl = "http://flaresolverr:8191";
+            var commands = new List<JsonElement>();
+            Subject.TestMessageHandler = new StubHttpMessageHandler(req => req.RequestUri.Host == "flaresolverr"
+                ? FlareSolverrResponse(req, commands, membersOnly: true)
+                : CloudflareChallenge());
+
+            await Subject.Download(GameWith("Members", RomsFunPage), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            item.Status.Should().Be(DownloadItemStatus.Failed);
+            item.Message.Should().Contain("signed-in members").And.Contain("phones").And.Contain("gamarr-flaresolverr");
+            commands.Count(c => c.TryGetProperty("waitInSeconds", out _)).Should().Be(1);
+            ExceptionVerification.ExpectedErrors(1);
+        }
+
+        // RomsFun's mirror table, as on the Phantom Hourglass page.
+        private static string MirrorTable(params (string Name, string Type)[] rows) =>
+            "<table><tbody>" + string.Concat(rows.Select((r, i) =>
+                $@"<tr class=""odd:bg-gray-100""><td><a target=""_blank"" href=""https://romsfun.com/download/zelda-1857/{i + 1}"">{r.Name} <svg><path d=""M0""/></svg></a></td><td>{r.Type}</td><td>50 M</td></tr>")) + "</tbody></table>";
+
+        private static readonly (string Name, string Type)[] PhantomHourglassMirrors =
+        {
+            ("Legend of Zelda The - Phantom Hourglass (Europe) (EnFrDeEsIt) (Demo) (Kiosk)", ""),
+            ("Legend of Zelda The - Phantom Hourglass (Europe) (EnFrDeEsIt)", ""),
+            ("Legend of Zelda The - Phantom Hourglass (USA) (Demo) (Kiosk)", ""),
+            ("Legend of Zelda The - Phantom Hourglass (USA) (EnFrEs)", ""),
+            ("Legend of Zelda The - Phantom Hourglass", "Spanish Translate"),
+            ("Zeldaui Jeonseol - Monghwanui Moraesigye (Korea)", ""),
+            ("Zelda no Densetsu - Mugen no Sunadokei (Japan)", "")
+        };
+
+        // Downloads from a RomsFun page with these mirrors and returns the mirror number the file came from. Mirrors
+        // listed in `broken` have no download endpoint.
+        private async Task<string> DownloadFromMirrors((string Name, string Type)[] mirrors, List<Region> preferredRegions, params int[] broken)
+        {
+            Subject.TestMessageHandler = new StubHttpMessageHandler(req =>
+            {
+                if (req.RequestUri.Host == "romsfast.com")
+                {
+                    return BytesResponse("mirror-" + req.RequestUri.AbsolutePath.Trim('/'));
+                }
+
+                if (req.RequestUri.AbsolutePath == "/download/zelda-1857")
+                {
+                    return BytesResponse(MirrorTable(mirrors));
+                }
+
+                if (req.Method == HttpMethod.Get)
+                {
+                    var number = int.Parse(req.RequestUri.Segments.Last());
+                    return BytesResponse(broken.Contains(number) ? "<div>gone</div>" : @"<div data-ajax-url=""/wp-admin/admin-ajax.php"" data-countdown=""0""></div>");
+                }
+
+                // Ticket flow: the file comes from the mirror page named by the Referer.
+                var post = req.Content.ReadAsStringAsync().Result;
+                var mirror = req.Headers.Referrer.Segments.Last();
+                return BytesResponse(post.Contains("ticket=")
+                    ? $@"{{ ""success"": true, ""data"": {{ ""download_url"": ""https://romsfast.com/{mirror}"" }} }}"
+                    : @"{ ""success"": true, ""data"": { ""ticket"": ""t1"", ""wait"": 0 } }");
+            });
+
+            var game = GameWith("Zelda", RomsFunPage);
+            game.PlatformRelease = new PlatformRelease { PlatformId = "nds", PreferredRegions = preferredRegions };
+            await Subject.Download(game, CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            item.Message.Should().BeNull();
+            return File.ReadAllText(item.OutputPath.FullPath);
+        }
+
+        [Test]
+        public async Task download_should_pick_retail_romsfun_mirror_in_preferred_region()
+        {
+            (await DownloadFromMirrors(PhantomHourglassMirrors, new List<Region> { Region.Europe, Region.Usa })).Should().Be("mirror-2");
+        }
+
+        [Test]
+        public async Task download_should_use_default_regions_when_game_has_none()
+        {
+            // Gamarr's default order is USA, Europe, World, Japan.
+            (await DownloadFromMirrors(PhantomHourglassMirrors, new List<Region>())).Should().Be("mirror-4");
+        }
+
+        [Test]
+        public async Task download_should_take_next_best_mirror_when_one_fails()
+        {
+            (await DownloadFromMirrors(PhantomHourglassMirrors, new List<Region> { Region.Europe }, 2)).Should().Be("mirror-4");
+        }
+
+        [Test]
+        public async Task download_should_rank_translations_by_type_and_regionless_retail_after_regional()
+        {
+            var mirrors = new[]
+            {
+                ("Some Game", "Spanish Translate"),
+                ("Some Game (Beta)", ""),
+                ("Some Game", ""),
+                ("Some Game (Japan)", "")
+            };
+
+            // The untagged retail dump comes after one in a preferred region, and before the translation and the beta.
+            (await DownloadFromMirrors(mirrors, new List<Region> { Region.Japan })).Should().Be("mirror-4");
+        }
+
+        [Test]
+        public async Task download_should_still_use_hack_mirrors_when_page_has_nothing_else()
+        {
+            (await DownloadFromMirrors(new[] { ("Omega (S2 Hack)", ""), ("Omega (S2 Hack) (Alt)", "") }, new List<Region> { Region.Europe })).Should().Be("mirror-1");
+        }
+
+        [Test]
+        public async Task download_should_explain_cloudflare_challenge_without_flaresolverr()
+        {
+            Subject.TestMessageHandler = new StubHttpMessageHandler(_ => CloudflareChallenge());
+
+            await Subject.Download(GameWith("Blocked", RomsFunPage), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            item.Status.Should().Be(DownloadItemStatus.Failed);
+            item.Message.Should().Contain("403").And.Contain("FlareSolverr");
+            ExceptionVerification.ExpectedErrors(1);
+        }
+
+        [Test]
+        public async Task download_should_report_flaresolverr_errors()
+        {
+            ClientSettings.FlareSolverrUrl = "http://flaresolverr:8191";
+            Subject.TestMessageHandler = new StubHttpMessageHandler(req => req.RequestUri.Host == "flaresolverr"
+                ? JsonResponse(@"{ ""status"": ""error"", ""message"": ""Error: Challenge not solved"" }", HttpStatusCode.InternalServerError)
+                : CloudflareChallenge());
+
+            await Subject.Download(GameWith("Unsolved", RomsFunPage), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            item.Status.Should().Be(DownloadItemStatus.Failed);
+            item.Message.Should().Contain("Challenge not solved");
+            ExceptionVerification.ExpectedErrors(1);
         }
 
         [Test]
