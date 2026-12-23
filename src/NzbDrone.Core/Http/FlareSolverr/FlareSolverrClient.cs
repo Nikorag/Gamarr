@@ -69,8 +69,10 @@ namespace NzbDrone.Core.Http.FlareSolverr
         }
 
         // waitInSeconds keeps the page open after the challenge, so its scripts can run before the page is returned.
+        // emulateMobile asks Gamarr's FlareSolverr image (docker/flaresolverr) to load the page as a phone; stock
+        // FlareSolverr ignores it and stays a desktop browser.
         // (FlareSolverr's request.post sends no Referer, which sites such as RomsFun need, so only GET is offered.)
-        public async Task<FlareSolverrSolution> Get(Uri url, string session, CancellationToken token, int waitInSeconds = 0)
+        public async Task<FlareSolverrSolution> Get(Uri url, string session, CancellationToken token, int waitInSeconds = 0, bool emulateMobile = false)
         {
             var command = new Dictionary<string, object>
             {
@@ -82,6 +84,11 @@ namespace NzbDrone.Core.Http.FlareSolverr
             if (waitInSeconds > 0)
             {
                 command["waitInSeconds"] = waitInSeconds;
+            }
+
+            if (emulateMobile)
+            {
+                command["emulateMobile"] = true;
             }
 
             if (!string.IsNullOrEmpty(session))

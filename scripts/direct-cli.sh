@@ -13,8 +13,10 @@
 #   --native            build and run on this machine instead (needs a .NET SDK)
 #   -o, --out <dir>     where the finished file goes (default: current directory)
 #   --flaresolverr <url>  FlareSolverr server (default: $FLARESOLVERR_URL). In the container, localhost/127.0.0.1
-#                         is pointed at your machine, so http://localhost:8191 works for a FlareSolverr started with:
-#                           podman run -d --name flaresolverr -p 8191:8191 ghcr.io/flaresolverr/flaresolverr:latest
+#                         is pointed at your machine, so http://localhost:8191 works. Use Gamarr's image (phone
+#                         emulation, needed for RomsFun's "Restricted PC" ROMs), built from this working tree:
+#                           podman build -t gamarr-flaresolverr docker/flaresolverr
+#                           podman run -d --name flaresolverr -p 8191:8191 gamarr-flaresolverr
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE="${DIRECT_CLI_IMAGE:-mcr.microsoft.com/dotnet/sdk:8.0}"

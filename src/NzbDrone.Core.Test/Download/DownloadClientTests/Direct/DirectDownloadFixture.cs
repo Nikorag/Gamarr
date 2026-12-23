@@ -546,6 +546,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             commands.Select(c => c.GetProperty("cmd").GetString()).Should().Equal("sessions.create", "request.get", "request.get", "sessions.destroy");
             commands[1].GetProperty("url").GetString().Should().Be(RomsFunPage);
             commands[1].TryGetProperty("waitInSeconds", out _).Should().BeFalse();
+            commands.Where(c => c.GetProperty("cmd").GetString() == "request.get").Should().OnlyContain(c => c.GetProperty("emulateMobile").GetBoolean());
             commands[2].GetProperty("url").GetString().Should().Be(RomsFunPage + "/1");
             commands[2].GetProperty("waitInSeconds").GetInt32().Should().Be(10);
             commands[2].GetProperty("maxTimeout").GetInt32().Should().Be(70000);
@@ -596,7 +597,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
 
             var item = Subject.GetItems().Single();
             item.Status.Should().Be(DownloadItemStatus.Failed);
-            item.Message.Should().Contain("signed-in members").And.Contain("phones");
+            item.Message.Should().Contain("signed-in members").And.Contain("phones").And.Contain("gamarr-flaresolverr");
             commands.Count(c => c.TryGetProperty("waitInSeconds", out _)).Should().Be(1);
             ExceptionVerification.ExpectedErrors(1);
         }

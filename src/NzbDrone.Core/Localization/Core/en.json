@@ -533,7 +533,7 @@
   "DownloadClientDirectRomsFunUserAgent": "RomsFun Browser User-Agent",
   "DownloadClientDirectRomsFunUserAgentHelpText": "Use the same browser User-Agent as the browser cookie above.",
   "DownloadClientDirectFlareSolverrUrl": "FlareSolverr URL",
-  "DownloadClientDirectFlareSolverrUrlHelpText": "Optional FlareSolverr server (for example http://flaresolverr:8191) used to get past Cloudflare challenges on RomsFun. Replaces the browser cookie while its clearance lasts.",
+  "DownloadClientDirectFlareSolverrUrlHelpText": "Optional FlareSolverr server (for example http://flaresolverr:8191) used to get past Cloudflare challenges on RomsFun. Use Gamarr's FlareSolverr image (ghcr.io/nikorag/gamarr-flaresolverr) to also get ROMs RomsFun only lets phones download.",
   "DownloadClientDirectFlareSolverrTimeout": "FlareSolverr Timeout",
   "DownloadClientDirectFlareSolverrTimeoutHelpText": "How long FlareSolverr may take to solve a challenge",
   "DownloadClientDownloadStationProviderMessage": "{appName} is unable to connect to Download Station if 2-Factor Authentication is enabled on your DSM account",

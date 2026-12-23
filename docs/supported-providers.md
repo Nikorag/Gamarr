@@ -125,9 +125,23 @@ id.
 
 ### DirectDownload
 
-Downloads releases from the Direct source targets, including RomsFun pages. RomsFun may require its browser clearance
-cookie; the paired Direct client has optional **RomsFun Browser Cookie** and **RomsFun Browser User-Agent** settings
-for that case. Use the User-Agent from the same browser as the cookie. See [Direct pairs](#direct-pairs).
+Downloads releases from the Direct source targets, including RomsFun pages. See [Direct pairs](#direct-pairs).
+
+RomsFun sits behind Cloudflare, which challenges Gamarr's own requests (on Linux, whatever cookie they carry). Set the
+client's **FlareSolverr URL** to a [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) server: when RomsFun
+is challenged, the download page is loaded in FlareSolverr's browser instead. Some RomsFun ROMs ("Restricted PC") are
+open to guests only on phones, so use Gamarr's FlareSolverr image, which loads RomsFun as a phone:
+
+```
+docker run -d --name flaresolverr -p 8191:8191 ghcr.io/nikorag/gamarr-flaresolverr:latest
+```
+
+It is the official FlareSolverr image plus phone emulation for requests that ask for it, so other apps can share it.
+With the official image, Restricted PC ROMs fail with a message saying so. The Direct indexer has its own
+**FlareSolverr URL** setting for searches that Cloudflare challenges.
+
+The **RomsFun Browser Cookie** and **RomsFun Browser User-Agent** settings remain for setups where Cloudflare lets
+Gamarr's requests through with a browser's clearance cookie. Use the User-Agent from the same browser as the cookie.
 
 ## Direct pairs
 

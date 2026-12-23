@@ -27,7 +27,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
     {
         public const string Category = "gamarr";
         private const string StateFile = "download.json";
-        private const string RomsFunMembersOnly = "RomsFun restricts this ROM on desktop browsers to signed-in members (phones can download it as guests), and FlareSolverr's browser counts as desktop.";
+        private const string RomsFunMembersOnly = "RomsFun restricts this ROM on desktop browsers to signed-in members (phones can download it as guests), and this FlareSolverr's browser counts as desktop. Gamarr's FlareSolverr image, ghcr.io/nikorag/gamarr-flaresolverr, can load it as a phone.";
         private static readonly Uri RomsGamesReferer = new("https://www.romsgames.net/");
         private static readonly string[] AllowedHosts =
         {
@@ -447,7 +447,8 @@ namespace NzbDrone.Core.Download.Clients.Direct
 
         // RomsFun is tried direct first. When Cloudflare challenges it and a FlareSolverr URL is set, the rest of the
         // resolve runs in FlareSolverr's browser: Cloudflare also fingerprints the TLS client, so its clearance cookie
-        // doesn't get .NET's own requests through, at least on Linux.
+        // doesn't get .NET's own requests through, at least on Linux. The browser is asked to be a phone, since RomsFun's
+        // "Restricted PC" ROMs are open to guests only on phones; Gamarr's FlareSolverr image does that.
         private async Task<(Uri Url, Uri Referer)> ResolveRomsFun(Uri page, RomsFunContext context, CancellationToken token)
         {
             using var client = CreateHttpClient();
@@ -594,7 +595,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
             for (var attempt = 0; attempt < 2; attempt++)
             {
                 context.Session ??= await context.Solver.CreateSession(token).ConfigureAwait(false);
-                var solution = await context.Solver.Get(filePage, context.Session, token, wait).ConfigureAwait(false);
+                var solution = await context.Solver.Get(filePage, context.Session, token, wait, emulateMobile: true).ConfigureAwait(false);
                 if (solution.Status >= 400)
                 {
                     return (null, $"RomsFun download page '{filePage}' returned {solution.Status} through FlareSolverr.");
@@ -653,7 +654,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
             }
 
             context.Session ??= await context.Solver.CreateSession(token).ConfigureAwait(false);
-            var solution = await context.Solver.Get(uri, context.Session, token).ConfigureAwait(false);
+            var solution = await context.Solver.Get(uri, context.Session, token, emulateMobile: true).ConfigureAwait(false);
             if (solution.Status >= 400)
             {
                 throw new HttpRequestException($"RomsFun GET request to '{uri}' through FlareSolverr returned {solution.Status}.", null, (HttpStatusCode)solution.Status);
