@@ -108,19 +108,27 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
         {
             var stub = UseHandler(req =>
             {
-                req.RequestUri.Host.Should().Be("uptobox.dlarchive.my.id");
-                return JsonResponse(@"{
-                    ""items"": [
-                        { ""id"": ""a b"", ""filename"": ""  Super &amp; Mario.nsp  "", ""size"": 123456 },
-                        { ""id"": ""c"", ""filename"": ""Super Zelda.nsp"", ""size"": 999 },
-                        { ""id"": ""d"", ""filename"": ""Mario Kart.nsp"", ""size"": 42 }
-                    ]
-                }");
+                if (req.RequestUri.Host == "uptobox.dlarchive.my.id")
+                {
+                    return JsonResponse(@"{
+                        ""items"": [
+                            { ""id"": ""a b"", ""filename"": ""  Super &amp; Mario.nsp  "", ""size"": 123456 },
+                            { ""id"": ""c"", ""filename"": ""Super Zelda.nsp"", ""size"": 999 },
+                            { ""id"": ""d"", ""filename"": ""Mario Kart.nsp"", ""size"": 42 }
+                        ]
+                    }");
+                }
+
+                req.RequestUri.Host.Should().Be("romsfun.com");
+                return JsonResponse("[]");
             });
 
             var results = await Subject.Fetch(Criteria(platformId, "super mario"));
 
-            stub.Requests.Should().ContainSingle();
+            var expectedHosts = platformId == "nds"
+                ? new[] { "uptobox.dlarchive.my.id", "romsfun.com" }
+                : new[] { "uptobox.dlarchive.my.id" };
+            stub.Requests.Select(r => r.RequestUri.Host).Should().Equal(expectedHosts);
             results.Should().ContainSingle();
             var item = results[0];
             item.Title.Should().Be("Super & Mario.nsp");
@@ -154,18 +162,29 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
         {
             var stub = UseHandler(req =>
             {
-                req.RequestUri.Host.Should().Be("www.romsgames.net");
-                req.Headers.GetValues("X-Requested-With").Should().Contain("XMLHttpRequest");
-                return JsonResponse($@"[
-                    {{ ""name"": ""Test &amp; More"", ""url"": ""/{expectedSlug}-rom-test/"" }},
-                    {{ ""name"": ""Wrong Platform"", ""url"": ""/other-rom-test/"" }},
-                    {{ ""name"": ""   "", ""url"": ""/{expectedSlug}-rom-empty/"" }}
-                ]");
+                if (req.RequestUri.Host == "www.romsgames.net")
+                {
+                    req.Headers.GetValues("X-Requested-With").Should().Contain("XMLHttpRequest");
+                    return JsonResponse($@"[
+                        {{ ""name"": ""Test &amp; More"", ""url"": ""/{expectedSlug}-rom-test/"" }},
+                        {{ ""name"": ""Wrong Platform"", ""url"": ""/other-rom-test/"" }},
+                        {{ ""name"": ""   "", ""url"": ""/{expectedSlug}-rom-empty/"" }}
+                    ]");
+                }
+
+                req.RequestUri.Host.Should().Be("romsfun.com");
+                return JsonResponse("[]");
             });
 
             var results = await Subject.Fetch(Criteria(platformId, "test"));
 
-            stub.Requests.Should().ContainSingle();
+            var expectedHosts = new[] { "www.romsgames.net" };
+            if (new[] { "3ds", "wii", "ps1", "psx", "ps2", "psp", "genesis", "mastersystem", "sms", "dreamcast", "saturn", "mame", "neogeo" }.Contains(platformId))
+            {
+                expectedHosts = expectedHosts.Append("romsfun.com").ToArray();
+            }
+
+            stub.Requests.Select(r => r.RequestUri.Host).Should().Equal(expectedHosts);
             results.Should().ContainSingle();
             results[0].Title.Should().Be("Test & More");
             results[0].DownloadUrl.Should().Be($"https://www.romsgames.net/{expectedSlug}-rom-test/");
@@ -177,17 +196,22 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
         {
             var stub = UseHandler(req =>
             {
-                req.RequestUri.Host.Should().Be("www.romsgames.net");
-                return JsonResponse(@"[
-                    { ""name"": ""Metal Slug MAME"", ""url"": ""/mame-rom-metal-slug/"" },
-                    { ""name"": ""Metal Slug Neo Geo"", ""url"": ""/snk-neo-geo-rom-metal-slug/"" },
-                    { ""name"": ""Metal Slug SNES"", ""url"": ""/super-nintendo-rom-metal-slug/"" }
-                ]");
+                if (req.RequestUri.Host == "www.romsgames.net")
+                {
+                    return JsonResponse(@"[
+                        { ""name"": ""Metal Slug MAME"", ""url"": ""/mame-rom-metal-slug/"" },
+                        { ""name"": ""Metal Slug Neo Geo"", ""url"": ""/snk-neo-geo-rom-metal-slug/"" },
+                        { ""name"": ""Metal Slug SNES"", ""url"": ""/super-nintendo-rom-metal-slug/"" }
+                    ]");
+                }
+
+                req.RequestUri.Host.Should().Be("romsfun.com");
+                return JsonResponse("[]");
             });
 
             var results = await Subject.Fetch(Criteria("arcade", "metal slug"));
 
-            stub.Requests.Should().ContainSingle();
+            stub.Requests.Select(r => r.RequestUri.Host).Should().Equal("www.romsgames.net", "romsfun.com");
             results.Should().HaveCount(2);
             results.Should().Contain(r => r.Title == "Metal Slug MAME");
             results.Should().Contain(r => r.Title == "Metal Slug Neo Geo");
@@ -261,6 +285,11 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
                     return TextResponse("Header\n");
                 }
 
+                if (req.RequestUri.Host == "romsfun.com")
+                {
+                    return JsonResponse("[]");
+                }
+
                 return JsonResponse(@"[]");
             });
 
@@ -272,7 +301,8 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
                 "uptobox.dlarchive.my.id",
                 "nopaystation.com",
                 "nopaystation.com",
-                "dlpsgame.com"
+                "dlpsgame.com",
+                "romsfun.com"
             });
             stub.Requests.Where(r => r.RequestUri.Host == "nopaystation.com")
                 .Select(r => r.RequestUri.AbsolutePath)
