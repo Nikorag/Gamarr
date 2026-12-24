@@ -98,47 +98,45 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
             Subject.Test().IsValid.Should().BeTrue();
         }
 
-        [TestCase("switch")]
-        [TestCase("switchports")]
-        [TestCase("nds")]
-        [TestCase("gba")]
-        [TestCase("snes")]
-        [TestCase("pc")]
-        [TestCase("win")]
-        public async Task fetch_should_search_dlarchive_for_configured_platforms(string platformId)
+        // These platforms search RomsGames first, then RomsFun.
+        [TestCase("nds", "nintendo-ds", "nintendo-ds")]
+        [TestCase("gba", "gameboy-advance", "game-boy-advance")]
+        [TestCase("snes", "super-nintendo", "super-nintendo")]
+        public async Task fetch_should_search_romsgames_then_romsfun(string platformId, string romsGamesSlug, string romsFunSlug)
         {
             var stub = UseHandler(req =>
             {
-                if (req.RequestUri.Host == "uptobox.dlarchive.my.id")
+                if (req.RequestUri.Host == "www.romsgames.net")
                 {
-                    return JsonResponse(@"{
-                        ""items"": [
-                            { ""id"": ""a b"", ""filename"": ""  Super &amp; Mario.nsp  "", ""size"": 123456 },
-                            { ""id"": ""c"", ""filename"": ""Super Zelda.nsp"", ""size"": 999 },
-                            { ""id"": ""d"", ""filename"": ""Mario Kart.nsp"", ""size"": 42 }
-                        ]
-                    }");
+                    return JsonResponse($@"[{{ ""name"": ""Super Mario"", ""url"": ""/{romsGamesSlug}-rom-super-mario/"" }}, {{ ""name"": ""Super Mario Other"", ""url"": ""/nintendo-rom-super-mario/"" }}]");
                 }
 
                 req.RequestUri.Host.Should().Be("romsfun.com");
-                return JsonResponse("[]");
+                return JsonResponse($@"[{{ ""id"": 7, ""slug"": ""super-mario-fun"", ""title"": {{ ""rendered"": ""Super Mario Fun"" }}, ""link"": ""https://romsfun.com/roms/{romsFunSlug}/super-mario-fun.html"" }},
+                                        {{ ""id"": 8, ""slug"": ""other"", ""title"": {{ ""rendered"": ""Other Platform"" }}, ""link"": ""https://romsfun.com/roms/windows/other.html"" }}]");
             });
 
             var results = await Subject.Fetch(Criteria(platformId, "super mario"));
 
-            var expectedHosts = platformId == "nds"
-                ? new[] { "uptobox.dlarchive.my.id", "romsfun.com" }
-                : new[] { "uptobox.dlarchive.my.id" };
-            stub.Requests.Select(r => r.RequestUri.Host).Should().Equal(expectedHosts);
-            results.Should().ContainSingle();
-            var item = results[0];
-            item.Title.Should().Be("Super & Mario.nsp");
-            item.DownloadUrl.Should().Be("https://uptobox.dlarchive.my.id/files_api.php?action=file-url&id=a%20b");
-            item.Guid.Should().Be("dlarchive:" + item.DownloadUrl);
-            item.Size.Should().Be(123456);
-            item.DownloadProtocol.Should().Be(DownloadProtocol.Direct);
-            item.Indexer.Should().Be("Direct Test");
-            item.IndexerId.Should().Be(42);
+            stub.Requests.Select(r => r.RequestUri.Host).Should().Equal("www.romsgames.net", "romsfun.com");
+            results.Select(r => r.Title).Should().Equal("Super Mario", "Super Mario Fun");
+            results[0].DownloadUrl.Should().Be($"https://www.romsgames.net/{romsGamesSlug}-rom-super-mario/");
+            results[1].DownloadUrl.Should().Be("https://romsfun.com/download/super-mario-fun-7");
+        }
+
+        // DLArchive stopped publishing its file listing, and these platforms have no other direct source.
+        [TestCase("switch")]
+        [TestCase("switchports")]
+        [TestCase("pc")]
+        [TestCase("win")]
+        public async Task fetch_should_not_search_platforms_without_a_direct_source(string platformId)
+        {
+            var stub = UseHandler(_ => JsonResponse("[]"));
+
+            var results = await Subject.Fetch(Criteria(platformId, "zelda"));
+
+            results.Should().BeEmpty();
+            stub.Requests.Should().BeEmpty();
         }
 
         [Test]
@@ -184,7 +182,7 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
             ((DirectIndexerSettings)Subject.Definition.Settings).FlareSolverrUrl = "http://flaresolverr:8191";
             var stub = UseHandler(_ => JsonResponse(@"{""ok"":false,""error"":""File listing is not public.""}", HttpStatusCode.Forbidden));
 
-            var results = await Subject.Fetch(Criteria("snes", "zelda"));
+            var results = await Subject.Fetch(Criteria("nes", "zelda"));
 
             results.Should().BeEmpty();
             stub.Requests.Select(r => r.RequestUri.Host).Should().NotContain("flaresolverr");
@@ -326,11 +324,6 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
                     return JsonResponse(@"[{ ""name"": ""Halo"", ""url"": ""/xbox-rom-halo/"" }]");
                 }
 
-                if (req.RequestUri.Host == "uptobox.dlarchive.my.id")
-                {
-                    return JsonResponse(@"{ ""items"": [] }");
-                }
-
                 if (req.RequestUri.Host == "nopaystation.com")
                 {
                     return TextResponse("Header\n");
@@ -349,7 +342,6 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
             stub.Requests.Select(r => r.RequestUri.Host).Should().BeEquivalentTo(new[]
             {
                 "www.romsgames.net",
-                "uptobox.dlarchive.my.id",
                 "nopaystation.com",
                 "nopaystation.com",
                 "dlpsgame.com",
@@ -400,7 +392,7 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
         {
             UseHandler(_ => throw new HttpRequestException("network down"));
 
-            var results = await Subject.Fetch(Criteria("switch", "zelda"));
+            var results = await Subject.Fetch(Criteria("nes", "zelda"));
 
             results.Should().BeEmpty();
             ExceptionVerification.ExpectedWarns(1);

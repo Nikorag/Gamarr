@@ -419,15 +419,10 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
         }
 
         [Test]
-        public async Task download_should_resolve_dlarchive_archive_org_and_romsgames_urls()
+        public async Task download_should_resolve_archive_org_and_romsgames_urls()
         {
             Subject.TestMessageHandler = new StubHttpMessageHandler(req =>
             {
-                if (req.RequestUri.Host == "uptobox.dlarchive.my.id")
-                {
-                    return JsonResponse(@"{ ""url"": ""https://nopaystation.com/dl.zip"" }");
-                }
-
                 if (req.RequestUri.Host == "archive.org" && req.RequestUri.AbsolutePath.StartsWith("/metadata/"))
                 {
                     return JsonResponse(@"{ ""files"": [{ ""name"": ""meta.xml"" }, { ""name"": ""item.torrent"" }, { ""name"": ""My Game.zip"" }] }");
@@ -446,15 +441,13 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
                 return BytesResponse("from-" + req.RequestUri.AbsolutePath);
             });
 
-            await Subject.Download(GameWith("DL", "https://uptobox.dlarchive.my.id/files_api.php?action=file-url&id=1"), CreateIndexer());
             await Subject.Download(GameWith("Arch", "https://archive.org/metadata/my-item"), CreateIndexer());
             await Subject.Download(GameWith("Rom", "https://www.romsgames.net/nintendo-rom-demo/"), CreateIndexer());
             await Subject.WaitForTransfersAsync();
 
             var items = Subject.GetItems().ToList();
-            items.Should().HaveCount(3);
+            items.Should().HaveCount(2);
             items.Should().OnlyContain(i => i.Status == DownloadItemStatus.Completed);
-            File.ReadAllText(items.Single(i => i.Title == "DL").OutputPath.FullPath).Should().Be("from-/dl.zip");
             File.ReadAllText(items.Single(i => i.Title == "Arch").OutputPath.FullPath).Should().Be("from-/download/my-item/My%20Game.zip");
             File.ReadAllText(items.Single(i => i.Title == "Rom").OutputPath.FullPath).Should().Be("from-/rom.zip");
         }
@@ -744,11 +737,6 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
         {
             Subject.TestMessageHandler = new StubHttpMessageHandler(req =>
             {
-                if (req.RequestUri.Host == "uptobox.dlarchive.my.id")
-                {
-                    return JsonResponse(@"{}");
-                }
-
                 if (req.RequestUri.Host == "archive.org")
                 {
                     return JsonResponse(@"{ ""files"": [{ ""name"": ""only.xml"" }] }");
@@ -757,16 +745,14 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
                 return BytesResponse("<html>no form here</html>");
             });
 
-            await Subject.Download(GameWith("BadDL", "https://uptobox.dlarchive.my.id/files_api.php?action=file-url&id=1"), CreateIndexer());
             await Subject.Download(GameWith("BadArch", "https://archive.org/metadata/empty-item"), CreateIndexer());
             await Subject.Download(GameWith("BadRom", "https://www.romsgames.net/nintendo-rom-missing/"), CreateIndexer());
             await Subject.WaitForTransfersAsync();
 
             var items = Subject.GetItems().ToList();
-            items.Single(i => i.Title == "BadDL").Message.Should().Contain("DLArchive");
             items.Single(i => i.Title == "BadArch").Message.Should().Contain("no downloadable file");
             items.Single(i => i.Title == "BadRom").Message.Should().Contain("download form");
-            ExceptionVerification.ExpectedErrors(3);
+            ExceptionVerification.ExpectedErrors(2);
         }
 
         [Test]
