@@ -27,6 +27,11 @@
   white-space: nowrap;
 }
 
+.origin {
+  color: var(--helpTextColor);
+  font-size: $smallFontSize;
+}
+
 .rejectionList {
   margin: 0;
   padding-left: 16px;

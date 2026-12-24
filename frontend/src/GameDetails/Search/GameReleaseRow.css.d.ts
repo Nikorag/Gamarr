@@ -5,6 +5,7 @@ interface CssExports {
   'centered': string;
   'flag': string;
   'nowrap': string;
+  'origin': string;
   'rejectionList': string;
   'title': string;
 }

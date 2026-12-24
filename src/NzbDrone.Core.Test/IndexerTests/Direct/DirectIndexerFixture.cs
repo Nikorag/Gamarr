@@ -9,9 +9,11 @@ using System.Threading.Tasks;
 using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Indexers.Direct;
 using NzbDrone.Core.IndexerSearch.Definitions;
+using NzbDrone.Core.Platforms;
 using NzbDrone.Core.Test.Framework;
 using NzbDrone.Test.Common;
 
@@ -31,9 +33,24 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
 
             public List<HttpRequestMessage> Requests { get; } = new();
 
+            // FlareSolverr commands, read when sent (null for other requests).
+            public List<string> Commands { get; } = new();
+
+            // Hosts of the search requests, leaving out the page loads that look up release sizes.
+            public List<string> SearchHosts => Requests.Where((r, i) => !IsSizeLookup(r, Commands[i])).Select(r => r.RequestUri.Host).ToList();
+
+            private static bool IsSizeLookup(HttpRequestMessage request, string command) => request.RequestUri.Host switch
+            {
+                "www.romsgames.net" => !request.RequestUri.AbsolutePath.StartsWith("/search/"),
+                "romsfun.com" => request.RequestUri.AbsolutePath.StartsWith("/download/"),
+                "flaresolverr" => command.Contains("sessions.") || command.Contains("/download/"),
+                _ => false
+            };
+
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
                 Requests.Add(request);
+                Commands.Add(request.RequestUri.Host == "flaresolverr" ? request.Content.ReadAsStringAsync(cancellationToken).Result : null);
                 return Task.FromResult(_handler(request));
             }
         }
@@ -41,6 +58,7 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
         [SetUp]
         public void Setup()
         {
+            Mocker.SetConstant<IGameReleaseParser>(new GameReleaseParser(Mocker.Resolve<PlatformRegistry>()));
             Subject.Definition = new IndexerDefinition
             {
                 Id = 42,
@@ -118,7 +136,7 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
 
             var results = await Subject.Fetch(Criteria(platformId, "super mario"));
 
-            stub.Requests.Select(r => r.RequestUri.Host).Should().Equal("www.romsgames.net", "romsfun.com");
+            stub.SearchHosts.Should().Equal("www.romsgames.net", "romsfun.com");
             results.Select(r => r.Title).Should().Equal("Super Mario", "Super Mario Fun");
             results[0].DownloadUrl.Should().Be($"https://www.romsgames.net/{romsGamesSlug}-rom-super-mario/");
             results[1].DownloadUrl.Should().Be("https://romsfun.com/download/super-mario-fun-7");
@@ -148,13 +166,32 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
                 if (req.RequestUri.Host == "flaresolverr")
                 {
                     var command = System.Text.Json.JsonDocument.Parse(req.Content.ReadAsStringAsync().Result).RootElement;
-                    command.GetProperty("cmd").GetString().Should().Be("request.get");
-                    command.GetProperty("url").GetString().Should().StartWith("https://romsfun.com/wp-json/wp/v2/rom?search=zelda");
-                    var json = @"[{ ""title"": { ""rendered"": ""Zelda &amp; Friends"" }, ""link"": ""https://romsfun.com/roms/sega-saturn/zelda/"", ""slug"": ""zelda"", ""id"": 7 }]";
+                    var cmd = command.GetProperty("cmd").GetString();
+                    if (cmd.StartsWith("sessions."))
+                    {
+                        return JsonResponse(@"{ ""status"": ""ok"", ""session"": ""s1"" }");
+                    }
+
+                    cmd.Should().Be("request.get");
+                    var url = command.GetProperty("url").GetString();
+                    string page;
+                    if (url == "https://romsfun.com/download/zelda-7")
+                    {
+                        // The game page: the size given is the retail mirror's, not the demo's listed first.
+                        command.GetProperty("session").GetString().Should().Be("s1");
+                        page = MirrorTable(("Zelda (USA) (Demo)", "", "10 M"), ("Zelda (USA)", "", "50.5 M"));
+                    }
+                    else
+                    {
+                        url.Should().StartWith("https://romsfun.com/wp-json/wp/v2/rom?search=zelda");
+                        var json = @"[{ ""title"": { ""rendered"": ""Zelda &amp; Friends"" }, ""link"": ""https://romsfun.com/roms/sega-saturn/zelda/"", ""slug"": ""zelda"", ""id"": 7 }]";
+                        page = "<html><body><pre>" + WebUtility.HtmlEncode(json) + "</pre></body></html>";
+                    }
+
                     return JsonResponse(System.Text.Json.JsonSerializer.Serialize(new
                     {
                         status = "ok",
-                        solution = new { url = "https://romsfun.com/", status = 200, response = "<html><body><pre>" + WebUtility.HtmlEncode(json) + "</pre></body></html>", userAgent = "UA", cookies = Array.Empty<object>() }
+                        solution = new { url = "https://romsfun.com/", status = 200, response = page, userAgent = "UA", cookies = Array.Empty<object>() }
                     }));
                 }
 
@@ -170,10 +207,97 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
 
             var results = await Subject.Fetch(Criteria("saturn", "zelda"));
 
-            stub.Requests.Select(r => r.RequestUri.Host).Should().Equal("www.romsgames.net", "romsfun.com", "flaresolverr");
+            stub.SearchHosts.Should().Equal("www.romsgames.net", "romsfun.com", "flaresolverr");
             results.Should().ContainSingle();
             results[0].Title.Should().Be("Zelda & Friends");
             results[0].DownloadUrl.Should().Be("https://romsfun.com/download/zelda-7");
+            results[0].Size.Should().Be((long)(50.5 * 1024 * 1024));
+
+            // Search, then the size lookup in one session that is closed afterwards.
+            stub.Commands.Where(c => c != null).Select(c => System.Text.Json.JsonDocument.Parse(c).RootElement.GetProperty("cmd").GetString())
+                .Should().Equal("request.get", "sessions.create", "request.get", "sessions.destroy");
+        }
+
+        // RomsFun's game page lists each file with a size.
+        private static string MirrorTable(params (string Name, string Type, string Size)[] rows) =>
+            "<table>" + string.Concat(rows.Select((r, i) =>
+                $@"<tr><td><a href=""https://romsfun.com/download/zelda-7/{i + 1}"">{r.Name}</a></td><td>{r.Type}</td><td>{r.Size}</td></tr>")) + "</table>";
+
+        [Test]
+        public async Task fetch_should_name_site_and_read_romsgames_size_from_its_page()
+        {
+            UseHandler(req =>
+            {
+                if (req.RequestUri.AbsolutePath.StartsWith("/search/"))
+                {
+                    return JsonResponse(@"[{ ""name"": ""Mario Kart DS"", ""url"": ""/nintendo-ds-rom-mario-kart-ds/"" }]");
+                }
+
+                if (req.RequestUri.Host == "www.romsgames.net")
+                {
+                    return TextResponse(@"<div>18.9 MB</div><script type=""application/ld+json"">{ ""fileSize"": ""18.9 MB"" }</script>");
+                }
+
+                return JsonResponse("[]");
+            });
+
+            var results = await Subject.Fetch(Criteria("nds", "mario kart ds"));
+
+            var release = results.Should().ContainSingle().Subject;
+            release.Origin.Should().Be("RomsGames");
+            release.InfoUrl.Should().Be("https://www.romsgames.net/nintendo-ds-rom-mario-kart-ds/");
+            release.Size.Should().Be((long)Math.Round(18.9 * 1024 * 1024));
+        }
+
+        [Test]
+        public async Task fetch_should_give_romsfun_size_of_mirror_in_preferred_region()
+        {
+            UseHandler(req =>
+            {
+                if (req.RequestUri.Host == "romsfun.com" && req.RequestUri.AbsolutePath == "/download/zelda-7")
+                {
+                    return TextResponse(MirrorTable(("Zelda (USA)", "", "45.98 M"), ("Zelda (Europe)", "", "50.38 M"), ("Zelda", "Spanish Translate", "60 M")));
+                }
+
+                if (req.RequestUri.Host == "romsfun.com")
+                {
+                    return JsonResponse(@"[{ ""title"": { ""rendered"": ""Zelda"" }, ""link"": ""https://romsfun.com/roms/nintendo-ds/zelda.html"", ""slug"": ""zelda"", ""id"": 7 }]");
+                }
+
+                return JsonResponse("[]");
+            });
+
+            var criteria = Criteria("nds", "zelda");
+            criteria.PlatformRelease.PreferredRegions = new List<Region> { Region.Europe, Region.Usa };
+            var results = await Subject.Fetch(criteria);
+
+            var release = results.Should().ContainSingle().Subject;
+            release.Origin.Should().Be("RomsFun");
+            release.Size.Should().Be((long)Math.Round(50.38 * 1024 * 1024));
+        }
+
+        [Test]
+        public async Task fetch_should_leave_size_unknown_when_page_cannot_be_read()
+        {
+            UseHandler(req => req.RequestUri.AbsolutePath.StartsWith("/search/")
+                ? JsonResponse(@"[{ ""name"": ""Game"", ""url"": ""/nintendo-rom-game/"" }]")
+                : TextResponse("gone", HttpStatusCode.NotFound));
+
+            var results = await Subject.Fetch(Criteria("nes", "game"));
+
+            results.Should().ContainSingle().Which.Size.Should().Be(0);
+        }
+
+        [TestCase("50.38 M", 52827259L)]
+        [TestCase("18.9 MB", 19818086L)]
+        [TestCase("1.5 GB", 1610612736L)]
+        [TestCase("700 KB", 716800L)]
+        [TestCase("1,5 GiB", 1610612736L)]
+        [TestCase("", 0L)]
+        [TestCase("Unknown", 0L)]
+        public void romsfun_mirrors_should_parse_site_sizes(string text, long expected)
+        {
+            RomsFunMirrors.ParseSize(text).Should().Be(expected);
         }
 
         [Test]
@@ -185,7 +309,7 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
             var results = await Subject.Fetch(Criteria("nes", "zelda"));
 
             results.Should().BeEmpty();
-            stub.Requests.Select(r => r.RequestUri.Host).Should().NotContain("flaresolverr");
+            stub.SearchHosts.Should().NotContain("flaresolverr");
             ExceptionVerification.ExpectedWarns(1);
         }
 
@@ -211,7 +335,7 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
         {
             var stub = UseHandler(req =>
             {
-                if (req.RequestUri.Host == "www.romsgames.net")
+                if (req.RequestUri.Host == "www.romsgames.net" && req.RequestUri.AbsolutePath.StartsWith("/search/"))
                 {
                     req.Headers.GetValues("X-Requested-With").Should().Contain("XMLHttpRequest");
                     return JsonResponse($@"[
@@ -221,7 +345,7 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
                     ]");
                 }
 
-                req.RequestUri.Host.Should().Be("romsfun.com");
+                req.RequestUri.Host.Should().BeOneOf("romsfun.com", "www.romsgames.net");
                 return JsonResponse("[]");
             });
 
@@ -233,7 +357,7 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
                 expectedHosts = expectedHosts.Append("romsfun.com").ToArray();
             }
 
-            stub.Requests.Select(r => r.RequestUri.Host).Should().Equal(expectedHosts);
+            stub.SearchHosts.Should().Equal(expectedHosts);
             results.Should().ContainSingle();
             results[0].Title.Should().Be("Test & More");
             results[0].DownloadUrl.Should().Be($"https://www.romsgames.net/{expectedSlug}-rom-test/");
@@ -260,7 +384,7 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
 
             var results = await Subject.Fetch(Criteria("arcade", "metal slug"));
 
-            stub.Requests.Select(r => r.RequestUri.Host).Should().Equal("www.romsgames.net", "romsfun.com");
+            stub.SearchHosts.Should().Equal("www.romsgames.net", "romsfun.com");
             results.Should().HaveCount(2);
             results.Should().Contain(r => r.Title == "Metal Slug MAME");
             results.Should().Contain(r => r.Title == "Metal Slug Neo Geo");
@@ -339,7 +463,7 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
 
             var results = await Subject.Fetch(Criteria(null, "halo"));
 
-            stub.Requests.Select(r => r.RequestUri.Host).Should().BeEquivalentTo(new[]
+            stub.SearchHosts.Should().BeEquivalentTo(new[]
             {
                 "www.romsgames.net",
                 "nopaystation.com",
@@ -371,7 +495,7 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
 
             var results = await Subject.Fetch(Criteria("nes", " ", "", "same", "SAME"));
 
-            stub.Requests.Should().ContainSingle();
+            stub.SearchHosts.Should().ContainSingle();
             results.Should().ContainSingle(r => r.Title == "Same Game");
         }
 
@@ -384,7 +508,7 @@ namespace NzbDrone.Core.Test.IndexerTests.Direct
             var results = await Subject.Fetch(Criteria("nes", "first", "second"));
 
             results.Should().HaveCount(125);
-            stub.Requests.Should().ContainSingle();
+            stub.SearchHosts.Should().ContainSingle();
         }
 
         [Test]

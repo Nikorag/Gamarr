@@ -157,7 +157,7 @@ function GameReleaseRow({
           case 'size':
             return (
               <TableRowCell key={name} className={styles.nowrap}>
-                {formatBytes(release.size)}
+                {release.size > 0 ? formatBytes(release.size) : ''}
               </TableRowCell>
             );
           case 'format':
@@ -167,7 +167,14 @@ function GameReleaseRow({
               </TableRowCell>
             );
           case 'indexer':
-            return <TableRowCell key={name}>{release.indexer}</TableRowCell>;
+            return (
+              <TableRowCell key={name}>
+                {release.indexer}
+                {release.origin ? (
+                  <div className={styles.origin}>{release.origin}</div>
+                ) : null}
+              </TableRowCell>
+            );
           case 'peers':
             return (
               <TableRowCell key={name} className={styles.nowrap}>

@@ -128,15 +128,18 @@ Options:
             ConfigureLogging(verbose);
             var logger = LogManager.GetLogger("DirectCli");
 
+            // The release parser reads RomsFun mirror names; its platform registry only needs the built-in platform list.
+            var releaseParser = new GameReleaseParser(new PlatformRegistry(Null<IPlatformMappingRepository>(), LogManager.GetLogger(nameof(PlatformRegistry))));
+
             // The Direct classes only use their base-class services for things this tool doesn't call.
-            var indexer = new DirectIndexer(Null<IIndexerStatusService>(), Null<IConfigService>(), LogManager.GetLogger(nameof(DirectIndexer)), Null<ILocalizationService>())
+            var indexer = new DirectIndexer(Null<IIndexerStatusService>(), Null<IConfigService>(), LogManager.GetLogger(nameof(DirectIndexer)), Null<ILocalizationService>(), releaseParser)
             {
                 Definition = new IndexerDefinition { Id = 1, Name = "Direct", Settings = new DirectIndexerSettings { FlareSolverrUrl = flareSolverr ?? string.Empty } }
             };
 
             var criteria = new GameSearchCriteria
             {
-                PlatformRelease = new PlatformRelease { PlatformId = system },
+                PlatformRelease = new PlatformRelease { PlatformId = system, PreferredRegions = regions },
                 Queries = new List<string> { title },
                 UserInvokedSearch = true,
                 InteractiveSearch = true
@@ -158,7 +161,7 @@ Options:
             for (var i = 0; i < releases.Count; i++)
             {
                 var r = releases[i];
-                Console.WriteLine($"  {(i + 1 == pick ? '*' : ' ')} {i + 1,3}. {r.Title}{(r.Size > 0 ? $" ({FormatBytes(r.Size)})" : string.Empty)}");
+                Console.WriteLine($"  {(i + 1 == pick ? '*' : ' ')} {i + 1,3}. {r.Title}{(r.Size > 0 ? $" ({FormatBytes(r.Size)})" : string.Empty)}{(string.IsNullOrEmpty(r.Origin) ? string.Empty : $" [{r.Origin}]")}");
                 Console.WriteLine($"         {r.DownloadUrl}");
             }
 
@@ -189,8 +192,6 @@ Options:
                 settings.RomsFunUserAgent = userAgent;
             }
 
-            // The release parser reads mirror names; its platform registry only needs the built-in platform list.
-            var releaseParser = new GameReleaseParser(new PlatformRegistry(Null<IPlatformMappingRepository>(), LogManager.GetLogger(nameof(PlatformRegistry))));
             var client = new DirectDownload(Null<IConfigService>(), Null<IDiskProvider>(), Null<IRemotePathMappingService>(), LogManager.GetLogger(nameof(DirectDownload)), Null<ILocalizationService>(), releaseParser)
             {
                 Definition = new DownloadClientDefinition { Id = 1, Name = "Direct", Settings = settings }

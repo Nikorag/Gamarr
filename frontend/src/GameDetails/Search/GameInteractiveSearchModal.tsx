@@ -127,7 +127,7 @@ const sortValues: Record<string, (r: GameRelease) => SortValue> = {
   platform: (r) => r.platformId ?? r.parsedPlatformId ?? '',
   size: (r) => r.size,
   format: (r) => r.format,
-  indexer: (r) => r.indexer.toLowerCase(),
+  indexer: (r) => `${r.indexer} ${r.origin ?? ''}`.toLowerCase(),
   peers: (r) => r.seeders ?? -1,
   quality: (r) => r.qualityWeight,
   customFormatScore: (r) => r.customFormatScore,

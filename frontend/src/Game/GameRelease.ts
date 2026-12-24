@@ -38,6 +38,8 @@ export default interface GameRelease {
   publishDate: string;
   indexerId: number;
   indexer: string;
+  // The site a Direct release comes from, such as RomsGames or RomsFun.
+  origin?: string;
   indexerFlags: number;
   categories: number[];
   protocol: DownloadProtocol;
