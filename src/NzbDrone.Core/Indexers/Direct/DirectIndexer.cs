@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using FluentValidation.Results;
@@ -10,6 +12,8 @@ using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Releases;
 using NzbDrone.Core.Http.FlareSolverr;
 using NzbDrone.Core.IndexerSearch.Definitions;
 using NzbDrone.Core.Localization;
@@ -19,6 +23,8 @@ namespace NzbDrone.Core.Indexers.Direct
 {
     public class DirectIndexer : IndexerBase<DirectIndexerSettings>
     {
+        private const int MaxSizeLookups = 20;
+
         private static readonly System.Net.Http.HttpClient DefaultClient = new(new HttpClientHandler
         {
             AllowAutoRedirect = true,
@@ -87,11 +93,29 @@ namespace NzbDrone.Core.Indexers.Direct
             ["neogeo"] = "neo-geo"
         };
 
+        // Display names of the sites releases come from, shown next to the indexer's name.
+        private static readonly Dictionary<string, string> SiteNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["romsgames"] = "RomsGames",
+            ["romsfun"] = "RomsFun",
+            ["nopaystation"] = "NoPayStation",
+            ["dlpsgame"] = "DLPSGame"
+        };
+
+        // Search results carry no size, so it's read from each release's page, for at most MaxSizeLookups releases
+        // per site and within this time; the rest keep an unknown size. RomsFun pages often need FlareSolverr (a few
+        // seconds each), RomsGames pages don't.
+        private static readonly TimeSpan SizeLookupBudget = TimeSpan.FromSeconds(30);
+        private static readonly Regex RomsGamesFileSize = new("\"fileSize\"\\s*:\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private readonly IGameReleaseParser _releaseParser;
+
         internal System.Net.Http.HttpClient HttpClient { get; set; } = DefaultClient;
 
-        public DirectIndexer(IIndexerStatusService indexerStatusService, IConfigService configService, Logger logger, ILocalizationService localizationService)
+        public DirectIndexer(IIndexerStatusService indexerStatusService, IConfigService configService, Logger logger, ILocalizationService localizationService, IGameReleaseParser releaseParser)
             : base(indexerStatusService, configService, logger, localizationService)
         {
+            _releaseParser = releaseParser;
         }
 
         public override string Name => "Direct";
@@ -157,6 +181,8 @@ namespace NzbDrone.Core.Indexers.Direct
                     break;
                 }
             }
+
+            await FillSizes(results, searchCriteria.PlatformRelease?.PreferredRegions).ConfigureAwait(false);
 
             return CleanupReleases(results);
         }
@@ -287,15 +313,126 @@ namespace NzbDrone.Core.Indexers.Direct
 
         private static ReleaseInfo Create(string title, string url, long size, string source)
         {
-            title = System.Net.WebUtility.HtmlDecode(title ?? string.Empty).Trim();
+            title = WebUtility.HtmlDecode(title ?? string.Empty).Trim();
             return new ReleaseInfo
             {
                 Guid = source + ":" + url,
                 Title = title,
                 DownloadUrl = url,
+
+                // NoPayStation links are the package itself; the other sites link to the game's page.
+                InfoUrl = source.Equals("nopaystation", StringComparison.OrdinalIgnoreCase) ? null : url,
+                Origin = SiteNames.GetValueOrDefault(source, source),
                 Size = size,
                 PublishDate = DateTime.UtcNow
             };
+        }
+
+        private async Task FillSizes(List<ReleaseInfo> results, List<Region> preferredRegions)
+        {
+            using var budget = new CancellationTokenSource(SizeLookupBudget);
+            var romsGames = results.Where(r => r.Size == 0 && r.Origin == SiteNames["romsgames"]).Take(MaxSizeLookups).ToList();
+            var romsFun = results.Where(r => r.Size == 0 && r.Origin == SiteNames["romsfun"]).Take(MaxSizeLookups).ToList();
+
+            await Task.WhenAll(FillRomsGamesSizes(romsGames, budget.Token), FillRomsFunSizes(romsFun, preferredRegions, budget.Token)).ConfigureAwait(false);
+        }
+
+        // A RomsGames game page states its file's size ("fileSize": "18.9 MB"). Pages load quickly, a few at a time.
+        private async Task FillRomsGamesSizes(List<ReleaseInfo> releases, CancellationToken token)
+        {
+            using var slots = new SemaphoreSlim(4);
+            await Task.WhenAll(releases.Select(async release =>
+            {
+                try
+                {
+                    await slots.WaitAsync(token).ConfigureAwait(false);
+                    try
+                    {
+                        using var response = await HttpClient.GetAsync(release.DownloadUrl, token).ConfigureAwait(false);
+                        if (response.IsSuccessStatusCode)
+                        {
+                            var match = RomsGamesFileSize.Match(await response.Content.ReadAsStringAsync(token).ConfigureAwait(false));
+                            release.Size = match.Success ? RomsFunMirrors.ParseSize(match.Groups[1].Value) : 0;
+                        }
+                    }
+                    finally
+                    {
+                        slots.Release();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // A size is only extra information: a failed lookup leaves it unknown and never fails the search.
+                    _logger.Debug("No size for {0}: {1}", release.DownloadUrl, ex.Message);
+                }
+            })).ConfigureAwait(false);
+        }
+
+        // A RomsFun game page lists a size for each of its files. The size given is that of the file a download would
+        // take (see RomsFunMirrors.Rank). Pages are read direct, or in one FlareSolverr session once Cloudflare
+        // challenges, one at a time.
+        private async Task FillRomsFunSizes(List<ReleaseInfo> releases, List<Region> preferredRegions, CancellationToken token)
+        {
+            FlareSolverrClient solver = null;
+            string session = null;
+            try
+            {
+                foreach (var release in releases)
+                {
+                    var page = new Uri(release.DownloadUrl);
+                    string html = null;
+                    if (solver == null)
+                    {
+                        using var response = await HttpClient.GetAsync(page, token).ConfigureAwait(false);
+                        var body = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+                        if (response.IsSuccessStatusCode)
+                        {
+                            html = body;
+                        }
+                        else if (Settings.FlareSolverrUrl.IsNotNullOrWhiteSpace() && FlareSolverrClient.IsChallenge(response, body))
+                        {
+                            solver = new FlareSolverrClient(HttpClient, Settings.FlareSolverrUrl);
+                            session = await solver.CreateSession(token).ConfigureAwait(false);
+                        }
+                        else
+                        {
+                            continue;
+                        }
+                    }
+
+                    if (html == null)
+                    {
+                        var solution = await solver.Get(page, session, token).ConfigureAwait(false);
+                        if (solution.Status >= 400)
+                        {
+                            continue;
+                        }
+
+                        html = solution.Body;
+                    }
+
+                    var mirrors = RomsFunMirrors.Rank(RomsFunMirrors.Read(html, page), preferredRegions, _releaseParser);
+                    release.Size = mirrors.FirstOrDefault(m => m.Size > 0)?.Size ?? 0;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Debug("Stopped reading RomsFun sizes: {0}", ex.Message);
+            }
+            finally
+            {
+                if (session != null)
+                {
+                    try
+                    {
+                        await solver.DestroySession(session, CancellationToken.None).ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Debug("Unable to close FlareSolverr session: {0}", ex.Message);
+                    }
+                }
+            }
         }
 
         private static bool ContainsTerms(string title, string query) => query.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(t => title.Contains(t, StringComparison.OrdinalIgnoreCase));

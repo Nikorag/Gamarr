@@ -24,6 +24,9 @@ namespace Gamarr.Api.V1.Releases
         public DateTime PublishDate { get; set; }
         public int IndexerId { get; set; }
         public string Indexer { get; set; }
+
+        // The site a release comes from, for indexers that search several (the Direct indexer).
+        public string Origin { get; set; }
         public int IndexerFlags { get; set; }
         public List<int> Categories { get; set; }
         public DownloadProtocol Protocol { get; set; }
@@ -112,6 +115,7 @@ namespace Gamarr.Api.V1.Releases
                 PublishDate = release.PublishDate,
                 IndexerId = release.IndexerId,
                 Indexer = release.Indexer,
+                Origin = release.Origin,
                 IndexerFlags = (int)release.IndexerFlags,
                 Categories = release.Categories,
                 Protocol = release.DownloadProtocol,
@@ -193,6 +197,7 @@ namespace Gamarr.Api.V1.Releases
             model.CommentUrl = resource.CommentUrl;
             model.IndexerId = resource.IndexerId;
             model.Indexer = resource.Indexer;
+            model.Origin = resource.Origin;
             model.IndexerFlags = (IndexerFlags)resource.IndexerFlags;
             model.DownloadProtocol = resource.Protocol;
             model.Categories = resource.Categories ?? new List<int>();
