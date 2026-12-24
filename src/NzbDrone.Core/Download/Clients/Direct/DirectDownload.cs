@@ -39,7 +39,6 @@ namespace NzbDrone.Core.Download.Clients.Direct
         private static readonly Uri RomsGamesReferer = new("https://www.romsgames.net/");
         private static readonly string[] AllowedHosts =
         {
-            "uptobox.dlarchive.my.id",
             "romsgames.net",
             "romsfun.com",
             "romsfast.com",
@@ -401,17 +400,7 @@ namespace NzbDrone.Core.Download.Clients.Direct
             var uri = new Uri(state.Url);
             Uri referer = null;
             EnsureAllowed(uri);
-            if (uri.Host.Equals("uptobox.dlarchive.my.id", StringComparison.OrdinalIgnoreCase) && uri.Query.Contains("file-url", StringComparison.OrdinalIgnoreCase))
-            {
-                using var client = CreateHttpClient();
-                using var doc = JsonDocument.Parse(await GetString(client, uri, token).ConfigureAwait(false));
-                var resolved = doc.RootElement.TryGetProperty("url", out var url) ? url.GetString() : null;
-                if (!Uri.TryCreate(resolved, UriKind.Absolute, out uri))
-                {
-                    throw new InvalidOperationException("DLArchive did not return a download URL.");
-                }
-            }
-            else if (uri.Host.Equals("archive.org", StringComparison.OrdinalIgnoreCase) && uri.AbsolutePath.StartsWith("/metadata/", StringComparison.OrdinalIgnoreCase))
+            if (uri.Host.Equals("archive.org", StringComparison.OrdinalIgnoreCase) && uri.AbsolutePath.StartsWith("/metadata/", StringComparison.OrdinalIgnoreCase))
             {
                 using var client = CreateHttpClient();
                 using var doc = JsonDocument.Parse(await GetString(client, uri, token).ConfigureAwait(false));

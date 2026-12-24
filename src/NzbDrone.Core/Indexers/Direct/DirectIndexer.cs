@@ -27,13 +27,9 @@ namespace NzbDrone.Core.Indexers.Direct
 
         private static readonly Dictionary<string, (string Provider, string[] Slugs)> Platforms = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["switch"] = ("dlarchive", new[] { "switch" }),
-            ["switchports"] = ("dlarchive", new[] { "switch" }),
-            ["nds"] = ("dlarchive", new[] { "nds" }),
-            ["gba"] = ("dlarchive", new[] { "gba" }),
-            ["snes"] = ("dlarchive", new[] { "snes" }),
-            ["pc"] = ("dlarchive", new[] { "pc" }),
-            ["win"] = ("dlarchive", new[] { "pc" }),
+            ["nds"] = ("romsgames", new[] { "nintendo-ds" }),
+            ["gba"] = ("romsgames", new[] { "gameboy-advance" }),
+            ["snes"] = ("romsgames", new[] { "super-nintendo" }),
             ["nes"] = ("romsgames", new[] { "nintendo" }),
             ["gb"] = ("romsgames", new[] { "gameboy" }),
             ["gbc"] = ("romsgames", new[] { "gameboy-color" }),
@@ -63,7 +59,6 @@ namespace NzbDrone.Core.Indexers.Direct
         private static readonly (string Provider, string[] Slugs)[] DefaultProviders =
         {
             ("romsgames", Array.Empty<string>()),
-            ("dlarchive", Array.Empty<string>()),
             ("nps", new[] { "ps3" }),
             ("nps", new[] { "psv" }),
             ("dlpsgame", Array.Empty<string>()),
@@ -74,6 +69,8 @@ namespace NzbDrone.Core.Indexers.Direct
         private static readonly Dictionary<string, string> RomsFunPlatforms = new(StringComparer.OrdinalIgnoreCase)
         {
             ["nds"] = "nintendo-ds",
+            ["gba"] = "game-boy-advance",
+            ["snes"] = "super-nintendo",
             ["3ds"] = "nintendo-3ds",
             ["ps1"] = "playstation",
             ["psx"] = "playstation",
@@ -170,27 +167,7 @@ namespace NzbDrone.Core.Indexers.Direct
             var encoded = Uri.EscapeDataString(query);
             var output = new List<ReleaseInfo>();
 
-            if (kind == "dlarchive")
-            {
-                var url = "https://uptobox.dlarchive.my.id/files_api.php?action=list&limit=200&offset=0";
-                using var request = new HttpRequestMessage(HttpMethod.Get, url);
-                using var doc = JsonDocument.Parse(await GetText(request).ConfigureAwait(false));
-                if (doc.RootElement.TryGetProperty("items", out var items))
-                {
-                    foreach (var item in items.EnumerateArray())
-                    {
-                        var filename = GetString(item, "filename");
-                        if (!ContainsTerms(filename, query))
-                        {
-                            continue;
-                        }
-
-                        var id = GetString(item, "id");
-                        output.Add(Create(filename, $"https://uptobox.dlarchive.my.id/files_api.php?action=file-url&id={Uri.EscapeDataString(id)}", GetLong(item, "size"), "dlarchive"));
-                    }
-                }
-            }
-            else if (kind == "romsgames")
+            if (kind == "romsgames")
             {
                 var url = "https://www.romsgames.net/search/hint/?q=" + encoded;
                 using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -323,8 +300,6 @@ namespace NzbDrone.Core.Indexers.Direct
 
         private static bool ContainsTerms(string title, string query) => query.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(t => title.Contains(t, StringComparison.OrdinalIgnoreCase));
         private static string GetString(JsonElement item, string name) => item.TryGetProperty(name, out var value) ? value.ToString() : string.Empty;
-        private static long GetLong(JsonElement item, string name) => item.TryGetProperty(name, out var value) && value.TryGetInt64(out var number) ? number : 0;
-
         public override HttpRequest GetDownloadRequest(string link) => new(link);
 
         protected override Task Test(List<ValidationFailure> failures)
