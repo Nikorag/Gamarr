@@ -26,7 +26,8 @@
 
 .ripple {
   position: absolute;
-  border: 2px solid var(--themeDarkColor);
+  /* The brand colour: themeDarkColor matches the dark theme's modal background, which hid the spinner. */
+  border: 2px solid var(--themeBlue);
   border-radius: 100%;
   animation: rippleContainer 1.25s 0s infinite cubic-bezier(0.21, 0.53, 0.56, 0.8);
   animation-fill-mode: both;
