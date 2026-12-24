@@ -374,13 +374,41 @@ namespace NzbDrone.Core.Download.Clients.Direct
             return name.Equals(StateFile, StringComparison.OrdinalIgnoreCase) ? fileName : name;
         }
 
-        // Some hosts return a generic download URL and omit Content-Disposition. ZIP files may also
-        // have a small self-extracting stub before the archive header, so scan the first 64 KiB.
+        private static readonly byte[] SevenZipSignature = { 0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C };
+        private static readonly byte[] RarSignature = { 0x52, 0x61, 0x72, 0x21, 0x1A, 0x07 };
+        private static readonly byte[] Iso9660Signature = { 0x43, 0x44, 0x30, 0x30, 0x31 };
+
+        // Some hosts return a generic download URL, omit Content-Disposition or name every file ".bin" (RomsGames
+        // sends 7-Zip archives that way), so the file's own signature decides. ZIP files may also have a small
+        // self-extracting stub before the archive header, so scan the first 64 KiB for one.
         private static async Task<string> DetectExtension(string path, CancellationToken token)
         {
             var header = new byte[64 * 1024];
             await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, header.Length, true);
             var length = await stream.ReadAsync(header.AsMemory(), token).ConfigureAwait(false);
+
+            return DetectExtension(header, length);
+        }
+
+        private static string DetectExtension(byte[] header, int length)
+        {
+            var read = header.AsSpan(0, length);
+            if (read.StartsWith(SevenZipSignature))
+            {
+                return ".7z";
+            }
+
+            if (read.StartsWith(RarSignature))
+            {
+                return ".rar";
+            }
+
+            // An ISO 9660 disc image names its format at the start of sector 16 (byte 0x8001).
+            if (length >= 0x8001 + Iso9660Signature.Length && read.Slice(0x8001, Iso9660Signature.Length).SequenceEqual(Iso9660Signature))
+            {
+                return ".iso";
+            }
+
             for (var i = 0; i <= length - 4; i++)
             {
                 if (header[i] == 0x50 && header[i + 1] == 0x4B &&

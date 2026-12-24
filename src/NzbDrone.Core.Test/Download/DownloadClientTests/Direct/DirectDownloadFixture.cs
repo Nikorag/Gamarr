@@ -282,6 +282,38 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Direct
             File.Exists(item.OutputPath.FullPath).Should().BeTrue();
         }
 
+        // A ".bin" name (as RomsGames gives 7-Zip archives) or no extension at all is replaced by the file's signature.
+        [TestCase("7z", "https://static.romsgames.net/abc/output.bin", "Game.7z")]
+        [TestCase("rar", "https://dlpsgame.com/output.bin", "Game.rar")]
+        [TestCase("iso", "https://dlpsgame.com/get", "Game.iso")]
+        [TestCase("zip", "https://dlpsgame.com/output.bin", "Game.zip")]
+        [TestCase("other", "https://dlpsgame.com/output.bin", "Game.bin")]
+        public async Task download_should_name_file_from_its_signature(string kind, string url, string expected)
+        {
+            var content = new byte[0x9000];
+            var signature = kind switch
+            {
+                "7z" => new byte[] { 0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C, 0x00, 0x04 },
+                "rar" => new byte[] { 0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00 },
+                "zip" => new byte[] { 0x50, 0x4B, 0x03, 0x04 },
+                _ => Array.Empty<byte>()
+            };
+            signature.CopyTo(content, 0);
+            if (kind == "iso")
+            {
+                new byte[] { 0x01, 0x43, 0x44, 0x30, 0x30, 0x31 }.CopyTo(content, 0x8000);
+            }
+
+            Subject.TestMessageHandler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(content) });
+
+            await Subject.Download(GameWith("Game", url), CreateIndexer());
+            await Subject.WaitForTransfersAsync();
+
+            var item = Subject.GetItems().Single();
+            VerifyCompleted(item);
+            Path.GetFileName(item.OutputPath.FullPath).Should().Be(expected);
+        }
+
         [Test]
         public async Task download_should_fail_when_fewer_bytes_arrive_than_announced()
         {
