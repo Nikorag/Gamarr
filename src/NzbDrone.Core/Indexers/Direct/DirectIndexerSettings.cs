@@ -38,7 +38,7 @@ namespace NzbDrone.Core.Indexers.Direct
         [FieldDefinition(1, Type = FieldType.Select, SelectOptions = typeof(FailDownloads), Label = "IndexerSettingsFailDownloads", HelpText = "IndexerSettingsFailDownloadsHelpText", Advanced = true)]
         public IEnumerable<int> FailDownloads { get; set; }
 
-        [FieldDefinition(2, Type = FieldType.Url, Label = "IndexerDirectFlareSolverrUrl", HelpText = "IndexerDirectFlareSolverrUrlHelpText")]
+        [FieldDefinition(2, Type = FieldType.Url, Label = "IndexerDirectFlareSolverrUrl", HelpText = "IndexerDirectFlareSolverrUrlHelpText", HelpLink = "https://github.com/Nikorag/Gamarr/blob/main/docs/flaresolverr.md")]
         public string FlareSolverrUrl { get; set; }
 
         public NzbDroneValidationResult Validate() => new(Validator.Validate(this));

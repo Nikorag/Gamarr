@@ -142,7 +142,8 @@ docker run -d --name flaresolverr -p 8191:8191 ghcr.io/nikorag/gamarr-flaresolve
 
 It is the official FlareSolverr image plus phone emulation for requests that ask for it, so other apps can share it.
 With the official image, Restricted PC ROMs fail with a message saying so. The Direct indexer has its own
-**FlareSolverr URL** setting for searches that Cloudflare challenges.
+**FlareSolverr URL** setting for searches that Cloudflare challenges. The [FlareSolverr guide](flaresolverr.md) covers setup and
+troubleshooting.
 
 The **RomsFun Browser Cookie** and **RomsFun Browser User-Agent** settings remain for setups where Cloudflare lets
 Gamarr's requests through with a browser's clearance cookie. Use the User-Agent from the same browser as the cookie.
