@@ -99,6 +99,20 @@ services:
       - ./downloads:/downloads
 ```
 
+### FlareSolverr for Direct downloads
+
+If you use the Direct indexer and download client, also run FlareSolverr. RomsFun, one of the Direct sources, is
+behind Cloudflare, and without FlareSolverr its searches and downloads fail. **Use Gamarr's FlareSolverr image,
+`ghcr.io/nikorag/gamarr-flaresolverr`: it is recommended over the official image**, which can't download RomsFun's
+phone-only ("Restricted PC") ROMs.
+
+```bash
+docker run -d --name flaresolverr --restart unless-stopped -p 8191:8191 ghcr.io/nikorag/gamarr-flaresolverr:latest
+```
+
+Then set **FlareSolverr URL** on both the Direct indexer and the Direct download client. The
+[FlareSolverr guide](docs/flaresolverr.md) covers Compose, Kubernetes and troubleshooting.
+
 A fuller Compose file with a `.env` example is in [deploy/compose](deploy/compose). Then open
 `http://<host>:6464`, add a metadata source, a root folder, an indexer and a download client. The
 [getting started guide](docs/user-guide/getting-started.md) walks through it.
@@ -119,6 +133,7 @@ Using Gamarr:
 - [Metadata providers](docs/metadata-providers.md)
 - [Indexers](docs/indexers.md)
 - [Download clients](docs/download-clients.md)
+- [FlareSolverr for Direct downloads](docs/flaresolverr.md)
 - [Library organisation](docs/library-organisation.md)
 - [Virus scanning](docs/virus-scanning.md)
 - [EmuDeck](docs/emudeck.md)
